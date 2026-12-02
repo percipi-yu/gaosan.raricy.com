@@ -13,7 +13,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** 兜底域名。只在配置全空时用 —— 见 siteBaseUrl 的注释。 */
-const FALLBACK_SITE = 'https://raricy.com';
+const FALLBACK_SITE = 'https://gaosan.raricy.com';
 
 /**
  * 按解析链算出配置里的 origin，**不告警**。配置不全时返回 ''。
@@ -45,7 +45,7 @@ function configuredOrigin(): string {
 }
 
 /**
- * 站点 origin（形如 `https://raricy.com`，**不含**尾部斜杠与路径）。
+ * 站点 origin（形如 `https://gaosan.raricy.com`，**不含**尾部斜杠与路径）。
  * 解析失败或未配置 → console.warn + 返回 ''（调用方自行决定退化行为：
  * avatar_url 退化为相对路径、画报直接 503）。
  */
@@ -65,7 +65,7 @@ export function siteOrigin(): string {
  * 所以兜底到正式域名是**对的**。两者的失败方向相反，别合并成一个函数。
  *
  * 【为什么是历史变量 NEXT_PUBLIC_SITE_URL】sitemap.ts 与 robots.ts 此前各自手抄了一份
- * `process.env.NEXT_PUBLIC_SITE_URL || 'https://raricy.com'`。把它并进这条链、且排在
+ * `process.env.NEXT_PUBLIC_SITE_URL || 'https://gaosan.raricy.com'`。把它并进这条链、且排在
  * SITE_URL 之后，是为了**不改变这两个文件既有的输出**；两者现在都改成 import 本函数。
  * **不要再新增任何 NEXT_PUBLIC_ 变量** —— 那正是第二个真相源的来源。
  *
@@ -87,7 +87,7 @@ export function siteBaseUrl(): string {
 }
 
 /**
- * 拼绝对 URL：`absoluteUrl('/u/abc')` → `https://raricy.com/u/abc`。
+ * 拼绝对 URL：`absoluteUrl('/u/abc')` → `https://gaosan.raricy.com/u/abc`。
  * 站点 origin 未知时返回**相对路径**（调用方若拿它去做二维码，必须先检查
  * siteOrigin() 是否为空 —— 相对路径的二维码是废码）。
  */

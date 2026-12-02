@@ -55,6 +55,17 @@
   --hero-forest-far: color-mix(in srgb, var(--color-accent-cyan) 40%, var(--color-text-primary));
   --hero-forest: color-mix(in srgb, var(--color-brand-primary) 26%, var(--color-text-primary));
   --hero-forest-light: color-mix(in srgb, var(--color-accent-cyan) 30%, var(--color-text-primary));
+  // ── 帆船（黑白灰，不跟主题走 —— 浅色天空与深色海面上都读得出来）──
+  // 船是 SVG，直接吃 CSS 变量，所以这一组留在这里。
+  --hero-boat-hull: #232a31;
+  --hero-boat-trim: #ffffff;
+  --hero-boat-sail: #ffffff;
+  --hero-boat-jib: #e4e8ec;
+  --hero-boat-mast: #2b3138;
+  --hero-boat-foam: rgba(255, 255, 255, 0.75);
+  // 海面与羽毛的颜色**不在这里**：它们画在 canvas 上，而 canvas 读不到 CSS 变量。
+  // 运行时那份在 src/app/components/HeroSea.tsx 的 CANVAS_LIGHT / CANVAS_DARK，
+  // 由 html 的 data-theme 切换；本文件只负责下面 .hero-sea::before 那一层无脚本兜底。
   background: radial-gradient(ellipse at 85% 15%, var(--hero-sky-blue), transparent 65%), var(--hero-sky);
   color: var(--hero-ink);
   position: relative;
@@ -134,6 +145,8 @@
   --hero-forest-far: color-mix(in srgb, var(--color-accent-cyan) 14%, var(--color-background-page));
   --hero-forest: color-mix(in srgb, var(--color-brand-primary) 6%, var(--color-background-page));
   --hero-forest-light: color-mix(in srgb, var(--color-accent-cyan) 18%, var(--color-background-page));
+  // 夜海的颜色在 HeroSea.tsx 的 CANVAS_DARK（canvas 读不到 CSS 变量）。
+  // 这里没有海/羽的变量可覆盖 —— 它们已经不在这份样式表里了。
 }
 
 // 首屏入场编排：文字自上而下逐条带出，山景在文字尾部就起步，两者有交叠、中间不停顿。
@@ -160,24 +173,10 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
 
   &__layer {
     transform-box: view-box;
-    // 关于画幅中心缩放：滚动视差与镜头推进共用这一个原点，构图才可预测。
+    // 关于画幅中心缩放：视差围绕它收放，构图才可预测。
     transform-origin: 50% 50%;
     transition: none;
   }
-
-  // 插图入场只动位置，不做透明度淡入。用独立的 translate 属性承载，与 JS 每帧写的
-  // inline transform（视差）分开叠加 —— 若也写 transform，动画会顶掉视差，视差一恢复
-  // 层就会跳一下。天空层不参与（data-depth 0.12）。
-  &__layer:not([data-depth='0.12']) {
-    animation: hero-layer-rise v.$motion-duration v.$motion-easing backwards;
-  }
-
-  // 由近及远：地面 → 丘陵 → 湖 → 主山 → 远山。
-  &__layer[data-depth='1.3'] { animation-delay: $hero-layer-start; }
-  &__layer[data-depth='0.85'] { animation-delay: $hero-layer-start + $hero-layer-step; }
-  &__layer[data-depth='0.65'] { animation-delay: $hero-layer-start + $hero-layer-step * 2; }
-  &__layer[data-depth='0.46'] { animation-delay: $hero-layer-start + $hero-layer-step * 3; }
-  &__layer[data-depth='0.24'] { animation-delay: $hero-layer-start + $hero-layer-step * 4; }
 
   // 共享的旋转中心 —— 升落的快慢与「藏多久」都拴在这一个点上：
   // · y 必须落在山脊**以下**（这里约在山脊下 200 用户单位），升落的那段弧才会被山体
@@ -219,13 +218,311 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
 [data-theme='dark'] .hero-scene__sun { opacity: 0; }
 [data-theme='dark'] .hero-scene__moon { opacity: 1; }
 
-/* 世界层只是标记：镜头推进由 HeroLandscape 逐个元素写入 transform ——
-   每层的放大率 = 1 + depth×1.8，近层大、远层小，才读得出纵深。 */
-.hero-scene__world {
-  /* 无样式：不设 transform，交给脚本按层合成。 */
+// ── 海：水面、沙滩、帆船、羽毛 ───────────────────────────────────────────────
+// 四样东西都长在 src/lib/home-sea.ts 的几何函数上（seaSurfaceY / beachShoreX）：
+// 这里只管摆放与入场，**不要**用 CSS 动画去模拟浪 —— 那样船和羽毛就贴不住水面了
+// （见该文件头）。
+.hero-sea {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  // 推进时绕水线中点放大。--hero-horizon 由脚本按 SEA_HORIZON_RATIO 写成 px；
+  // 68% 只是无脚本时的兜底，与该文件里的常数同值。
+  transform-origin: 50% var(--hero-horizon, 68%);
+  // 入场与原来的地面层同档：从下方 720px 升上来。用 translate 属性承载，与脚本每帧
+  // 写的 transform 分开叠加 —— 写进同一处会互相顶掉，动画一结束整层就跳一下。
+  animation: hero-layer-rise v.$motion-duration v.$motion-easing backwards;
+  animation-delay: $hero-layer-start;
+
+  // 无脚本兜底：一条直线水线 + 三段水色，构成一片完整的水。canvas 画起来之后淡出
+  // （脚本写 data-sea-ready），两者不会同时出现。
+  // 起点比水线高 14px：波浪在水线附近上下约 ±5px，兜底线必须压在它下面才不漏缝。
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(var(--hero-horizon, 68%) - 14px);
+    bottom: 0;
+    // 无脚本兜底那一片水。颜色是 HeroSea.tsx 的 CANVAS_LIGHT 的一份拷贝 ——
+    // 那是 canvas 唯一的真源，而 CSS 读不到它。**改配色要改两处**；
+    // 这里的值只在「没有 JS」时可见（脚本一跑起来 data-sea-ready 就把它淡出）。
+    background: linear-gradient(
+      to bottom,
+      rgba(206, 242, 255, 0.95),
+      rgba(126, 208, 238, 0.94) 5%,
+      rgba(52, 158, 214, 0.96) 42%,
+      rgba(16, 84, 164, 0.98)
+    );
+    transition: opacity v.$feedback-duration v.$feedback-easing;
+  }
+
+  &[data-sea-ready]::before {
+    opacity: 0;
+  }
+
+  // 无脚本兜底的沙滩：右手边那一片，左沿约在 78%（= 太阳的中轴线，见
+  // lib/home-sea.ts 的 sunCenterX：窄屏就是盒宽的 0.78）。canvas 画起来之后淡出。
+  // 这里是一条直线，真正的岸线是 HeroSea 的 beachShoreX（带弓形与涌退），
+  // 只在「没有 JS」时用 —— 颜色是 CANVAS_LIGHT 那份 beach 的拷贝，**改配色要改两处**。
+  &::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--hero-horizon, 68%) - 14px);
+    right: 0;
+    bottom: 0;
+    width: 22%;
+    background: linear-gradient(
+      to bottom,
+      rgba(248, 243, 232, 0.98),
+      rgba(240, 228, 203, 0.99) 30%,
+      rgba(227, 208, 174, 1)
+    );
+    transition: opacity v.$feedback-duration v.$feedback-easing;
+  }
+
+  &[data-sea-ready]::after {
+    opacity: 0;
+  }
+
+  &__waves {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  &__boat {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: clamp(58px, 7vw, 104px);
+    height: auto;
+    // 每帧只写 transform（位移 + 横摇 + 缩放全在它上面）：别改 left/top，那是布局。
+    will-change: transform;
+    // 水先到、船再露头。
+    opacity: 0;
+    animation: hero-boat-in v.$feedback-duration v.$feedback-easing forwards;
+    animation-delay: $hero-layer-start + 260ms;
+  }
 }
 
-/* 展开时压暗整屏，并把背后的山景模糊掉。 */
+// 羽毛在**海层内部**：水面之上、帆船之下（DOM 里排在船前面，所以船永远压在最上面）。
+// 落在水线附近的羽毛与船会真的重叠，让羽毛盖住船比反过来难看得多。
+// 它跟着海层的镜头推进一起放大 —— 反正那时候整层已经淡出到蒙层后面了。
+.hero-feathers {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity v.$feedback-duration v.$feedback-easing;
+
+  &[data-sea-ready] {
+    opacity: 1;
+  }
+}
+
+@keyframes hero-boat-in {
+  to {
+    opacity: 1;
+  }
+}
+
+// ── 羽毛参数面板（HeroFeatherTuner）─────────────────────────────────────────
+// 这是调手感用的控制条，不属于内容层：可收起，进卡片视图时整块淡出，
+// 位置取右上 —— 标题在左、船起航时在最左，右上是画面里唯一常空的地方。
+// 层级 3：文字层是 2、蒙层是 1，面板要能点，所以必须压在最上面。
+.hero-tuner {
+  position: absolute;
+  top: v.$space-4;
+  right: v.$space-4;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: v.$space-2;
+  max-width: calc(100% - #{v.$space-8});
+  transition: opacity v.$feedback-duration v.$feedback-easing;
+
+  &__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: v.$space-1;
+    padding: 5px v.$space-3;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    background: color-mix(in srgb, var(--color-background-card) 78%, transparent);
+    border: 1px solid var(--color-border);
+    // 胶囊：单行元素（见 abstracts/_variables.scss 的圆角判据）。
+    border-radius: v.$radius-max;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    cursor: pointer;
+    transition:
+      color v.$feedback-duration v.$feedback-easing,
+      background v.$feedback-duration v.$feedback-easing;
+
+    &:hover {
+      color: var(--color-text-primary);
+      background: color-mix(in srgb, var(--color-background-card) 92%, transparent);
+    }
+
+    span {
+      font-size: 13px;
+      line-height: 1;
+      opacity: 0.7;
+    }
+  }
+
+  &__panel {
+    display: grid;
+    gap: v.$space-2;
+    width: 216px;
+    // 面板现在有两组八行：小屏笔记本站得住，再矮就让面板自己滚，别顶出视口。
+    max-height: 70dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: v.$space-3;
+    color: var(--color-text-primary);
+    background: color-mix(in srgb, var(--color-background-card) 82%, transparent);
+    border: 1px solid var(--color-border);
+    // 次级面板：$radius-large。
+    border-radius: v.$radius-large;
+    box-shadow: var(--shadow-card-brand);
+    -webkit-backdrop-filter: blur(16px) saturate(1.15);
+    backdrop-filter: blur(16px) saturate(1.15);
+  }
+
+  &__group {
+    margin: v.$space-1 0 0;
+    padding-top: v.$space-2;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    color: var(--color-text-secondary);
+    border-top: 1px solid var(--color-border);
+
+    &:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+  }
+
+  &__row {
+    display: grid;
+    gap: 1px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+  }
+
+  &__label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+
+    b {
+      font-weight: 600;
+      color: var(--color-text-primary);
+      // 读数逐位变化时不要左右跳。
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  // 全站没有别处用 range，样式就地给：轨道取文字色的淡底，拇指取品牌色。
+  input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    background: transparent;
+    cursor: ew-resize;
+
+    &::-webkit-slider-runnable-track {
+      height: 3px;
+      border-radius: v.$radius-max;
+      background: color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+    }
+
+    &::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      margin-top: -4.5px;
+      border: none;
+      border-radius: 50%;
+      background: var(--color-brand-primary);
+      box-shadow: 0 1px 4px rgb(15 23 42 / 25%);
+    }
+
+    &::-moz-range-track {
+      height: 3px;
+      border-radius: v.$radius-max;
+      background: color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+    }
+
+    &::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: none;
+      border-radius: 50%;
+      background: var(--color-brand-primary);
+      box-shadow: 0 1px 4px rgb(15 23 42 / 25%);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-brand-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  &__reset {
+    justify-self: start;
+    padding: 4px v.$space-3;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+    border: 1px solid transparent;
+    border-radius: v.$radius-max;
+    cursor: pointer;
+    transition:
+      color v.$feedback-duration v.$feedback-easing,
+      background v.$feedback-duration v.$feedback-easing;
+
+    &:hover {
+      color: var(--color-text-primary);
+      background: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+    }
+  }
+}
+
+// 卡片视图里那一格压着蒙层 + 模糊，面板留着既碍事也点不动 —— 淡出并让出指针。
+.home-stage.is-expanded .hero-tuner {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .hero-tuner {
+    top: v.$space-2;
+    right: v.$space-2;
+
+    &__panel {
+      width: min(216px, calc(100vw - 32px));
+    }
+  }
+}
+
+/* 展开时压暗整屏，并把背后的海与天空模糊掉。 */
 .home-stage.is-expanded .home-stage__scrim {
   opacity: 1;
   -webkit-backdrop-filter: blur(10px) saturate(115%);
@@ -233,9 +530,8 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
 }
 
 // 插图从画面下方插入：只写 from，终值取元素自身（无位移）。
-// 位移取 720 用户单位：画幅高 900，最高的主山峰顶在 y≈221、丘陵的树冠顶到 y≈366，
-// 只有整层再下移 720 才能保证动画未开始（或延迟期间）时每一层都不出现在画面里。
-// 五层共用同一位移，速度一致，差异只由起飞时间体现。
+// 位移取 720 用户单位：画幅高 900，最高的绘制（光线）顶到 y≈-80，只有整层再下移 720
+// 才能保证动画未开始（或延迟期间）时每一层都不出现在画面里。现在只有海层用它。
 @keyframes hero-layer-rise {
   from {
     translate: 0 720px;
@@ -351,20 +647,20 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
   line-height: 1.15;
 }
 
-.hero-tagline {
-  margin: 0 0 24px;
-  color: var(--hero-ink);
-  font-size: clamp(1.4rem, 2vw, 1.75rem);
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  line-height: 1.5;
-}
-
 .hero-description {
   margin: 0 0 32px;
   color: var(--hero-muted);
   font-size: 1rem;
   line-height: 1.9;
+}
+
+/* 「开始探索」与「帮助」并排（两颗同款主按钮）。窄到放不下时换行，
+   由 flex 自己处理 —— 不写死宽度，中文按钮宽度随字号变。 */
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 
 .hero-explore {
@@ -395,9 +691,6 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
 }
 
 @media (max-width: 767px) {
-  // 窄屏：山景画幅同样铺满视口，首屏用一条 transform 把它压到文字下方、并向左移
-  // 露出主峰一侧；展开时归零。两个形态之间只动 transform —— 若首屏用小画幅、
-  // 展开时改成全屏，尺寸会瞬间跳一次，推进动画就断了。
   // 窄屏让首页从页面最顶端铺下来：抵消 body 为固定顶栏留的空白，sticky 层吸附在 0，
   // 顶栏下方那一条才不会露出另一种底色。桌面端保持顶栏下方开始的原样。
   .home-stage { margin-top: calc(-1 * var(--navbar-height)); }
@@ -405,7 +698,7 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
     top: 0;
     // 层高取 lvh（地址栏收起后的高度）：无论地址栏在不在，这一层都盖满屏，且整次
     // 滚动里高度不变。画幅另按 svh 定高（见下面的 .hero-scene），两者差出来的那一条
-    // 由山体的绘制溢出补上，于是背景不会随可见高度重新缩放、重新居中。
+    // 由海层补上 —— 海层按 inset: 0 铺满这一层（100lvh），不会露底。
     height: 100vh;
     height: 100lvh;
   }
@@ -418,28 +711,18 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
     inset: 0 auto auto 0;
     width: 100%;
     // 画幅高度按 svh 定：preserveAspectRatio="slice" 的缩放只由这个盒子的尺寸决定，
-    // 地址栏收放不动 svh，山景于是不会缩放也不会重新居中。地面层画到画幅以下 500
-    // 用户单位（见 SVG 里 data-depth="1.3" 那几条路径），层高比 svh 多出来的那一条
-    // 正是由这截绘制溢出补上的 —— 所以这里不能加 overflow: hidden。
+    // 地址栏收放不动 svh，天空（日月）于是不会缩放也不会重新居中。
+    // 层高比 svh 多出来的那一条由海层补：它按 inset: 0 铺满 100lvh，所以这里不需要
+    // 再靠绘制溢出补底，也不能加 overflow: hidden（会把日月以外的绘制裁掉）。
     height: 100vh;
     height: 100svh;
     max-width: none;
   }
-  // 首屏把「山」这一组压到文字下方、并向左移露出主峰；天空层（日月）完全不动。
-  // 位移只写在 world 上，展开时归零 —— 若改整个 SVG 的位移，日月会跟着漂。
-  // 纵向写定值（用户单位，≈ 一屏的 26%）：SVG 里百分比是按 world 的 bbox 解析的，
-  // 不是画幅高度，用 26% 会变成三百多个单位。
-  .hero-scene__world {
-    transform: translate(-195px, 80px);
-    transition: transform v.$motion-duration v.$motion-easing;
-  }
-  .home-stage.is-expanded .hero-scene__world { transform: translate(0, 0); }
   // 窄屏日月的位移与尺寸由脚本按屏幕百分比算（见 HeroLandscape 的 layoutSky）：
   // 这里不再写死 translate / scale，桌面端也不受影响。
   .hero-content { max-width: 100%; padding: 0; }
   .hero-eyebrow { margin-bottom: 24px; font-size: 0.85rem; letter-spacing: 0.1em; }
   .hero-title { margin-bottom: 16px; font-size: clamp(4rem, 12vw, 5rem); }
-  .hero-tagline { margin-bottom: 18px; font-size: 1.35rem; }
   .hero-description { margin-bottom: 24px; font-size: 0.875rem; }
   .hero-explore { min-height: 44px; padding: 10px 20px; }
 }
@@ -451,8 +734,11 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
   .home-stage.is-expanded .hero-content > * { animation: none; transition: none; }
   // 只清掉入场动画与平移；transform 留给脚本 —— 减少动态效果下镜头仍要停在
   // 「推进后」的构图，只是不再有过渡。天空层的 translate 是日月定位，不能一起清。
-  .hero-scene__layer[data-depth]:not([data-depth='0.12']) { animation: none; translate: none; }
-  .hero-scene__world { transition: none; }
+  // 海层同此：脚本在 reduce 下只画一帧静息画面（船浮在浪上、羽毛已经落水），
+  // 这里只负责别让入场位移再演一遍。
+  .hero-sea { animation: none; translate: none; }
+  .hero-sea__boat { animation: none; opacity: 1; }
+  .hero-feathers { transition: none; opacity: 1; }
   .hero-scene__sun,
   .hero-scene__moon,
   .hero-scene__sun circle,
@@ -460,6 +746,7 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
   // 推进与卡片视图的编排同样不做过渡：状态直接到位。
   .home-stage .home-stage__scrim,
   .home-stage .home-features .home-display,
+  .home-stage .home-features .home-features__sub,
   .home-stage .home-features .home-grid-item,
   .home-stage.is-expanded .home-features .home-grid-item:nth-child(1),
   .home-stage.is-expanded .home-features .home-grid-item:nth-child(2),
@@ -584,6 +871,17 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
     line-height: 1.1;
   }
 
+  /* 大标题下那行小字。原先是首屏的 .hero-tagline，搬到这里当「探索」的副题 ——
+     位置变了，字号因此按副题重给（不沿用首屏那档 clamp(1.4rem…2vw…)）。
+     与标题的间距单独放宽：父级 flex 的 gap 只有 10px，副题紧贴大标题会读成一行
+     折下来的残句，而不是「标题 + 副题」两层。 */
+  .home-features__sub {
+    margin: 14px 0 0;
+    color: var(--color-text-secondary);
+    font-size: clamp(0.9rem, 1.1vw, 1.05rem);
+    letter-spacing: 0.12em;
+  }
+
   .home-grid {
     display: grid;
     // 列数跟着实际卡片走：专注模式屏蔽玩具区时只剩三张，写死 4 列会空出右侧一整格。
@@ -604,8 +902,9 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
   border-radius: 34px;
 }
 
-/* 标题与四张卡各自入场：从下方升起并淡入，依次错开。 */
+/* 标题与四张卡各自入场：从下方升起并淡入，依次错开。副题跟着标题一起入。 */
 .home-features .home-display,
+.home-features .home-features__sub,
 .home-features .home-grid-item {
   opacity: 0;
   translate: 0 32px;
@@ -618,12 +917,14 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
   pointer-events: auto;
 
   .home-display,
+  .home-features__sub,
   .home-grid-item {
     opacity: 1;
     translate: 0;
   }
 
-  .home-display { transition-delay: 60ms; }
+  .home-display,
+  .home-features__sub { transition-delay: 60ms; }
 }
 
 @for $i from 1 through 4 {
@@ -650,6 +951,8 @@ $hero-orb-duration: v.$motion-duration + $hero-layer-step * 4;
   }
 
   .home-features .home-display { font-size: 2.8rem; }
+
+  .home-features .home-features__sub { margin-top: 10px; font-size: 0.82rem; letter-spacing: 0.1em; }
 
   .home-features .home-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -706,6 +1009,7 @@ html:not(.js) {
 
     .home-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
     .home-display,
+    .home-features__sub,
     .home-grid-item { opacity: 1; translate: 0; }
   }
 }

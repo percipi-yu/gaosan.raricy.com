@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
-import { Gamepad2 } from 'lucide-react';
 import HeroLandscape from './HeroLandscape';
+import HeroSea from './HeroSea';
 import ScrollSnap from './ScrollSnap';
+import type { SailboatAnchor } from '@/lib/home-sea';
 
 type Props = {
   blogHref: string;
-  gamesBlocked: boolean;
+  /** 帆船在海面上的位置。由服务端读出来传下来（见 lib/home-sea.ts 的 resolveSailboatAnchor）。 */
+  anchor: SailboatAnchor;
 };
 
 // 卡片视图在滚动里的位置（相对 sticky 层高度的比例）：点「开始探索」跳到这里，
@@ -16,15 +18,25 @@ type Props = {
 // 三处用同一个值，停下时才是同一幅画面。
 const CARD_VIEW_RATIO = 0.55;
 
+/**
+ * 首屏「帮助」按钮的去处：站点文档 `content/site-docs/1-致高三同学的一封信.md`。
+ *
+ * ⚠️ 这里写的是**去掉序号前缀之后的 slug**（见 src/lib/site-docs.ts：URL 里没有那个 `1-`）。
+ * 改了那份文档的文件名，这里要跟着改，否则按钮点了是 404。
+ * 不加 encodeURIComponent：中文路径交给浏览器/路由按 UTF-8 编码，手动编码在某些
+ * 版本里会被再编一次（`%25E8…`）。
+ */
+const HELP_DOC_HREF = '/docs/致高三同学的一封信';
+
 /** 卡片视图那一格的滚动位置；sticky 层还没挂上时返回 null。 */
 function cardViewScrollTop(layer: HTMLElement | null): number | null {
   return layer ? Math.round(layer.getBoundingClientRect().height * CARD_VIEW_RATIO) : null;
 }
 
 // 首屏是一次「镜头推进」：页面滚过一小段、或点「开始探索」，文字向上退场、
-// 山景靠近并居中、暗色蒙层压下来，探索与四张卡随后浮到蒙层之上。
+// 山景靠近并居中、暗色蒙层压下来，探索与三张卡随后浮到蒙层之上。
 // 卡片视图固定在视口里，后面的滚动继续走山景的竖直视差，滚完这一段才是页脚。
-export default function HomeStage({ blogHref, gamesBlocked }: Props) {
+export default function HomeStage({ blogHref, anchor }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -115,55 +127,52 @@ export default function HomeStage({ blogHref, gamesBlocked }: Props) {
         />
         <div className="home-stage__viewport" ref={layerRef}>
           <HeroLandscape />
+          {/* 海 / 帆船 / 羽毛。层级：天空 → 海 → 羽毛 → 帆船 → 蒙层 → 文字与卡片。 */}
+          <HeroSea anchor={anchor} />
           <div className="home-stage__scrim" aria-hidden="true" />
 
           <div className="home-container home-stage__copy" inert={mounted && expanded}>
             <div className="hero-content">
-              <p className="hero-eyebrow">Raricy.com</p>
-              <h1 className="hero-title" id="hero-title">聪明山</h1>
-              <p className="hero-tagline">我们总将找到答案</p>
-              <p className="hero-description">这里是 Raricy.com 的主页面，<br />你可以由此进入站内的大部分页面。</p>
-              <a className="hero-explore" href="#features" onClick={onExplore}>开始探索</a>
+              <p className="hero-eyebrow">gaosan.raricy.com</p>
+              <h1 className="hero-title" id="hero-title">高三：？</h1>
+              <p className="hero-description">
+                这是一个专注于为高三同学服务的交流平台
+                <br />
+                如果你对网站的内容有任何疑问，可以点击“帮助”
+              </p>
+              {/* 两颗同款主按钮并排：「开始探索」往下推进镜头，「帮助」跳去那封信。 */}
+              <div className="hero-actions">
+                <a className="hero-explore" href="#features" onClick={onExplore}>开始探索</a>
+                <Link className="hero-explore" href={HELP_DOC_HREF}>帮助</Link>
+              </div>
             </div>
           </div>
 
           <section className="home-features" id="features" aria-labelledby="features-title" inert={mounted && !expanded}>
             <h2 className="home-display" id="features-title" tabIndex={-1}>探索</h2>
+            <p className="home-features__sub">纷兮繁兮 · 众生如羽</p>
             <div
               className="home-grid"
-              style={{ '--home-card-count': gamesBlocked ? 3 : 4 } as CSSProperties}
+              style={{ '--home-card-count': 3 } as CSSProperties}
             >
               <div className="home-grid-item">
-                <Link className="feature-card card-story" href="/story">
+                <Link className="feature-card card-story" href="/kb">
                   <div className="card-body home-text-center">
                     <span className="feature-icon" aria-hidden="true"></span>
-                    <h4 className="card-title">故事/小说</h4>
-                    <p className="card-text">聪明山故事集，收录站内作者创作的原创小说与互动故事。</p>
-                    <span className="home-btn home-btn--outline-primary home-btn--sm">开始阅读</span>
+                    <h4 className="card-title">知识库</h4>
+                    <p className="card-text">经过志愿者审核的答疑沉淀。目录对所有人开放，正文按条目档位可见。</p>
+                    <span className="home-btn home-btn--outline-primary home-btn--sm">浏览知识库</span>
                   </div>
                 </Link>
               </div>
-
-              {!gamesBlocked && (
-                <div className="home-grid-item">
-                  <Link className="feature-card card-game" href="/game">
-                    <div className="card-body home-text-center">
-                      <Gamepad2 className="feature-game-icon" aria-hidden="true" />
-                      <h4 className="card-title">玩具</h4>
-                      <p className="card-text">ATÅMAS 浏览器小游戏。</p>
-                      <span className="home-btn">打开玩具</span>
-                    </div>
-                  </Link>
-                </div>
-              )}
 
               <div className="home-grid-item">
                 <Link className="feature-card card-blog" href={blogHref}>
                   <div className="card-body home-text-center">
                     <span className="feature-icon" aria-hidden="true"></span>
-                    <h4 className="card-title">博客/文章</h4>
-                    <p className="card-text">这里有一些博客文章和思考分享，涵盖技术、生活、思考等多个方面。</p>
-                    <span className="home-btn home-btn--outline-warning home-btn--sm">阅读文章</span>
+                    <h4 className="card-title">提问</h4>
+                    <p className="card-text">提出你的问题，选择可见范围；在评论区等志愿者答疑，或私聊题主。</p>
+                    <span className="home-btn home-btn--outline-warning home-btn--sm">去提问</span>
                   </div>
                 </Link>
               </div>

@@ -77,8 +77,11 @@ a {
   // 与英文标准字的距离（.5em ≈ 12px）大于图标到英文那 6px。
   margin-left: .5em;
   font-size: 1.25rem;
-  font-weight: 400;
-  color: var(--color-text-secondary);
+  // 站名用 700 而不是父级那档 400：中文字重只有 400 / 700 两档可合成，600 在
+  // 多数 CJK 回退字体上会落回 400（看起来「没变粗」）。目标字重就该写 700。
+  font-weight: 700;
+  // 站名用主文字色（近黑），不再是父级那档次要灰：它是品牌名，不是副标题。
+  color: var(--color-text-primary);
 }
 
 .site-navbar-toggler {

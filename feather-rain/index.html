@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>羽毛雨 · 物理飘落</title>
+<style>
+  :root {
+    --ink: #2c3441;
+    --ink-soft: #5b6675;
+    --glass: rgba(255, 255, 255, 0.58);
+    --glass-line: rgba(255, 255, 255, 0.75);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #7f95ad;
+    font: 13px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #scene { display: block; width: 100%; height: 100%; cursor: pointer; }
+
+  /* ---------- 控制面板 ---------- */
+  .panel {
+    position: fixed; left: 18px; top: 18px; width: 246px;
+    padding: 14px 16px 12px;
+    background: var(--glass);
+    border: 1px solid var(--glass-line);
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(40, 60, 90, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(16px) saturate(1.3);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    user-select: none;
+  }
+  .panel.hidden { opacity: 0; transform: translateY(-8px) scale(0.98); pointer-events: none; }
+  .panel h1 {
+    margin: 0 0 10px; font-size: 13px; font-weight: 650; letter-spacing: 0.04em;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .panel h1 span.sub { font-weight: 400; font-size: 10.5px; color: var(--ink-soft); letter-spacing: 0; }
+
+  .row { margin: 9px 0; }
+  .row .lbl {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 11.5px; color: var(--ink-soft); margin-bottom: 3px;
+  }
+  .row .lbl b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 16px; background: transparent; cursor: ew-resize;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 3px; border-radius: 3px;
+    background: linear-gradient(90deg, rgba(90, 120, 160, 0.45), rgba(90, 120, 160, 0.14));
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 13px; height: 13px; margin-top: -5px;
+    border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 4px rgba(40, 60, 90, 0.35), 0 0 0 1px rgba(90, 120, 160, 0.28);
+  }
+  input[type=range]::-moz-range-track {
+    height: 3px; border-radius: 3px;
+    background: linear-gradient(90deg, rgba(90, 120, 160, 0.45), rgba(90, 120, 160, 0.14));
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 13px; height: 13px; border: none; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 4px rgba(40, 60, 90, 0.35), 0 0 0 1px rgba(90, 120, 160, 0.28);
+  }
+
+  .btns { display: flex; gap: 6px; margin-top: 12px; }
+  button {
+    flex: 1; padding: 7px 0; font: inherit; font-size: 11.5px; font-weight: 600;
+    color: var(--ink); cursor: pointer;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 9px;
+    box-shadow: 0 1px 3px rgba(60, 80, 110, 0.1);
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  button:hover { background: #fff; }
+  button:active { transform: scale(0.97); }
+
+  .readout {
+    margin-top: 11px; padding-top: 9px;
+    border-top: 1px solid rgba(110, 135, 170, 0.16);
+    font-size: 10.5px; color: var(--ink-soft); line-height: 1.65;
+    font-variant-numeric: tabular-nums;
+  }
+  .readout b { color: var(--ink); font-weight: 600; }
+
+  .toggle {
+    position: fixed; left: 18px; top: 18px; width: 34px; height: 34px;
+    display: none; place-items: center; cursor: pointer;
+    background: var(--glass); border: 1px solid var(--glass-line); border-radius: 10px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    font-size: 15px; color: var(--ink-soft);
+    box-shadow: 0 4px 16px rgba(60, 80, 110, 0.12);
+  }
+  .panel.hidden + .toggle { display: grid; }
+
+  .hint {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+    font-size: 11.5px; color: rgba(255, 255, 255, 0.62);
+    letter-spacing: 0.06em; pointer-events: none;
+    transition: opacity 0.6s ease;
+    text-shadow: 0 1px 4px rgba(30, 45, 65, 0.35);
+  }
+  .hint.gone { opacity: 0; }
+
+  @media (max-width: 560px) {
+    .panel { left: 10px; top: 10px; width: calc(100vw - 20px); max-width: 300px; padding: 12px 14px 10px; }
+    .toggle { left: 10px; top: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+
+<div class="panel" id="panel">
+  <h1>羽毛雨 <span class="sub">准定常气动 · 二维</span></h1>
+
+  <div class="row">
+    <div class="lbl"><span>羽毛数量</span><b id="vCount">90</b></div>
+    <input type="range" id="sCount" min="20" max="220" step="1" value="90">
+  </div>
+  <div class="row">
+    <div class="lbl"><span>风力</span><b id="vWind">0.16 m/s</b></div>
+    <input type="range" id="sWind" min="0" max="1" step="0.01" value="0.16">
+  </div>
+  <div class="row">
+    <div class="lbl"><span>时间流速</span><b id="vTime">0.50×</b></div>
+    <input type="range" id="sTime" min="0.05" max="1.6" step="0.01" value="0.5">
+  </div>
+  <div class="row">
+    <div class="lbl"><span>羽面轻重</span><b id="vMass">1.00×</b></div>
+    <input type="range" id="sMass" min="0.15" max="1.8" step="0.01" value="1">
+  </div>
+
+  <div class="btns">
+    <button id="bPlay">暂停</button>
+    <button id="bHide">收起</button>
+  </div>
+
+  <div class="readout" id="readout">—</div>
+</div>
+<div class="toggle" id="toggle">☰</div>
+
+<div class="hint" id="hint">点击画面 / 空格键　播放或暂停</div>
+
+<script src="physics.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const FP = window.FeatherPhysics;
+  const clamp = FP.clamp, lerp = FP.lerp;
+
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  // ————————————————————————————— 参数
+  const CFG = {
+    worldH: 0.90,        // 屏幕高度对应多少米（决定羽毛的"观感大小"）
+    density: 62,         // 每平方米羽毛数
+    massScale: 1,        // 羽面轻重倍率（同时缩放 m、I、弹簧刚度）
+    wind: 0.16,          // 基准风速 m/s
+    timeScale: 0.5,      // 时间流速（<1 即慢动作，不改变物理）
+    dt: 1 / 180,         // 物理步长上限
+  };
+
+  let VW = 0, VH = 0, DPR = 1, PPM = 1, worldW = 0;
+  let feathers = [], bokeh = [];
+  let skyGrad = null, vigGrad = null, glowGrad = null, bokehSprite = null;
+  let simT = 0, acc = 0, lastT = 0;
+  let running = true, targetCount = 90;
+  let autoCount = true;
+  let readoutT = 0;
+
+  const rnd = FP.mulberry32(0x5eed1234);
+  const windScratch = { x: 0, y: 0 };
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ————————————————————————————— 调色板：纯白系（柔边 / 中间调 / 高光 / 柔边）
+  const PALETTES = [
+    ['#cfdcec', '#f1f6fc', '#ffffff', '#e2eaf4'], // 冷白
+    ['#d6e2ef', '#f6f9fd', '#ffffff', '#eaf1f8'], // 中性白
+    ['#c9d6e7', '#edf3fb', '#ffffff', '#dde6f2'], // 微蓝白
+    ['#dae3ec', '#f8fbfe', '#ffffff', '#eef4f9'], // 微暖白
+    ['#cdd9e9', '#eff4fc', '#ffffff', '#e0e9f4'], // 珍珠白
+    ['#c4d1e3', '#e9f0f9', '#ffffff', '#d8e3f0'], // 雪白
+  ];
+
+  function mix(hexA, hexB, t) {
+    const a = parseInt(hexA.slice(1), 16), b = parseInt(hexB.slice(1), 16);
+    const r = Math.round(lerp((a >> 16) & 255, (b >> 16) & 255, t));
+    const g = Math.round(lerp((a >> 8) & 255, (b >> 8) & 255, t));
+    const bl = Math.round(lerp(a & 255, b & 255, t));
+    return `rgb(${r},${g},${bl})`;
+  }
+
+  /** 给 rgb(...) 套一个透明度，用来做羽边渐隐 */
+  function withAlpha(rgb, a) {
+    const m = rgb.match(/rgb\((\d+),(\d+),(\d+)\)/);
+    return m ? `rgba(${m[1]},${m[2]},${m[3]},${a})` : rgb;
+  }
+
+  function smoothstep(e0, e1, x) {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  // ————————————————————————————— 羽毛形状（局部坐标：x 沿羽轴 0=羽根 → 1=羽尖，y 横向）
+  const VANE_START = 0.11; // 羽面起始：之前是裸露的羽根（calamus）
+  const CENTER = 0.56;     // 质心在羽长上的位置，旋转中心用它
+
+  function buildVane(f) {
+    const N = 72;
+    const ph = f.seed % 6.283;
+    const ph2 = (f.seed * 0.37) % 6.283;
+
+    // u 是羽面内部的 0..1 参数
+    const prof = (u) => {
+      const rise = u < 0.22 ? Math.pow(u / 0.22, 0.5) : 1;
+      const taper = Math.pow(1 - Math.pow(u, 2.05), 0.66);
+      const teeth = 1 + 0.022 * Math.sin(u * 63 + ph);
+      // 羽枝分开造成的 V 形分叉（羽缘不是光滑曲线，但也不能啃得太深）
+      const split = Math.pow(1 - Math.abs(((u * 6.3 + ph2) % 1) * 2 - 1), 8);
+      return rise * taper * teeth * (1 - 0.11 * split);
+    };
+    const rightW = (u) => prof(u) * (1 - 0.30 * smoothstep(0.55, 0.92, u));
+    const leftW = (u) => f.rL * prof(u) * (1 - 0.08 * smoothstep(0.75, 1.0, u));
+    const at = (u) => VANE_START + (1 - VANE_START) * u;
+    // 羽轴的自然弯曲（静态，烘焙进路径；不随帧变化，所以永远不会形变）
+    const cy = makeCurve(f);
+    f.cyAt = cy;
+
+    const p = new Path2D();
+    p.moveTo(at(0), cy(at(0)));
+    for (let i = 1; i <= N; i++) {
+      const u = i / N;
+      const x = at(u);
+      p.lineTo(x, cy(x) + rightW(u));
+    }
+    for (let i = N; i >= 0; i--) {
+      const u = i / N;
+      const x = at(u);
+      p.lineTo(x, cy(x) - leftW(u));
+    }
+    p.closePath();
+
+    f.barbDense = buildBarbs(rightW, leftW, at, cy, ph, ph2, 70);
+    f.barbMid = buildBarbs(rightW, leftW, at, cy, ph, ph2, 36);
+    f.barbLite = buildBarbs(rightW, leftW, at, cy, ph, ph2, 14);
+    return p;
+  }
+
+  /**
+   * 羽轴弯曲曲线：局部沿轴坐标 x → 横向偏移（单位与半宽相同）。
+   * 抛物线 = 悬臂梁在均匀载荷下的挠度（一阶近似），比线性剪切像"弯"而不是"歪"。
+   */
+  function makeCurve(f) {
+    const k = ((f.seed % 997) / 997 - 0.5) * 1.1; // -0.55 .. 0.55
+    f.curveK = k;
+    return (x) => {
+      const t = clamp((x - VANE_START) / (1 - VANE_START), 0, 1);
+      return k * t * t;
+    };
+  }
+
+  /** 密集羽枝：从羽轴向羽尖方向斜扫，密到足以当纹理用 */
+  function buildBarbs(rightW, leftW, at, cy, ph, ph2, count) {
+    const p = new Path2D();
+    const sweep = 0.35; // 朝羽尖倾斜的比例
+    // 夹到 [0,1]：端点可能越过羽尖，越界会让 (1-u^2.05)^0.66 对负数开方 → NaN
+    const toVaneU = (x) => clamp((x - VANE_START) / (1 - VANE_START), 0, 1);
+    for (let i = 1; i <= count; i++) {
+      const u = 0.05 + (0.92 * i) / count;
+      const x = at(u);
+      const y0 = cy(x);
+      const jR = 0.90 + 0.10 * Math.sin(i * 2.3 + ph);
+      const jL = 0.90 + 0.10 * Math.sin(i * 1.9 + ph2 + 1.1);
+      const wR = rightW(u) * jR;
+      const wL = leftW(u) * jL;
+      if (wR > 0.004) {
+        // 斜扫后的端点会落到更靠羽尖、更窄的位置，必须按该处的真实宽度收住，
+        // 否则羽枝会戳出羽面外沿
+        const xe = x + sweep * wR;
+        const we = Math.min(wR, rightW(toVaneU(xe)) * 0.90);
+        p.moveTo(x + sweep * wR * 0.10, y0 + wR * 0.10);
+        p.lineTo(xe, cy(xe) + we);
+      }
+      if (wL > 0.004) {
+        const xe = x + sweep * wL;
+        const we = Math.min(wL, leftW(toVaneU(xe)) * 0.90);
+        p.moveTo(x + sweep * wL * 0.10, y0 - wL * 0.10);
+        p.lineTo(xe, cy(xe) - we);
+      }
+    }
+    return p;
+  }
+
+  function buildGradients(f) {
+    const p = PALETTES[Math.floor(f.tint * PALETTES.length) % PALETTES.length];
+    const y0 = -f.rL, y1 = 1;
+    // 纯白羽面：边缘只淡淡收一点蓝灰，保留"柔软"而不是"立体小船"
+    const e0 = mix(p[0], p[1], 0.55);
+    const e1 = mix(p[3], p[1], 0.55);
+
+    const front = ctx.createLinearGradient(0, y0, 0, y1);
+    // 两侧收到 38% 透明度 → 羽边自然虚化，看起来是绒的不是硬壳
+    front.addColorStop(0.0, withAlpha(e0, 0.55));
+    front.addColorStop(0.12, withAlpha(p[1], 0.97));
+    front.addColorStop(0.30, p[1]);
+    front.addColorStop(0.52, p[2]);
+    front.addColorStop(0.74, p[1]);
+    front.addColorStop(0.90, withAlpha(p[1], 0.97));
+    front.addColorStop(1.0, withAlpha(e1, 0.55));
+
+    // 背面（翻过去看到的那一面）：略灰一点，仍有透光感
+    const back = ctx.createLinearGradient(0, y0, 0, y1);
+    back.addColorStop(0.0, withAlpha(mix(e0, '#c2cfe0', 0.22), 0.52));
+    back.addColorStop(0.12, withAlpha(mix(p[1], '#d5e0ec', 0.22), 0.95));
+    back.addColorStop(0.30, mix(p[1], '#d5e0ec', 0.22));
+    back.addColorStop(0.52, mix(p[2], '#eaeff6', 0.25));
+    back.addColorStop(0.74, mix(p[1], '#d5e0ec', 0.25));
+    back.addColorStop(0.90, withAlpha(mix(p[1], '#d5e0ec', 0.22), 0.95));
+    back.addColorStop(1.0, withAlpha(mix(e1, '#c2cfe0', 0.22), 0.52));
+
+    f.gradFront = front;
+    f.gradBack = back;
+  }
+
+  // ————————————————————————————— 生成 / 复位
+  function applyMass(f) {
+    FP.setMassScale(f, CFG.massScale);
+  }
+
+  function initFeather(f, scatter) {
+    applyMass(f);
+    f.vane = buildVane(f);
+    buildGradients(f);
+    resetTop(f, scatter);
+  }
+
+  function resetTop(f, scatter) {
+    const s = PPM / f.z;
+    const vw = VW / s, vh = VH / s;
+    f.x = rnd() * vw;
+    f.y = scatter ? lerp(-0.05, 0.98, rnd()) * vh : -0.05 * vh - rnd() * 0.07 * vh;
+    f.vx = 0;
+    f.vy = 0.2 + rnd() * 0.25;
+    f.th = (rnd() * 2 - 1) * Math.PI * 0.5;
+    f.om = 0;
+    f.phi = (rnd() * 2 - 1) * 0.9;
+    f.phid = 0;
+    f.theq = Math.PI / 2;
+    f.dead = false;
+  }
+
+  function ensureCount(n) {
+    while (feathers.length < n) {
+      const f = FP.create(rnd);
+      initFeather(f, true);
+      feathers.push(f);
+    }
+    while (feathers.length > n) feathers.pop();
+  }
+
+  function rebuildAll() {
+    feathers = [];
+    for (let i = 0; i < targetCount; i++) {
+      const f = FP.create(rnd);
+      initFeather(f, true);
+      feathers.push(f);
+    }
+  }
+
+  // ————————————————————————————— 风场
+  function windAt(x) {
+    const W = CFG.wind;
+    const a = Math.sin(x * 0.85 + simT * 0.50);
+    const b = Math.sin(x * 0.31 - simT * 0.33 + 1.7);
+    const c = Math.sin(x * 1.70 + simT * 1.85 + 0.6);
+    windScratch.x = W * (0.78 + 0.26 * a + 0.18 * b) + W * 0.28 * c;
+    windScratch.y = W * 0.16 * Math.sin(simT * 1.1 + x * 1.3);
+    return windScratch;
+  }
+
+  // ————————————————————————————— 物理推进
+  function simulate(dt) {
+    simT += dt;
+    const n = feathers.length;
+    for (let i = 0; i < n; i++) {
+      const f = feathers[i];
+      FP.step(f, dt, windAt(f.x));
+
+      const s = PPM / f.z;
+      const vw = VW / s, vh = VH / s;
+      if (f.y > vh + 0.07 * vh || f.dead) {
+        resetTop(f, false);
+      } else if (f.x > vw + 0.12 * vw) {
+        f.x -= vw * 1.24;
+      } else if (f.x < -0.12 * vw) {
+        f.x += vw * 1.24;
+      }
+    }
+  }
+
+  // ————————————————————————————— 背景
+  function buildBackground() {
+    skyGrad = ctx.createLinearGradient(0, 0, VW * 0.25, VH);
+    skyGrad.addColorStop(0.0, '#cbd8e7');
+    skyGrad.addColorStop(0.40, '#94a9c1');
+    skyGrad.addColorStop(1.0, '#66809c');
+
+    glowGrad = ctx.createRadialGradient(
+      VW * 0.18, VH * 0.06, 0,
+      VW * 0.18, VH * 0.06, Math.max(VW, VH) * 0.75
+    );
+    glowGrad.addColorStop(0, 'rgba(255,253,246,0.50)');
+    glowGrad.addColorStop(0.45, 'rgba(255,251,240,0.11)');
+    glowGrad.addColorStop(1, 'rgba(255,251,240,0)');
+
+    vigGrad = ctx.createRadialGradient(
+      VW * 0.5, VH * 0.42, Math.min(VW, VH) * 0.18,
+      VW * 0.5, VH * 0.5, Math.max(VW, VH) * 0.78
+    );
+    vigGrad.addColorStop(0, 'rgba(255,255,255,0)');
+    vigGrad.addColorStop(0.65, 'rgba(30,45,65,0.03)');
+    vigGrad.addColorStop(1, 'rgba(20,32,50,0.22)');
+
+    // 光斑精灵
+    const R = 64;
+    const sprite = document.createElement('canvas');
+    sprite.width = sprite.height = R * 2;
+    const sc = sprite.getContext('2d');
+    const g = sc.createRadialGradient(R, R, 0, R, R, R);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    sc.fillStyle = g;
+    sc.fillRect(0, 0, R * 2, R * 2);
+    bokehSprite = sprite;
+
+    bokeh = [];
+    const nb = Math.round(clamp((VW * VH) / 90000, 8, 22));
+    for (let i = 0; i < nb; i++) {
+      bokeh.push({
+        x: rnd() * VW, y: rnd() * VH,
+        r: lerp(26, 96, Math.pow(rnd(), 1.6)),
+        a: lerp(0.05, 0.16, rnd()),
+        vz: lerp(0.15, 0.7, rnd()),
+      });
+    }
+  }
+
+  function drawBackground(dt) {
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, VW, VH);
+    ctx.fillStyle = glowGrad;
+    ctx.fillRect(0, 0, VW, VH);
+
+    ctx.globalAlpha = 1;
+    for (const b of bokeh) {
+      b.y += (b.vz * 6 + CFG.wind * 26) * dt;
+      b.x += CFG.wind * 22 * dt;
+      if (b.y - b.r > VH) { b.y = -b.r; b.x = rnd() * VW; }
+      if (b.x - b.r > VW) b.x = -b.r;
+      ctx.globalAlpha = b.a;
+      ctx.drawImage(bokehSprite, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = vigGrad;
+    ctx.fillRect(0, 0, VW, VH);
+  }
+
+  // ————————————————————————————— 渲染羽毛
+  function drawFeather(f, px, py, Lpx, Wpx, cosPhi, alpha) {
+    // 羽面绕羽轴滚转时，正交投影下的横向尺寸就是 cos(phi)：
+    // 它是带符号的、连续过零，所以翻面时不会有跳变。
+    const yScale = Wpx * cosPhi;
+    const flip = cosPhi < 0;
+    const sq = Math.abs(cosPhi);
+    const grad = flip ? f.gradBack : f.gradFront;
+    // 侧对气流时羽面受光少，自然变暗
+    const shade = 0.86 + 0.14 * sq;
+    // 柔软感：整片羽毛绕质心轻微滞后于自身的摆动（刚性旋转，不会形变）
+    const lag = clamp(-f.om * 0.055, -0.10, 0.10);
+    const th = f.th + lag;
+    const c = Math.cos(th), s = Math.sin(th);
+    const vx = -s, vy = c;
+
+    // 羽轴上任意一点（含静态弯曲）的屏幕坐标。旋转中心在质心，不是羽根。
+    const place = (x) => {
+      const k = (x - CENTER) * Lpx;
+      const off = f.cyAt(x) * yScale;
+      return [px + c * k + vx * off, py + s * k + vy * off];
+    };
+
+    // 羽面/羽枝都用同一套刚体变换：旋转 → 各向异性缩放（=滚转投影）→ 平移到质心。
+    // 注意这里**没有** shear，任何形变都会在旋转时被看出来。
+    const applyVaneTransform = (scaleX, scaleY) => {
+      ctx.translate(px, py);
+      ctx.rotate(th);
+      ctx.scale(scaleX, scaleY);
+      ctx.translate(-CENTER, 0);
+    };
+
+    if (Math.abs(yScale) > 0.3) {
+      // 柔光：外扩一圈白色，让边缘化进背景，而不是切出一条硬边
+      ctx.save();
+      applyVaneTransform(Lpx * 1.015, yScale * 1.18);
+      ctx.globalAlpha = alpha * 0.11;
+      ctx.fillStyle = '#ffffff';
+      ctx.fill(f.vane);
+      ctx.restore();
+
+      // 羽面
+      ctx.save();
+      applyVaneTransform(Lpx, yScale);
+      ctx.globalAlpha = alpha * shade;
+      ctx.fillStyle = grad;
+      ctx.fill(f.vane);
+      ctx.restore();
+    }
+
+    // 羽枝：在缩放空间里一次性描边整张纹理，线宽用局部单位
+    if (Math.abs(yScale) > 1.0) {
+      ctx.save();
+      applyVaneTransform(Lpx, yScale);
+      ctx.globalAlpha = alpha * (flip ? 0.13 : 0.17);
+      ctx.strokeStyle = 'rgba(150,170,196,1)';
+      ctx.lineWidth = 0.005;
+      ctx.stroke(Lpx > 90 ? f.barbDense : Lpx > 48 ? f.barbMid : f.barbLite);
+      ctx.restore();
+    }
+
+    // 羽轴 + 裸露的羽根：沿弯曲中心线分段，线宽递减
+    // 侧对镜头时羽面几乎透明，羽轴要跟着淡出，否则会变成悬空的细棍
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.38 * (0.3 + 0.7 * sq);
+    ctx.strokeStyle = flip ? 'rgba(178,192,210,1)' : 'rgba(202,192,178,1)';
+    ctx.lineCap = 'round';
+    const segs = [[0, 0.13, 0.007], [0.13, 0.55, 0.012], [0.55, 0.85, 0.009], [0.85, 1.0, 0.004]];
+    for (let i = 0; i < segs.length; i++) {
+      const a = segs[i][0], b = segs[i][1];
+      ctx.lineWidth = Math.max(0.5, segs[i][2] * Lpx);
+      ctx.beginPath();
+      // 每段再切两刀，让羽轴真的顺着弯曲走
+      const mid = (a + b) / 2;
+      const A = place(a), M = place(mid), B = place(b);
+      ctx.moveTo(A[0], A[1]);
+      ctx.lineTo(M[0], M[1]);
+      ctx.lineTo(B[0], B[1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ————————————————————————————— 主循环
+  function render(dt) {
+    drawBackground(dt);
+    ctx.globalAlpha = 1;
+
+    const n = feathers.length;
+    for (let i = 0; i < n; i++) {
+      const f = feathers[i];
+      const s = PPM / f.z;
+      const px = f.x * s, py = f.y * s;
+      const Lpx = f.L * s;
+      if (px < -Lpx * 2 || px > VW + Lpx * 2 || py < -Lpx * 2 || py > VH + Lpx * 2) continue;
+
+      const sqv = Math.cos(f.phi);
+      const alpha = clamp(lerp(0.55, 1.0, (2.1 - f.z) / 1.32), 0.5, 1);
+
+      drawFeather(f, px, py, Lpx, f.Wmax * s, sqv, alpha);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * 物理步长。时间流速很低时（比如 0.05x）必须把步长一起缩小，
+   * 否则一帧推进不了一步，画面会变成"每 7 帧跳一下"。
+   * 变小只会更精确，不会不稳定。
+   */
+  function physDt() {
+    return Math.min(CFG.dt, CFG.timeScale / 60);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!lastT) lastT = now;
+    let dtReal = (now - lastT) / 1000;
+    lastT = now;
+    if (dtReal > 0.1) dtReal = 0.1;
+
+    if (running) {
+      const h = physDt();
+      acc += dtReal * CFG.timeScale;
+      let guard = 0;
+      while (acc >= h && guard++ < 64) {
+        simulate(h);
+        acc -= h;
+      }
+      if (acc > h * 64) acc = 0;
+    }
+
+    render(running ? dtReal * CFG.timeScale : 0);
+
+    readoutT += dtReal;
+    if (readoutT > 0.35) {
+      readoutT = 0;
+      updateReadout();
+    }
+  }
+
+  // ————————————————————————————— 读数
+  const readoutEl = document.getElementById('readout');
+  function updateReadout() {
+    let sum = 0, mn = 1e9, mx = -1e9;
+    for (const f of feathers) { sum += f.vy; mn = Math.min(mn, f.vy); mx = Math.max(mx, f.vy); }
+    const avg = feathers.length ? sum / feathers.length : 0;
+    readoutEl.innerHTML =
+      `当前 <b>${feathers.length}</b> 根 · 平均降速 <b>${avg.toFixed(2)} m/s</b><br>` +
+      `瞬时降速 ${mn.toFixed(2)} – ${mx.toFixed(2)} m/s<br>` +
+      `<span style="opacity:.75">羽长 10.5-18.5 cm · 面密度 5.8-13.8 g/m2</span>`;
+  }
+
+  // ————————————————————————————— 尺寸
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    VW = window.innerWidth;
+    VH = window.innerHeight;
+    canvas.width = Math.round(VW * DPR);
+    canvas.height = Math.round(VH * DPR);
+    canvas.style.width = VW + 'px';
+    canvas.style.height = VH + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    // 视口里至少要能看到 0.52 m 宽，否则窄屏上羽毛会大得只剩两三根
+    PPM = Math.min(VH / CFG.worldH, VW / 0.52);
+    worldW = VW / PPM;
+
+    buildBackground();
+
+    // 数量按屏幕面积自适应（用户手动调过之后就不再自动改）
+    const areaV = worldW * (VH / PPM);
+    const want = Math.round(clamp(areaV * CFG.density, 34, 260));
+    if (autoCount) {
+      targetCount = want;
+      sCount.value = want;
+      vCount.textContent = want;
+    }
+
+    if (!feathers.length) {
+      rebuildAll();
+      // 预热：先跑 9 秒，让羽毛进入稳定的摆落状态，打开页面即满屏
+      const steps = Math.round(9 / CFG.dt);
+      for (let i = 0; i < steps; i++) simulate(CFG.dt);
+    } else {
+      for (const f of feathers) {
+        f.vane = buildVane(f);
+        buildGradients(f);
+      }
+      ensureCount(targetCount);
+    }
+  }
+
+  // ————————————————————————————— 交互
+  const sCount = document.getElementById('sCount');
+  const sWind = document.getElementById('sWind');
+  const sTime = document.getElementById('sTime');
+  const sMass = document.getElementById('sMass');
+  const vCount = document.getElementById('vCount');
+  const vWind = document.getElementById('vWind');
+  const vTime = document.getElementById('vTime');
+  const vMass = document.getElementById('vMass');
+  const bPlay = document.getElementById('bPlay');
+  const bHide = document.getElementById('bHide');
+  const panel = document.getElementById('panel');
+  const toggle = document.getElementById('toggle');
+  const hint = document.getElementById('hint');
+
+  sCount.addEventListener('input', () => {
+    autoCount = false;
+    targetCount = +sCount.value;
+    vCount.textContent = targetCount;
+    ensureCount(targetCount);
+  });
+
+  sWind.addEventListener('input', () => {
+    CFG.wind = +sWind.value;
+    vWind.textContent = CFG.wind.toFixed(2) + ' m/s';
+  });
+
+  sTime.addEventListener('input', () => {
+    CFG.timeScale = +sTime.value;
+    vTime.textContent = CFG.timeScale.toFixed(2) + 'x';
+  });
+
+  sMass.addEventListener('input', () => {
+    CFG.massScale = +sMass.value;
+    vMass.textContent = CFG.massScale.toFixed(2) + 'x';
+    for (const f of feathers) applyMass(f);
+  });
+
+  function setRunning(v) {
+    running = v;
+    bPlay.textContent = v ? '暂停' : '播放';
+    hint.classList.toggle('gone', v);
+  }
+  bPlay.addEventListener('click', (e) => { e.stopPropagation(); setRunning(!running); });
+  bHide.addEventListener('click', (e) => { e.stopPropagation(); panel.classList.add('hidden'); });
+  toggle.addEventListener('click', () => panel.classList.remove('hidden'));
+
+  canvas.addEventListener('click', () => setRunning(!running));
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); setRunning(!running); }
+  });
+
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, 120);
+  });
+
+  // ————————————————————————————— 启动
+  CFG.wind = +sWind.value;
+  CFG.timeScale = +sTime.value;
+  CFG.massScale = +sMass.value;
+  vWind.textContent = CFG.wind.toFixed(2) + ' m/s';
+  vTime.textContent = CFG.timeScale.toFixed(2) + 'x';
+  vMass.textContent = CFG.massScale.toFixed(2) + 'x';
+
+  resize();
+  updateReadout();
+  setRunning(!reduced);
+  setTimeout(() => hint.classList.add('gone'), 6000);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

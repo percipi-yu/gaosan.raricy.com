@@ -4,7 +4,7 @@ import Link from 'next/link';
 // 404 页面未找到 —— 使用主题令牌，随 data-theme 自动适配深浅色（对齐站点卡片 / 品牌色风格）。
 // 未匹配到任何路由时，由 Next.js 的 app/not-found 以 404 状态渲染。
 export const metadata: Metadata = {
-  title: '页面未找到 · 聪明山',
+  title: '页面未找到 · 高三：？',
 };
 
 export default function NotFound() {

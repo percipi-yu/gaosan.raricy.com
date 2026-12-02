@@ -23,8 +23,8 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: '聪明山',
-    short_name: '聪明山',
+    name: '高三：？',
+    short_name: '高三：？',
     description: '我们总将找到答案',
     start_url: '/',
     scope: '/',

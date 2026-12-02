@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import type { SafeUser } from '@/lib/auth';
-import { hasAdminRights, isCoreUser } from '@/lib/auth';
-import { isFocusGamesBlocked } from '@/lib/focus-mode';
+import { hasAdminRights, hasVolunteerRights, isCoreUser } from '@/lib/auth';
 import LogoutLink from './LogoutLink';
 import NavLink from './NavLink';
 import Avatar from './Avatar';
@@ -37,10 +36,9 @@ export default function Navbar({
     <header className="site-navbar" role="navigation">
       <div className="site-container">
         <Link className="site-brand" href="/">
-          <img src="/static/img/favicon.png" alt="My Icon" width={30} height={30} />
+          <img src="/static/img/favicon.png" alt="高三：？" width={30} height={30} />
           <span>
-            <span className="site-brand__latin" lang="en">Raricy</span>
-            <span className="site-brand__chinese">聪明山</span>
+            <span className="site-brand__chinese">高三：？</span>
           </span>
         </Link>
 
@@ -58,21 +56,17 @@ export default function Navbar({
 
         <div className="site-navbar-collapse" id="siteNavbar">
           <div className="site-navbar-collapse-inner">
-            {/* 主导航与首页内容区对应，玩具随「专注模式屏蔽玩具区」隐藏。 */}
+            {/* 主导航与首页内容区对应。本站（高三：？）没有玩具区与鱼干，故不含那两项；
+                知识库顶替了原来的「故事」入口。 */}
             <ul className="site-nav">
               <li>
-                <NavLink className="site-link" href="/story">
-                  故事
+                <NavLink className="site-link" href="/kb">
+                  知识库
                 </NavLink>
               </li>
-              {!isFocusGamesBlocked(user) && (
-                <li>
-                  <NavLink className="site-link" href="/game">玩具</NavLink>
-                </li>
-              )}
               <li>
                 <NavLink className="site-link" href={blogHref}>
-                  博客
+                  提问
                 </NavLink>
               </li>
               <li>
@@ -80,16 +74,18 @@ export default function Navbar({
                   工具
                 </NavLink>
               </li>
-              {/* 讨论：**入口对所有人保留**，哪怕点进去是 403（匿名 → 跳登录）。
+              {/* 私聊：**入口对所有人保留**，哪怕点进去是 403（匿名 → 跳登录）。
                   站长明确要过这一条，别再按「入口与门禁同档」把它藏起来 ——
                   那条例外只适用于「入口有、门禁却不认」的自相矛盾（如 /admin/users
                   的侧栏），不适用于「功能存在但你需要更高权限」这种正常阶梯。
-                  门禁本身在 /chat（core+）与 requireChatUser，不在这里。 */}
+                  门禁本身在 /chat（core+）与 requireChatUser，不在这里。
+                  【名字】本站已删掉「讨论大区」，这个入口通到的只有私聊 —— 文案跟着改叫
+                  「私聊」，路由仍是 /chat（改名要动 40 多处引用，不值当）。 */}
               <li>
                 <NavLink className="site-link" href="/chat">
-                  讨论
-                  {/* 讨论未读红点（私聊有未读 / 大区被 @）：base.js 按
-                      /api/notifications/count 的 chatUnread 字段开关。
+                  私聊
+                  {/* 未读红点（只认私聊未读；大区已从口径里摘掉，见 chat/unread.ts）：
+                      base.js 按 /api/notifications/count 的 chatUnread 字段开关。
                       不放铃铛上——铃铛数字必须等于通知列表的条目数。 */}
                   <span className="site-link__dot" id="chatUnreadDot" style={{ display: 'none' }} />
                 </NavLink>
@@ -107,10 +103,9 @@ export default function Navbar({
                     <span className="icon icon-bell-fill" aria-hidden="true"></span>
                     <span className="notification-badge numeric" id="notificationBadge" style={{ display: 'none' }}>0</span>
                   </Link>
-                  <Link className="checkin-indicator" href="/checkin" title="每日签到">
-                    <span className="icon icon-calendar-check" aria-hidden="true"></span>
-                    <span className="checkin-badge" id="checkinBadge" style={{ display: 'none' }}></span>
-                  </Link>
+                  {/* 【本站删去了「每日签到」入口】签到是 raricy 的鱼干报酬渠道，
+                      本站没有鱼干体系。`/checkin` 路由保留（死代码），只是不挂入口。
+                      base.js 仍会尝试操作 #checkinBadge —— 找不到节点时它跳过，不报错。 */}
                   <div className="site-user-dropdown">
                     <div className="site-user-dropdown-shell">
                       <button
@@ -151,8 +146,8 @@ export default function Navbar({
                             </Link>
                           </li>
                           <li role="none">
-                            <Link className="site-dropdown-item" role="menuitem" href="/fish">
-                              <span className="icon icon-fish" style={{ marginRight: '.5rem' }} aria-hidden="true"></span>小鱼干
+                            <Link className="site-dropdown-item" role="menuitem" href="/kb/mine">
+                              <span className="icon icon-person" style={{ marginRight: '.5rem' }}></span>我的投稿
                             </Link>
                           </li>
                           {/* 「我的收藏夹」原先挂在这里 —— 它是「创建/改名/删除/导出/导入」的
@@ -161,6 +156,13 @@ export default function Navbar({
                               那里才是「站内工具」的入口所在，下拉菜单只留账号类入口。
                               口径不变：**不对档位设条件**（core 以下点了是就地 403），
                               与顶栏「讨论」同一条口径 —— 入口不跟着藏。 */}
+                          {hasVolunteerRights(user) && (
+                            <li role="none">
+                              <Link className="site-dropdown-item" role="menuitem" href="/kb/review">
+                                <span className="icon icon-gear" style={{ marginRight: '.5rem' }}></span>知识库审核
+                              </Link>
+                            </li>
+                          )}
                           {hasAdminRights(user) && (
                             <li role="none">
                               <Link className="site-dropdown-item" role="menuitem" href="/admin">

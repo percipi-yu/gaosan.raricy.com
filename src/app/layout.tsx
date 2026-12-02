@@ -18,8 +18,8 @@ import { frameUrlFor } from '@/lib/frame-service';
 import { siteBaseUrl } from '@/lib/site-url';
 
 export const metadata: Metadata = {
-  title: '聪明山',
-  description: '我们总将找到答案',
+  title: '高三：？',
+  description: '纷兮繁兮，众生如羽',
   icons: {
     icon: [{ url: '/static/img/favicon.png', type: 'image/png' }],
     // 主屏幕专用图标明确指定背景色，避免系统回填透明区域后外观不一致。
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   },
   // 让 iOS 把它当独立 App：capable 给 browser chrome 提示，title 是桌面图标默认名，
   // statusBarStyle 用 default；页面伸入安全区的部分由全站 SCSS 留白。
-  appleWebApp: { capable: true, title: '聪明山', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: '高三：？', statusBarStyle: 'default' },
   // 相对 OG 图 URL（`images: [{ url: '/api/og/blog/...' }]`）必须有基准才拼得出绝对地址，
   // 否则分享卡片抓不到图。
   // ⚠️ siteBaseUrl() **永不抛**（解析失败回退正式域名）—— 这一行在模块作用域执行，
