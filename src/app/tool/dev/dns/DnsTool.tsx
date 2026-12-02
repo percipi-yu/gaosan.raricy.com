@@ -157,7 +157,7 @@ async function queryDoh(
 }
 
 export default function DnsTool() {
-  const [name, setName] = useState('raricy.com');
+  const [name, setName] = useState('gaosan.raricy.com');
   const [type, setType] = useState<DnsType>('A');
   const [rows, setRows] = useState<DnsRecordRow[]>([]);
   const [hasMx, setHasMx] = useState(false);
@@ -259,7 +259,7 @@ export default function DnsTool() {
                   void lookup();
                 }
               }}
-              placeholder="例如 raricy.com"
+              placeholder="例如 gaosan.raricy.com"
             />
             <select
               className="form-select"

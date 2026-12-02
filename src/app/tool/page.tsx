@@ -7,9 +7,9 @@ import ToolMenu from './ToolMenu';
 //
 // ⚠️ `/tool` 是顶栏常驻入口，**必须有自己的 metadata**：本目录没有 layout.tsx
 // （只有 7 个 legacy 子目录各自有），缺这条会落到根 layout 的站点级标题，
-// 而 `/tool/dev`、`/tool/convert` 等子页都是「… - 聪明山工具箱」。
+// 而 `/tool/dev`、`/tool/convert` 等子页都是「… - 高三：？工具箱」。
 export const metadata: Metadata = {
-  title: '工具箱 - 聪明山工具箱',
+  title: '工具箱 - 高三：？工具箱',
   description: '编码解码、哈希、格式化、网络查询与格式转换等在线工具合集。',
 };
 

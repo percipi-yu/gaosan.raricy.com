@@ -11,7 +11,7 @@ import { CODE_LANGUAGES, formatCode, type CodeLanguage } from '@/lib/dev-tools/c
 const INDENT_OPTIONS = [2, 4] as const;
 
 const SAMPLES: Record<CodeLanguage, string> = {
-  json: '{"name":"聪明山","tags":["工具","开发"],"count":2}',
+  json: '{"name":"高三：？","tags":["工具","开发"],"count":2}',
   javascript:
     "function greet(name){if(!name){return '匿名'}return `Hello, ${name}!`}const list=[1,2,3].map(x=>x*2);",
   typescript:

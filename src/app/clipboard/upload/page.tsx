@@ -5,7 +5,7 @@ import UploadForm from './UploadForm';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '创建云剪贴板 - Raricy.com',
+  title: '创建云剪贴板 - 高三：？',
 };
 
 // 创建云剪贴板

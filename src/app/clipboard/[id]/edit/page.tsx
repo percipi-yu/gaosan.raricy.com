@@ -18,13 +18,13 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const user = await getCurrentUser();
-  if (!isCoreUser(user)) return { title: '编辑云剪贴板 - Raricy.com' };
+  if (!isCoreUser(user)) return { title: '编辑云剪贴板 - 高三：？' };
 
   const { id } = await params;
   const result = await getClip(id, user?.id, isOwner(user));
   const title = result.ok
-    ? `${result.clip.title} 编辑云剪贴板 - Raricy.com`
-    : '编辑云剪贴板 - Raricy.com';
+    ? `${result.clip.title} 编辑云剪贴板 - 高三：？`
+    : '编辑云剪贴板 - 高三：？';
   return { title };
 }
 

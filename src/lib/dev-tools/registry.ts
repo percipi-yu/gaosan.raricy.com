@@ -467,14 +467,14 @@ export function findDevTool(slug: string): DevToolDef | undefined {
 }
 
 /**
- * 工具页的 metadata：标题统一挂「- 聪明山工具箱」后缀。
+ * 工具页的 metadata：标题统一挂「- 高三：？工具箱」后缀。
  *
  * 找不到就**抛错**（而不是回退成某个默认标题）：调用点是每个 page.tsx 的
  * `export const metadata`，拼错 slug 时构建期就炸，不会静默发出一个标题叫
- * 「聪明山工具箱」的页面。
+ * 「高三：？工具箱」的页面。
  */
 export function devToolMetadata(slug: DevToolSlug): { title: string; description: string } {
   const tool = findDevTool(slug);
   if (!tool) throw new Error(`开发者工具清单里没有登记：${slug}`);
-  return { title: `${tool.title} - 聪明山工具箱`, description: tool.desc };
+  return { title: `${tool.title} - 高三：？工具箱`, description: tool.desc };
 }

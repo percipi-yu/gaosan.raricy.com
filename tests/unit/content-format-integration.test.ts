@@ -40,7 +40,7 @@ async function makeReactiveBlog(authorId: string): Promise<string> {
     ...BLOG_BASE,
     content: REACTIVE_SOURCE,
     categoryId: null,
-    visibility: 'internal',
+    visibility: 'core',
   });
   await prisma.blogContent.update({
     where: { blogId: id },
@@ -97,7 +97,7 @@ describe('validateBlogData —— 已废弃的 format 只校验白名单', () =>
 describe('博客：syntax_version 落库 / 读出口派生 format', () => {
   it('新建纯 Markdown → syntax_version=null', async () => {
     const u = await makeUser();
-    const id = await createBlog(u.id, { ...BLOG_BASE, categoryId: null, visibility: 'internal' });
+    const id = await createBlog(u.id, { ...BLOG_BASE, categoryId: null, visibility: 'core' });
     const row = await prisma.blogContent.findUnique({ where: { blogId: id } });
     expect(row?.syntaxVersion).toBeNull();
   });
@@ -112,7 +112,7 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
     });
     expect(v.ok).toBe(true);
     if (!v.ok) return;
-    const id = await createBlog(u.id, { ...v.data, categoryId: null, visibility: 'internal' });
+    const id = await createBlog(u.id, { ...v.data, categoryId: null, visibility: 'core' });
     const row = await prisma.blogContent.findUnique({ where: { blogId: id } });
     expect(row?.content).toBe(REACTIVE_SOURCE);
     expect(row?.syntaxVersion).toBe(LOCAL_SYNTAX_VERSION);
@@ -129,7 +129,7 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
         ...BLOG_BASE,
         content: '{{ 1 + }}',
         categoryId: null,
-        visibility: 'internal',
+        visibility: 'core',
       })
     ).rejects.toThrow('正文无法编译渲染');
     expect(await prisma.blog.count()).toBe(0);
@@ -140,7 +140,7 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
     const u = await makeUser();
     const content = '<panel title="未闭合">\n\n片段 {{ missing }}\n\n## 后续章节\n\n正常正文';
     const blogId = await createBlog(u.id, {
-      ...BLOG_BASE, content, categoryId: null, visibility: 'internal',
+      ...BLOG_BASE, content, categoryId: null, visibility: 'core',
     });
     expect(await prisma.blogContent.findUnique({ where: { blogId } })).toMatchObject({
       content, syntaxVersion: LOCAL_SYNTAX_VERSION,
@@ -165,7 +165,7 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
       ...BLOG_BASE,
       content: '<panel title="未闭合">',
       categoryId: null,
-      visibility: 'internal',
+      visibility: 'core',
     });
     expect(
       (await prisma.blogContent.findUniqueOrThrow({ where: { blogId: recovered } })).syntaxVersion
@@ -177,7 +177,7 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
         ...BLOG_BASE,
         content: '{{ 1 + }}',
         categoryId: null,
-        visibility: 'internal',
+        visibility: 'core',
       })
     ).rejects.toMatchObject({ code: 'content_unrenderable' });
     expect(await prisma.blog.count()).toBe(1);
@@ -191,7 +191,7 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
         ...BLOG_BASE,
         content,
         categoryId: null,
-        visibility: 'internal',
+        visibility: 'core',
       })
     ).rejects.toMatchObject({ code: 'content_unrenderable' });
     expect(await prisma.blog.count()).toBe(0);
@@ -204,7 +204,7 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
 
     const result = await updateBlog(
       id,
-      { ...BLOG_BASE, content: REACTIVE_SOURCE, categoryId: null, visibility: 'internal' },
+      { ...BLOG_BASE, content: REACTIVE_SOURCE, categoryId: null, visibility: 'core' },
       u.id
     );
     expect(result.error).toBeUndefined();
@@ -214,11 +214,11 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
 
   it('更新：换成增强语法 → 落当前版本；改回纯 Markdown → 归 null', async () => {
     const u = await makeUser();
-    const id = await createBlog(u.id, { ...BLOG_BASE, categoryId: null, visibility: 'internal' });
+    const id = await createBlog(u.id, { ...BLOG_BASE, categoryId: null, visibility: 'core' });
 
     const upgraded = await updateBlog(
       id,
-      { ...BLOG_BASE, content: REACTIVE_SOURCE, categoryId: null, visibility: 'internal' },
+      { ...BLOG_BASE, content: REACTIVE_SOURCE, categoryId: null, visibility: 'core' },
       u.id
     );
     expect(upgraded.error).toBeUndefined();
@@ -228,7 +228,7 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
 
     const downgraded = await updateBlog(
       id,
-      { ...BLOG_BASE, content: '普通 markdown', categoryId: null, visibility: 'internal' },
+      { ...BLOG_BASE, content: '普通 markdown', categoryId: null, visibility: 'core' },
       u.id
     );
     expect(downgraded.error).toBeUndefined();
@@ -240,11 +240,11 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
   it('★ 更新写无法编译的正文 → 拒绝且正文不变 ★', async () => {
     const u = await makeUser();
     const id = await createBlog(u.id, {
-      ...BLOG_BASE, content: '普通 Markdown', categoryId: null, visibility: 'internal',
+      ...BLOG_BASE, content: '普通 Markdown', categoryId: null, visibility: 'core',
     });
     const updated = await updateBlog(
       id,
-      { ...BLOG_BASE, content: '{{ 1 + }}', categoryId: null, visibility: 'internal' },
+      { ...BLOG_BASE, content: '{{ 1 + }}', categoryId: null, visibility: 'core' },
       u.id
     );
     expect(updated.error).toBe('reactive_invalid');
@@ -273,7 +273,7 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
 
   it('纯 Markdown 行在所有读出口都派生成 markdown', async () => {
     const u = await makeUser();
-    const id = await createBlog(u.id, { ...BLOG_BASE, categoryId: null, visibility: 'internal' });
+    const id = await createBlog(u.id, { ...BLOG_BASE, categoryId: null, visibility: 'core' });
 
     expect((await getBlogForEdit(id))?.format).toBe('markdown');
     expect((await getSpiderBlog(id))?.meta.format).toBe('markdown');

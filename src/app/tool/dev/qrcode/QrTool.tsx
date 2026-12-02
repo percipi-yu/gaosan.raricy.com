@@ -22,7 +22,7 @@ import {
 } from '@/lib/dev-tools/qr';
 import { errorText } from '@/lib/dev-tools/response-read';
 
-const DEFAULT_TEXT = 'https://raricy.com';
+const DEFAULT_TEXT = 'https://gaosan.raricy.com';
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {

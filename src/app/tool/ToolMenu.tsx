@@ -25,7 +25,6 @@ import {
   Search,
   Star,
   Vote,
-  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -102,15 +101,9 @@ const SITE: Tool[] = [
     // 「不对档位设条件（core 以下点了是就地 403）—— 入口不跟着藏」。
     // 换了个入口位置，这条口径不变。
   },
-  {
-    cat: 'site',
-    kw: 'cattca 工具',
-    href: '/tool/cattca',
-    icon: Wrench,
-    title: 'Cattca',
-    desc: '互动故事脚本编辑与运行',
-    tags: ['工具'],
-  },
+  // 【本站删去了 Cattca 入口】它原本是「互动故事脚本编辑与运行」，属于故事区那一套。
+  // 本站把故事区改造成了知识库，工具区也不再挂 Cattca；`/tool/cattca` 与
+  // `/tool/cattca-guide` 两个路由保留（死代码），只是没有站内入口。
 ];
 
 const FILE_TOOLS: Tool[] = [

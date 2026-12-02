@@ -56,7 +56,7 @@ const FETCH_TIMEOUT_MS = 8000;
  * 出站请求的 UA：让目标站点的运维能看出请求来自本站的开发者工具，
  * 而不是某个匿名脚本。不伪装成浏览器。
  */
-const OUTBOUND_USER_AGENT = 'raricy.com-dev-tools-http-headers/1.0 (+https://raricy.com/tool/dev/http-headers)';
+const OUTBOUND_USER_AGENT = 'gaosan-answer-dev-tools-http-headers/1.0 (+https://gaosan.raricy.com/tool/dev/http-headers)';
 
 interface RedirectHop {
   /** 发起这一跳时的地址。 */
