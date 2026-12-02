@@ -24,8 +24,6 @@ import {
   stripPreviewTokens,
 } from '@/lib/chat-shared';
 import { LS_KEY, COOKIE_NAME, COOKIE_MAX_AGE } from '@/lib/chat-sidebar-pref';
-// 专注模式空态的「前往设置」锚点：与 /blog 横幅同源（零依赖模块，客户端可用）
-import { FOCUS_MODE_SETTINGS_HREF } from '@/lib/focus-mode';
 import NewChatModal from './NewChatModal';
 import QuoteBlogModal from '../components/QuoteBlogModal';
 import AvatarMenu, { type AvatarMenuAnchor } from './AvatarMenu';
@@ -401,15 +399,6 @@ export default function ChatApp({
     () => channels.find((c) => c.id === activeId) ?? null,
     [channels, activeId]
   );
-
-  /**
-   * 当前大区是否不可用：SSR 的首屏值 **或** 频道列表里出现了不可用的行。
-   * 后者才是「现在」的真相 —— poll 每 60 秒整表替换一次，另一标签页打开
-   * 「屏蔽大区」时这边会随之看到一行 `disabled`。只用 initialLobbyBlocked 的话，
-   * 主区空态会永远停在「加载中…」（与侧栏那句「暂无会话」互相打架），因为它认的是
-   * 冻住的首屏值。
-   */
-  const lobbyBlocked = initialLobbyBlocked || channels.some((c) => c.disabled);
 
   /**
    * 任何一个会话有未读提示 → 移动端汉堡按钮上标红点。抽屉拉开时红点隐藏
@@ -1306,12 +1295,12 @@ export default function ChatApp({
         const list = (data.channels ?? []) as ChatChannelDTO[];
         setChannels(list);
         setChannelsLoaded(true);
-        // 选中策略：请求的频道可用（存在且未禁用）优先；否则退回第一个可用行；
-        // 专注模式下大区行带 disabled（服务端仍发这一行，侧栏只是不渲染它）—— 想进 lobby /
-        // 没有私聊时落到 null（空态，主区展示专注提示；顺带清掉 URL 里残留的 ?channel=lobby
-        // 防止刷新死循环）。
-        const want = initialChannel ?? CHAT_LOBBY_ID;
-        const usable = list.filter((c) => !c.disabled);
+        // 选中策略：请求的私聊频道可用（存在且未禁用）优先；否则退回第一个可用私聊；
+        // 都没有则落空态。
+        // ⚠️ 本站已删掉「讨论大区」：`usable` 里**不含 lobby**，所以 ?channel=lobby 之类
+        // 的残留深链会回落到第一个私聊（或空态），不会把人送回那个已经没有入口的频道。
+        const want = initialChannel ?? '';
+        const usable = list.filter((c) => !c.disabled && c.kind !== 'lobby');
         let target: string | null = null;
         if (usable.some((c) => c.id === want)) target = want;
         else if (usable.length) target = usable[0].id;
@@ -2220,14 +2209,10 @@ export default function ChatApp({
           </>
         ) : (
           <div className="chat-main__empty">
-            {channelsLoaded && lobbyBlocked ? (
-              <>
-                已开启专注模式，讨论大区已被屏蔽。可发起私聊，或{' '}
-                <Link className="chat-main__focus-link" href={FOCUS_MODE_SETTINGS_HREF}>
-                  前往设置
-                </Link>{' '}
-                调整屏蔽范围。
-              </>
+            {channelsLoaded ? (
+              // 本站只有私聊：一个会话都没有时给一句「从哪儿开始」（左下角那颗按钮）。
+              // 原来的专注模式提示随「讨论大区」一起退场了 —— 没有大区，就没有「被屏蔽」。
+              <>还没有会话，点左下角「发起私聊」开始一段对话。</>
             ) : loadError ? (
               // 失败要有可区分提示 + 重试入口；不能一直显示「加载中…」
               <>

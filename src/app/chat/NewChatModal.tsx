@@ -27,9 +27,18 @@ export default function NewChatModal({
   const reqSeqRef = useRef(0);
   /** 已关闭：在飞请求回来时不得再切频道 / 弹 toast（关闭即放弃）。 */
   const closedRef = useRef(false);
-  useEffect(() => () => {
-    closedRef.current = true;
-    reqSeqRef.current++;
+  useEffect(() => {
+    // ⚠️ **挂载时必须复位**。这个 ref 的名字是「已关闭」，但 effect 的清理函数会把它写成
+    // true；而 React 严格模式（next.config.mjs 的 reactStrictMode: true）在开发环境会
+    // 挂载 → 清理 → 再挂载，同一个实例的 ref 不会被 useRef 重新初始化 —— 于是它**永久
+    // 停在 true**，`start()` 里那句 `if (closedRef.current) return;` 把每一次选人的结果
+    // 都静默丢掉：请求成功、弹层不关、会话不切，看起来就是「点了没反应」。
+    // 复位的代价只有一行，缺了它的症状只在开发环境出现，正是最难查的那类。
+    closedRef.current = false;
+    return () => {
+      closedRef.current = true;
+      reqSeqRef.current++;
+    };
   }, []);
 
   useEffect(() => {

@@ -102,8 +102,29 @@ const TONE_CLASS: Record<NotificationTone, string> = {
 const ANONYMOUS_ACTOR_ACTIONS = new Set(['评论回复', '文章评论', '评论提及']);
 
 /**
+ * action → **读者看到的名称**（眉标那一行）。
+ *
+ * 【为什么只翻译、不改值】`notifications.action` 里躺着历史行，`prefForAction`
+ * （notification-service）按它映射通知偏好，`/api/notifications` 与 `docs/bot/*`
+ * 也按它对齐 —— 改值会把旧通知变成认不出来的孤儿，还会让「关掉点赞通知」突然失效。
+ * 所以库里继续叫「文章点赞」，只有**展示**跟着站内改名走（提问 / 私聊）。
+ * 认不出来的 action 原样显示：管理员定向通知可以直接写中文。
+ */
+const ACTION_LABEL: Record<string, string> = {
+  文章点赞: '提问点赞',
+  文章评论: '提问评论',
+  文章删除: '提问删除',
+  讨论提及: '私聊提及',
+};
+
+function labelForAction(action: string): string {
+  return ACTION_LABEL[action] ?? action;
+}
+
+/**
  * 通知的去处。只认我们真的知道目标是什么的几种：
  *   · blog            → 文章详情（文章已被删除的那条不给链接 —— 点进去只会 404）
+ *   · kb_entry        → 知识条目（审核通过 / 退回的回执，见 kb-service.reviewKbEntry）
  *   · chat_channel    → 讨论会话（objectId 是频道 id，租不到消息级锚点，见 chat-service）
  *   · admin_action_log→ 操作公示详情（「申诉提交」通知的 objectId 就是日志 id）
  * 其余（user / system / appeal / 自由文本）没有可靠落点，宁可不给链接。
@@ -112,12 +133,15 @@ function destinationFor(n: NotificationDTO): { href: string; label: string } | n
   if (!n.object.id) return null;
   if (n.object.type === 'blog') {
     if (n.action === '文章删除') return null;
-    return { href: `/blog/${n.object.id}`, label: '查看文章' };
+    return { href: `/blog/${n.object.id}`, label: '查看提问' };
+  }
+  if (n.object.type === 'kb_entry') {
+    return { href: `/kb/${n.object.id}`, label: '查看条目' };
   }
   if (n.object.type === CHAT_NOTIFY_OBJECT_TYPE) {
     return {
       href: `/chat?channel=${encodeURIComponent(n.object.id)}`,
-      label: '查看讨论',
+      label: '查看私聊',
     };
   }
   if (n.object.type === 'admin_action_log') {
@@ -409,7 +433,7 @@ export default function NotificationItems({
 
                       <div className="notification-body">
                         <div className="notification-head">
-                          <span className="notification-action">{n.action}</span>
+                          <span className="notification-action">{labelForAction(n.action)}</span>
                           {!n.read && <span className="notification-unread-badge">未读</span>}
                           {n.timestamp && (
                             <time

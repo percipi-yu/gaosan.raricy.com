@@ -39,7 +39,7 @@ import { SSE_HEARTBEAT_MS, sseFrame } from './sse';
 export interface TopbarPatch {
   /** 站内通知未读数（= /notifications 列表里数得出来的条数，讨论不计入） */
   count?: number;
-  /** 讨论红点：私聊有未读 / 大区被 @（口径见 chat-service.getChatUnreadSummary） */
+  /** 私聊红点：有未读私聊（大区不参与，口径见 chat-service.getChatUnreadSummary） */
   chatUnread?: boolean;
   /**
    * 「让你的值重算」—— 客户端收到就重新拉一次 /api/notifications/count。

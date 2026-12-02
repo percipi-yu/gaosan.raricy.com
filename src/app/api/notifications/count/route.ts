@@ -11,18 +11,18 @@ import { getChatDotFor } from '@/lib/chat-service';
 //
 // 返回 { count, chatUnread }，两个字段喂两个不同的顶栏指示器：
 //   count      → 铃铛数字：**只数站内通知**，即 /notifications 列表里数得出来的那些；
-//   chatUnread → 「讨论」链接右上角的小红点：私聊有未读 / 大区被 @ 我
-//                （口径见 chat-service.getChatUnreadSummary / getChatDotFor）。
+//   chatUnread → 「私聊」链接右上角的小红点：私聊有未读（大区已不参与，
+//                口径见 chat-service.getChatUnreadSummary / getChatDotFor）。
 //
 // 【为什么讨论不算进 count】讨论消息不进通知列表（见 chat-service.sendMessage），
 // 早先把「通知未读 + 讨论未读条数」合成一个数字后，铃铛数字永远大于点进去的条目数
-// ——点开列表只有 2 条、铃铛却写着 5。故两者彻底分家：铃铛 = 通知列表，讨论未读归
-// 「讨论」链接上的红点（不显数字：跨页数一眼看不出是哪个会话来的）。
+// ——点开列表只有 2 条、铃铛却写着 5。故两者彻底分家：铃铛 = 通知列表，私聊未读归
+// 「私聊」链接上的红点（不显数字：跨页数一眼看不出是哪个会话来的）。
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return Response.json({ code: 200, count: 0, chatUnread: false });
 
-  // 两个指示器各算各的。红点的闸门（core+ / 未禁言 / 专注模式 / 静音 / 隐藏）收在
+  // 两个指示器各算各的。红点的闸门（core+ / 未禁言 / 静音 / 隐藏）收在
   // getChatDotFor 里，与 SSE 推送路径共用同一份 —— 别把闸门搬回这里，那会变成两份。
   const [count, chatUnread] = await Promise.all([
     getUnreadCount(user.id),

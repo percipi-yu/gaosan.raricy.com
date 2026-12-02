@@ -64,6 +64,11 @@ const ACTION_PREF_MAP: Readonly<Record<string, NotifyPrefKey>> = {
   // notifyAdmin 也照发。两者都是「管理类通知」（前者发给管理员，后者是管理决定的回执）。
   申诉结果: 'notifyAdmin',
   栏目发文提醒: 'notifyAdmin',
+  // 知识库审核回执（kb-service.reviewKbEntry）：退回是「你要改稿」，通过是「已经放出」，
+  // 两者都是**审核决定**的结果，与「文章被编辑」那种内容自身的动作不是一类 —— 归到
+  // 管理通知这一档。⚠️ 这是刻意登记的：漏登记 = 不受偏好拦截、关掉开关照发。
+  知识库通过: 'notifyAdmin',
+  知识库退回: 'notifyAdmin',
 };
 
 /**

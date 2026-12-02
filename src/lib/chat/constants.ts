@@ -12,4 +12,4 @@ export const CHAT_KIND_LOBBY = 'lobby';
 export const CHAT_KIND_DIRECT = 'direct';
 export const CHAT_INITIAL_LIMIT = 50; // 首次加载 / 每页拉取条数
 /** 能进讨论的角色（core 及以上）；各处 `.includes(role)` 共用这一份名单。 */
-export const CORE_ROLES = ['core', 'admin', 'owner'];
+export const CORE_ROLES = ['core', 'volunteer', 'admin', 'owner'];

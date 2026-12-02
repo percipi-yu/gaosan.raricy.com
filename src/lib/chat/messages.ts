@@ -470,9 +470,9 @@ export const CHAT_MENTION_ACTION = '讨论提及';
 /**
  * @ 提及通知：给正文里 @ 到的人逐个发一条站内通知。
  *
- * 【为什么只有 @ 才发】讨论消息本身不进通知列表 —— 未读归顶栏「讨论」链接上的红点
- * （见 getChatUnreadSummary）；只有「有人叫你」才值得进通知列表，口径与侧栏大区红点
- * 完全一致（hasUnreadMark 对大区也只认 @）。
+ * 【为什么只有 @ 才发】讨论消息本身不进通知列表 —— 私聊未读归顶栏「私聊」链接上的
+ * 红点（见 getChatUnreadSummary）；只有「有人叫你」才值得进通知列表。
+ * （大区已从产品面退场，但这条 @ 规则与频道无关，仍然照旧生效。）
  *
  * 【发给谁】逐条闸门过滤，全过才发：
  *   • 不是自己（自己 @ 自己不发）；
@@ -567,8 +567,8 @@ async function notifyChannelMentions(params: {
 
 /**
  * 发消息。先做资源/内容校验（避免非法请求烧限频额度），再扣限频（仿博客评论）。
- * 不产生站内通知（@ 提及除外，见 notifyChannelMentions）—— 讨论未读归顶栏
- * 「讨论」链接上的红点（见 getChatUnreadSummary），不占铃铛数字。
+ * 不产生站内通知（@ 提及除外，见 notifyChannelMentions）—— 私聊未读归顶栏
+ * 「私聊」链接上的红点（见 getChatUnreadSummary），不占铃铛数字。
  */
 export async function sendMessage(input: SendMessageInput): Promise<SendMessageResult> {
   const { channelId, authorId, imageId, blogId, patTargetId, replyTo, lobbyBlocked, broadcastGenerationId } = input;
@@ -772,7 +772,7 @@ export async function sendMessage(input: SendMessageInput): Promise<SendMessageR
  * message_id —— 调用方拿到的数字本身也是单调的。
  *
  * 两件事一起发生，缺一不可：
- *   • 讨论**未读**不进通知列表，读游标推进后顶栏「讨论」红点自然熄灭（见 getChatUnreadSummary）；
+ *   • 私聊**未读**不进通知列表，读游标推进后顶栏「私聊」红点自然熄灭（见 getChatUnreadSummary）；
  *   • 该会话里 **@ 我**的通知（唯一进列表的那种）随之标已读 —— 人已经把消息看了，
  *     铃铛就不该继续吊着。这也让机器人的 /read 与网页端行为一致（见 docs/bot/chat-bot.md §7.6）。
  */

@@ -1,7 +1,13 @@
 'use client';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ChatSidebar.tsx — 会话列表侧栏（大区 + 私聊，含未读角标 / 静音标记 / 折叠）
+// ChatSidebar.tsx — 会话列表侧栏（**只有私聊**，含未读角标 / 静音标记 / 折叠）
+//
+// 【本站没有讨论大区了】产品上已删掉「讨论大区」，这里与 ChatApp 一起只呈现私聊：
+// 侧栏把 `kind === 'lobby'` 的行过滤掉，`/chat` 也从不选它。服务端仍保留大区那套
+// （频道行、消息、@ 计数都还在，属死代码），所以这里**不能**去服务端把行删掉 ——
+// 一旦删掉，`listChannelsForUser` 的返回形状与一堆既有逻辑（未读、专注模式、
+// 删会话导航）就对不上了。判据与理由见 CLAUDE.md「档位阶梯」那条。
 //
 // 纯展示 + 回调：数据与状态都在 ChatApp。侧栏行包了 memo —— 它省掉的是**本地状态更新**
 // 触发的重渲染：未读角标、静音、删除会话都走 `setChannels(prev => prev.map(...))`，
@@ -9,14 +15,8 @@
 // `setChannels(新 JSON 数组)`，每行都是新对象 —— 那一轮 memo **不生效**（全量重渲染），
 // 别把它当成「对账不会重渲染」的保证。
 //
-// 【不可用的行不渲染】专注模式屏蔽了大区时（focusMode + focusBlockLobby），
-// `listChannelsForUser` 仍会把大区行发过来、带 `disabled: true`（那是「这行不可用」
-// 的单一真相源，ChatApp 的选频道 / 防御 / 删会话三处导航逻辑都靠它，别去服务端把行
-// 删掉）—— 侧栏这边**只渲染可用的行**。判据与理由见 CLAUDE.md「档位阶梯」那条：
-// 档位不够才留入口，专注模式是本人一键可关的账号偏好，留一条点不动的灰行只是噪音。
-//
-// 未读角标挂在**图标右上角**（微信式）：私聊显示未读条数，大区只显示红点
-// （大区是公共频道，只有被 @ 才提示 —— 口径见 chat-service.listChannelsForUser）。
+// 【不可用的行也不渲染】专注模式本来就屏蔽大区（`disabled: true`）；现在大区整体退场，
+// 两种行一律不渲染。
 //
 // 每行右侧的「⋯」按钮打开 ChatChannelMenu（静音 / 删除会话）。行本身是 <button>，
 // 所以菜单按钮放在**兄弟节点**而不是嵌套（button 里套 button 是非法 HTML）。
@@ -147,15 +147,15 @@ export default function ChatSidebar({
   onHide: (ch: ChatChannelDTO) => void;
 }) {
   const [menu, setMenu] = useState<{ ch: ChatChannelDTO; anchor: ChannelMenuAnchor } | null>(null);
-  // 不可用的行（专注模式屏蔽了大区时的那个大区行）不渲染，见文件头。⚠️ 只算一次、**列表与空态共用** ——
-  // 若只在 SidebarRow 里 return null，下面那句 `channels.length === 0` 仍会把隐藏行数进去，
-  // 于是两个空态一个都不出。
-  const visible = channels.filter((c) => !c.disabled);
+  // 只渲染私聊：大区行（kind === 'lobby'）整体退场，被专注模式屏蔽的行同样不渲染。
+  // 只算一次、**列表与空态共用** —— 若只在 SidebarRow 里 return null，下面的
+  // `visible.length === 0` 仍会把隐藏行数进去，于是两个空态一个都不出。
+  const visible = channels.filter((c) => !c.disabled && c.kind !== 'lobby');
 
   return (
     <aside className="chat-sidebar" aria-label="会话列表">
       <div className="chat-sidebar__head">
-        <span className="chat-sidebar__title">讨论</span>
+        <span className="chat-sidebar__title">私聊</span>
         <button
           type="button"
           className="chat-sidebar__collapse"

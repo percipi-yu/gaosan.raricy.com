@@ -793,14 +793,16 @@ describe('@ 提及通知', () => {
   });
 
   it('正在看这个会话 → 不进通知列表，但红点照常推（未读就是未读）', async () => {
+    // 红点只由**私聊**未读驱动（大区已从口径摘掉，见 chat/unread.ts），所以这条
+    // 语义现在只能在私聊上钉：人就在这个会话里看着，别往铃铛里塞，但未读仍在 → 红点亮。
     const a = await makeUser({ role: 'core' });
     const b = await makeUser({ role: 'core' });
-    await listChannelsForUser(b.id); // 懒建大区成员行：没有它时未读恒为 0，红点测不出来
+    const dm = (await startDirectChannel(a.id, b.id)) as { channel: { id: string } };
     const off = connectChat(b.id);
     const topbar = connectTopbar(b.id);
-    reportViewing(b.id, CHAT_LOBBY_ID);
+    reportViewing(b.id, dm.channel.id);
 
-    await sendMessage({ channelId: CHAT_LOBBY_ID, authorId: a.id, content: `@${b.username} 在看呢` });
+    await sendMessage({ channelId: dm.channel.id, authorId: a.id, content: `@${b.username} 在看呢` });
 
     expect(await mentionCount(b.id), '人就在这个会话里看着，别再往铃铛里塞').toBe(0);
     // pushChatDot 是 void 出去的异步，等它落帧再断言（当场断会偶发假红）
@@ -877,7 +879,7 @@ describe('@ 提及通知', () => {
   });
 });
 
-describe('顶栏「讨论」红点汇总 getChatUnreadSummary', () => {
+describe('顶栏「私聊」红点汇总 getChatUnreadSummary', () => {
   it('私聊未读计入 count（可部分已读、读尽归零）；静音会话不计入顶栏但侧栏未读照常', async () => {
     const a = await makeUser({ role: 'core' });
     const b = await makeUser({ role: 'core' });
@@ -890,64 +892,56 @@ describe('顶栏「讨论」红点汇总 getChatUnreadSummary', () => {
     })) as { message: { id: number } };
     await sendMessage({ channelId: ch.channel.id, authorId: a.id, content: '2' });
 
-    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 2, dot: false });
+    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 2 });
 
     // 只读到第一条 → 还剩一条
     await markChannelRead(ch.channel.id, b.id, first.message.id);
-    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 1, dot: false });
+    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 1 });
 
     // 缺省 = 读到频道最大 id → 清零
     await markChannelRead(ch.channel.id, b.id);
-    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0, dot: false });
+    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0 });
 
     // 静音 ≠ 已读：顶栏不计，但侧栏未读徽标照常
     await setChannelMuted(ch.channel.id, b.id, true);
     await sendMessage({ channelId: ch.channel.id, authorId: a.id, content: 'x' });
-    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0, dot: false });
+    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0 });
     const row = (await listChannelsForUser(b.id)).find((c) => c.id === ch.channel.id);
     expect(row?.unread_count).toBe(1);
   });
 
-  it('大区普通未读不算、只有 @ 到我才亮 dot；自己 @ 自己不算', async () => {
+  it('大区一律不参与红点（被 @ 也不亮）——大区已从产品面退场，红点只认私聊', async () => {
     const a = await makeUser({ role: 'core' });
     const b = await makeUser({ role: 'core', username: 'lobby_dot' });
-    // 先进一次大区：懒建成员基线（没有成员行时未读恒为 0，测不出 dot）
+    // 先进一次大区：懒建成员基线（没有成员行时未读恒为 0，测不出差异）
     await listChannelsForUser(b.id);
 
     await sendMessage({ channelId: CHAT_LOBBY_ID, authorId: a.id, content: '普通消息' });
-    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0, dot: false });
+    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0 });
 
+    // 关键：@ 到我也**不再**点亮顶栏红点。界面上已没有进大区的入口，那个红点
+    // 永远推不动读游标 —— 亮起来就是「清不掉的假提醒」（见 chat/unread.ts 文件头）。
     await sendMessage({
       channelId: CHAT_LOBBY_ID,
       authorId: a.id,
       content: '@lobby_dot 叫你',
     });
-    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0, dot: true });
+    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0 });
 
-    // 自己 @ 自己不算（与侧栏同口径：作者排除）
     const c = await makeUser({ role: 'core', username: 'self_dot' });
     await listChannelsForUser(c.id);
     await sendMessage({ channelId: CHAT_LOBBY_ID, authorId: c.id, content: '@self_dot 记一下' });
-    expect(await getChatUnreadSummary(c.id)).toEqual({ count: 0, dot: false });
+    expect(await getChatUnreadSummary(c.id)).toEqual({ count: 0 });
   });
 
-  it('专注模式下大区不计（@ 也不亮）；隐藏的会话不计、隐藏后再来新消息重新计入', async () => {
+  it('隐藏的会话不计、隐藏后再来新消息重新计入', async () => {
     const a = await makeUser({ role: 'core' });
-    const focus = await makeUser({ role: 'core', username: 'focus_dot' });
-    await listChannelsForUser(focus.id);
-    await sendMessage({
-      channelId: CHAT_LOBBY_ID,
-      authorId: a.id,
-      content: '@focus_dot 叫你',
-    });
-    expect(await getChatUnreadSummary(focus.id)).toEqual({ count: 0, dot: true });
-    expect(await getChatUnreadSummary(focus.id, true)).toEqual({ count: 0, dot: false });
 
     const b = await makeUser({ role: 'core' });
     const ch = (await startDirectChannel(a.id, b.id)) as { channel: { id: string } };
     await sendMessage({ channelId: ch.channel.id, authorId: a.id, content: '旧消息' });
     await hideChannel(ch.channel.id, b.id);
-    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0, dot: false });
+    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0 });
 
     // 新消息 id 更大 → 会话重新出现（微信语义）；hideChannel 只记「隐藏到哪条」、不代读
     await sendMessage({ channelId: ch.channel.id, authorId: a.id, content: '新消息' });
@@ -1533,7 +1527,7 @@ describe('读游标只增不减（R3-261）', () => {
     // 未读不能因为「回退请求」重新变脏（这是本条要防的用户可见后果）
     const list = await listChannelsForUser(b.id);
     expect(list.find((c) => c.id === ch.channel.id)?.unread_count).toBe(0);
-    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0, dot: false });
+    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0 });
   });
 
   it('大区首次进入、成员行缺失时仍会建行（基线 = 本次上报）', async () => {
@@ -1871,14 +1865,14 @@ describe('静音会话（取消静音后未读仍在）', () => {
     const ch = (await startDirectChannel(a.id, b.id)) as { channel: { id: string } };
 
     await sendMessage({ channelId: ch.channel.id, authorId: a.id, content: '第一条' });
-    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 1, dot: false });
+    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 1 });
 
     await setChannelMuted(ch.channel.id, b.id, true);
     await sendMessage({ channelId: ch.channel.id, authorId: a.id, content: '静音中' });
-    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0, dot: false });
+    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 0 });
 
     await setChannelMuted(ch.channel.id, b.id, false);
-    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 2, dot: false });
+    expect(await getChatUnreadSummary(b.id)).toEqual({ count: 2 });
   });
 
   it('大区也能静音，且不建出错误的读游标基线（历史消息不算未读）', async () => {

@@ -3,7 +3,7 @@
 //
 // 【防的回归】讨论的产品口径是「收到消息不打扰，被 @ 才打扰」：
 //   · 普通讨论消息**不**进通知列表（未读走顶栏徽标，见 chat-unread-mark.spec）；
-//   · 每条 @ 我 的消息产生一条通知，通知里带「查看讨论」回到该会话；
+//   · 每条 @ 我 的消息产生一条通知，通知里带「查看私聊」回到该会话；
 //   · 在别人的私聊里被 @、专注模式下在大区被 @ —— 都不该收到通知；
 //   · 读到该会话（进频道 / 在里面看新消息）→ 那条 @ 自动已读（铃铛归零，条目留在
 //     列表里以已读态）；用例走接口推进已读，不等客户端 —— 无头环境下客户端已读
@@ -68,13 +68,14 @@ test.describe('@ 提及通知', () => {
       try {
         expect(await mentionCount(page), '@ 一次应当收到一条').toBe(1);
 
-        // 通知列表页：类型、正文预览与「查看讨论」入口
+        // 通知列表页：类型、正文预览与「查看私聊」入口
+        // （类型名在展示层翻译过：库里的 action 仍是「讨论提及」，见 NotificationItems 的 ACTION_LABEL）
         await page.goto('/notifications');
-        const card = page.locator('.notification-card', { hasText: '讨论提及' }).first();
+        const card = page.locator('.notification-card', { hasText: '私聊提及' }).first();
         await expect(card).toBeVisible();
         await expect(card.locator('.notification-content')).toContainText(tag);
         await expect(card.locator('.notification-content')).toContainText('讨论大区');
-        const link = card.locator('a', { hasText: '查看讨论' });
+        const link = card.locator('a', { hasText: '查看私聊' });
         await expect(link).toHaveAttribute('href', `/chat?channel=${LOBBY}`);
       } finally {
         await mentionCtx.close();
@@ -111,7 +112,7 @@ test.describe('@ 提及通知', () => {
 
       // 清的是「未读」不是「条目」：通知还在列表里（已读态），没有被删掉
       await page.goto('/notifications');
-      await expect(page.locator('.notification-card', { hasText: '讨论提及' }).first()).toBeVisible();
+      await expect(page.locator('.notification-card', { hasText: '私聊提及' }).first()).toBeVisible();
     } finally {
       await ctx.close();
     }

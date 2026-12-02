@@ -9,9 +9,9 @@
 // 取，别在别处重新定义一份。
 //
 // 依赖方向：chat-service → admin-user-service → user-service 单向链，后两者**不能
-// import 本文件**（成环）。动红点的写路径只能：拒绝方向（禁言 / 降级到 user / 专注
-// 模式勾选「屏蔽讨论大区」）推精确 `{chatUnread:false}`；放开方向推 `{refresh:true}`，
-// 由客户端重拉 count 路由。
+// import 本文件**（成环）。动红点的写路径只能：确定熄灭的那一条（禁言 / 降级到 user）
+// 推精确 `{chatUnread:false}`；其余一律推 `{refresh:true}`，由客户端重拉 count 路由。
+// （专注模式勾「屏蔽讨论大区」不再影响红点 —— 大区已从红点口径摘掉，见 chat/unread.ts。）
 
 // 复用 chat-shared 的常量/类型（同时向后兼容旧导入路径）
 export {
