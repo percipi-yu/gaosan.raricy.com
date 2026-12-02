@@ -32,7 +32,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     headers: {
       'Content-Type': 'image/png',
       // 只写 inline、**不写 filename**：一旦这里给了文件名，浏览器就把它当成下载名，
-      // 前端 <a download="聪明山-xxx-主页画报.png"> 会被无视（实测：下载下来叫
+      // 前端 <a download="高三：？-xxx-主页画报.png"> 会被无视（实测：下载下来叫
       // raricy-poster.png）。文件名交给调用方 —— 只有它知道用户名。
       'Content-Disposition': 'inline',
       'Cache-Control': 'private, no-store',

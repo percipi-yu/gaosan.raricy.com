@@ -142,7 +142,7 @@ export default function AdminBroadcastPage() {
     // 截断时页面会额外标出这一点。
     if (targetGroup === 'all' && totalUsers != null) return Math.max(0, totalUsers - 1);
     const count = users.filter((u) => {
-      const isCore = ['core', 'admin', 'owner'].includes(u.role);
+      const isCore = ['core', 'volunteer', 'admin', 'owner'].includes(u.role);
       if (targetGroup === 'all') return true;
       if (targetGroup === 'authenticated') return isCore;
       if (targetGroup === 'normal') return u.role === 'user';
@@ -235,6 +235,12 @@ export default function AdminBroadcastPage() {
     setUserObjectType('');
     setUserObjectId('');
   }
+
+  /**
+   * 批量私聊**不在这张工作台里**：群发通知是站长专属（本页 layout 是 requireOwner），
+   * 而批量私聊要给管理员用 —— 两者权限面不同，放在同一页只能要么放宽群发、要么
+   * 收窄私聊。它有自己的页面 /admin/dm（admin+）与组件 AdminDmSender。
+   */
 
   return (
     <>

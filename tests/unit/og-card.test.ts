@@ -89,8 +89,11 @@ describe('版式：纵向不许越界', () => {
   it('页脚位置**固定** —— 内容多少都同一处（不会随标题行数漂移）', () => {
     const short = build({ title: '短', description: '' });
     const long = build({ title: '啊'.repeat(200), description: '啊'.repeat(500) });
+    // 页脚品牌行随站点改名（raricy 的「聪明山 · raricy.com」→ 本站「高三：？ · gaosan.raricy.com」）。
+    // ⚠️ 必须带「 · 域名」：画报顶部那行才是纯站名，只写站名会让这条正则同时命中
+    // 品牌行（y≈80）与页脚，于是「页脚固定在 footerBaseline」这件事再也验不出来。
     const footerOf = (svg: string) =>
-      [...svg.matchAll(/<text [^>]*y="([\d.]+)"[^>]*>聪明山 · raricy\.com<\/text>/g)].map((m) =>
+      [...svg.matchAll(/<text [^>]*y="([\d.]+)"[^>]*>高三：？ · gaosan\.raricy\.com<\/text>/g)].map((m) =>
         Number(m[1])
       );
     expect(footerOf(short)).toEqual([OG_LAYOUT.footerBaseline]);

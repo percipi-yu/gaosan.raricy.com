@@ -13,7 +13,7 @@ const source = '<radio-group bind="pace" label="节奏" initial="guided">\n<opti
 describe('仅源码保存与按需渲染', () => {
   it('博客和剪贴板创建、更新、冷读取都不落快照（快照表已随 R3-018 退役）', async () => {
     const user = await makeUser();
-    const data = { title: '源码文章', description: '', content: source, categoryId: null, visibility: 'internal' as const };
+    const data = { title: '源码文章', description: '', content: source, categoryId: null, visibility: 'core' as const };
     const blogId = await createBlog(user.id, data);
     const clip = await createClip(user.id, { title: '源码片段', content: source });
     if (!clip.ok) throw new Error(clip.reason);

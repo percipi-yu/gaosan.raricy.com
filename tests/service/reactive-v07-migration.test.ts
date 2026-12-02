@@ -13,7 +13,7 @@ beforeEach(async () => {
 
 async function oldSources() {
   const user = await makeUser();
-  const blogId = await createBlog(user.id, { title: '旧博客', content: '初始', description: '', visibility: 'internal', categoryId: null });
+  const blogId = await createBlog(user.id, { title: '旧博客', content: '初始', description: '', visibility: 'core', categoryId: null });
   const clip = await createClip(user.id, { title: '旧剪贴板', content: '初始' });
   if (!clip.ok) throw new Error('clip fixture failed');
   await prisma.blogContent.update({ where: { blogId }, data: { syntaxVersion: 'local-draft-2', content: '<!-- reactive-md: local-draft-2 -->\n\n旧博客正文' } });
@@ -86,7 +86,7 @@ describe('ReactiveMD 0.7 正文迁移', () => {
   it('长文：站点预算内、上游默认预算外，仍能完整迁移', async () => {
     const user = await makeUser();
     const blogId = await createBlog(user.id, {
-      title: '长文', content: '初始', description: '', visibility: 'internal', categoryId: null,
+      title: '长文', content: '初始', description: '', visibility: 'core', categoryId: null,
     });
     const longSource = `<!-- reactive-md: local-draft-2 -->\n\n${Array.from(
       { length: 6000 },

@@ -29,7 +29,8 @@ describe('Web App 清单（app/manifest.ts）', () => {
   const m = manifest();
 
   it('身份字段：名字、相对根路径的 id/start_url/scope、standalone、zh-CN', () => {
-    expect({ name: m.name, short: m.short_name }).toEqual({ name: '聪明山', short: '聪明山' });
+    // 站名随站点改（raricy 的「聪明山」→ 本站「高三：？」）。
+    expect({ name: m.name, short: m.short_name }).toEqual({ name: '高三：？', short: '高三：？' });
     // 根路径 —— 换域名时仍在当前 origin 下打开
     expect([m.id, m.start_url, m.scope]).toEqual(['/', '/', '/']);
     expect([m.display, m.lang]).toEqual(['standalone', 'zh-CN']);

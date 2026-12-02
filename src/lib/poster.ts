@@ -512,11 +512,11 @@ export function buildProfilePosterSvg(data: ProfilePosterData): string {
   const name = fitLine(data.username, 620, 46, 24);
   const body: string[] = [];
 
-  // 品牌行 —— 用站点 logo，不用小鱼干图标：这是「聪明山的主页画报」，
+  // 品牌行 —— 用站点 logo，不用小鱼干图标：这是「高三：？的主页画报」，
   // 鱼干是货币图标，出现在主页画报上是跑错片场（收款码那张才该有鱼）。
   body.push(siteLogo(58, 66, 32));
-  body.push(text(82, 74, '聪明山', 26, c.brand, 600, 'start'));
-  body.push(text(POSTER_WIDTH - 56, 74, 'raricy.com', 22, c.faint, 400, 'end'));
+  body.push(text(82, 74, '高三：？', 26, c.brand, 600, 'start'));
+  body.push(text(POSTER_WIDTH - 56, 74, 'gaosan.raricy.com', 22, c.faint, 400, 'end'));
 
   // 头像
   body.push(avatarBlock(data.avatarDataUri, 'av', cx, 228, 180, c.ring));
@@ -610,13 +610,13 @@ export function buildCollectPosterSvg(data: CollectPosterData): string {
     content: data.qrText,
     dark: c.qrDark,
     caption: '扫码即可付款',
-    hint: '在聪明山输入金额与密码',
+    hint: '在高三：？输入金额与密码',
     logo: (lx, ly, ls) => fishGlyph(lx, ly, ls, c.logo),
   });
   body.push(card.svg);
 
   const footerY = card.top + card.height + FOOTER_GAP;
-  body.push(text(cx, footerY, '聪明山 · raricy.com', 20, c.faint));
+  body.push(text(cx, footerY, '高三：？ · gaosan.raricy.com', 20, c.faint));
   return finish(c, body, footerY + FOOTER_BASELINE);
 }
 
@@ -666,13 +666,13 @@ export function buildFavoritePosterSvg(data: FavoritePosterData): string {
     content: data.qrText,
     dark: c.qrDark,
     caption: '扫码即可打开收藏夹',
-    hint: '在聪明山查看全部条目',
+    hint: '在高三：？查看全部条目',
     logo: (lx, ly, ls) => starGlyph(lx, ly, ls, c.logo),
   });
   body.push(card.svg);
 
   const footerY = card.top + card.height + FOOTER_GAP;
-  body.push(text(cx, footerY, '聪明山 · raricy.com', 20, c.faint));
+  body.push(text(cx, footerY, '高三：？ · gaosan.raricy.com', 20, c.faint));
   return finish(c, body, footerY + FOOTER_BASELINE);
 }
 
@@ -800,8 +800,8 @@ export function buildBlogOgSvg(data: BlogOgData): string {
 
   // 品牌行：站点 logo + 站名 + 域名（与主页画报同一行的构成）
   body.push(siteLogo(left + 18, L.brandLogoCy, L.brandLogoSize));
-  body.push(text(left + 48, L.brandBaseline, '聪明山', 30, c.brand, 600, 'start'));
-  body.push(text(OG_WIDTH - OG_PAD, L.brandBaseline, 'raricy.com', 24, c.faint, 400, 'end'));
+  body.push(text(left + 48, L.brandBaseline, '高三：？', 30, c.brand, 600, 'start'));
+  body.push(text(OG_WIDTH - OG_PAD, L.brandBaseline, 'gaosan.raricy.com', 24, c.faint, 400, 'end'));
 
   // 作者行：头像 + 作者名 + 日期 +「文章」胶囊
   if (data.avatarDataUri) {
@@ -845,7 +845,7 @@ export function buildBlogOgSvg(data: BlogOgData): string {
     `<line x1="${left}" y1="${L.footerRule}" x2="${OG_WIDTH - OG_PAD}" y2="${L.footerRule}" ` +
       `stroke="${c.faint}" stroke-width="1" stroke-opacity="0.4"/>`
   );
-  body.push(text(left, L.footerBaseline, '聪明山 · raricy.com', 24, c.faint, 400, 'start'));
+  body.push(text(left, L.footerBaseline, '高三：？ · gaosan.raricy.com', 24, c.faint, 400, 'start'));
 
   return finish(c, body, OG_HEIGHT, OG_WIDTH);
 }

@@ -46,7 +46,7 @@ export async function broadcast(p: BroadcastParams): Promise<BroadcastResult> {
 
   let roleWhere: { role?: string | { in: string[] } } = {};
   if (group === 'all') roleWhere = {};
-  else if (group === 'authenticated') roleWhere = { role: { in: ['core', 'admin', 'owner'] } };
+  else if (group === 'authenticated') roleWhere = { role: { in: ['core', 'volunteer', 'admin', 'owner'] } };
   else roleWhere = { role: 'user' };
 
   const recipients = await prisma.user.findMany({

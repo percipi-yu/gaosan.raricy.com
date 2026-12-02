@@ -57,7 +57,8 @@ export function createServiceReferenceReader(
       if (clientIp && !rateLimit(`spider:fav:ip:${clientIp}`, RULES.spiderFavoritePerIp).allowed) {
         return { status: 'error' };
       }
-      const result = await getPublicFavorite(slot.ref);
+      // 传查看者角色：卡片只列他点得开的条目（与 spider 那条读口同一口径）。
+      const result = await getPublicFavorite(slot.ref, viewer?.role);
       if (!result.ok) return { status: 'error' };
       return {
         status: 'ready',

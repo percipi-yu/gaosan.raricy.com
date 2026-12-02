@@ -94,7 +94,7 @@ const frameSurfaces: { name: string; extract: () => Promise<string | null | unde
       const a = await makeFramedUser('blogger');
       await makeBlog({ authorId: a.id, title: 'T' });
 
-      const { blogs } = await listBlogs({});
+      const { blogs } = await listBlogs({ viewerRole: 'owner' });
       // 原始列不跟着出门（渲染层不该有机会绕过判定）
       expect(blogs[0].author).not.toHaveProperty('equippedFrameKey');
       expect(blogs[0].author).not.toHaveProperty('equippedFrameExpiresAt');

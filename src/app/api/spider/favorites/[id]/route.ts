@@ -40,7 +40,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   }
 
   const { id } = await ctx.params;
-  const res = await getPublicFavorite(id);
+  // 传查看者角色：公开夹只列**他点得开**的条目（私有文章标题不能借收藏夹外流）。
+  const res = await getPublicFavorite(id, user.role);
   // 私密 / 不存在 / 已软删 —— 同一个 404，同一个文案
   if (!res.ok) return apiErr(404, '收藏夹不存在');
 

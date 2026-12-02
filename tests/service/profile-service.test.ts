@@ -66,12 +66,12 @@ async function makeAudio(authorId: string, isPublic: boolean) {
 }
 
 describe('默认布局', () => {
-  it('没布置过 = 最近四篇对外可读文章，internal 不出现', async () => {
+  it('没布置过 = 最近四篇对外可读文章（只有 public 算），非公开档不出现', async () => {
     const u = await makeUser({ role: 'core' });
     const now = nowForDb();
-    const older = await makeBlog({ authorId: u.id, visibility: 'link', title: '凭链接', createdAt: new Date(now.getTime() - 60_000) });
+    const older = await makeBlog({ authorId: u.id, visibility: 'public', title: '链接', createdAt: new Date(now.getTime() - 60_000) });
     const newer = await makeBlog({ authorId: u.id, visibility: 'public', title: '公开', createdAt: now });
-    await makeBlog({ authorId: u.id, visibility: 'internal', title: '站内', createdAt: now });
+    await makeBlog({ authorId: u.id, visibility: 'core', title: '站内', createdAt: now });
 
     const data = await getProfilePageData(u.id, { isOwner: false });
     expect(data.isDefault).toBe(true);
@@ -106,7 +106,7 @@ describe('默认布局', () => {
 
   it('一篇对外文章都没有时默认布局是空的（而不是回落到站内文章）', async () => {
     const u = await makeUser({ role: 'core' });
-    await makeBlog({ authorId: u.id, visibility: 'internal' });
+    await makeBlog({ authorId: u.id, visibility: 'core' });
     const data = await getProfilePageData(u.id, { isOwner: true });
     expect(data.isDefault).toBe(true);
     expect(data.blocks).toEqual([]);
@@ -133,8 +133,8 @@ describe('本人视图', () => {
   it('给编辑清单，且清单里只有对外可读的博客 / 公开的图与音频', async () => {
     const u = await makeUser({ role: 'core' });
     await makeBlog({ authorId: u.id, visibility: 'public', title: '公开' });
-    await makeBlog({ authorId: u.id, visibility: 'link', title: '链接' });
-    await makeBlog({ authorId: u.id, visibility: 'internal', title: '站内' });
+    await makeBlog({ authorId: u.id, visibility: 'public', title: '链接' });
+    await makeBlog({ authorId: u.id, visibility: 'core', title: '站内' });
     await makeImage(u.id, true);
     await makeImage(u.id, false);
     await makeAudio(u.id, true);
@@ -150,8 +150,8 @@ describe('本人视图', () => {
   it('统计值：对外文章数 / 获赞总和 / 累计签到天数', async () => {
     const u = await makeUser({ role: 'core' });
     const b1 = await makeBlog({ authorId: u.id, visibility: 'public' });
-    const b2 = await makeBlog({ authorId: u.id, visibility: 'link' });
-    await makeBlog({ authorId: u.id, visibility: 'internal' });
+    const b2 = await makeBlog({ authorId: u.id, visibility: 'public' });
+    await makeBlog({ authorId: u.id, visibility: 'core' });
     await prisma.blog.update({ where: { id: b1.id }, data: { likesCount: 3 } });
     await prisma.blog.update({ where: { id: b2.id }, data: { likesCount: 4 } });
     const today = nowForDb();
@@ -184,7 +184,7 @@ describe('本人视图', () => {
   it('画报/主页共用同一公开统计来源；签到是否公开展示由公开布局决定（R3-546）', async () => {
     const u = await makeUser({ role: 'core' });
     await makeBlog({ authorId: u.id, visibility: 'public' });
-    await makeBlog({ authorId: u.id, visibility: 'internal' }); // 不计入公开统计
+    await makeBlog({ authorId: u.id, visibility: 'core' }); // 不计入公开统计
     await prisma.dailyCheckIn.create({
       data: { userId: u.id, checkinDate: nowForDb(), createdAt: nowForDb() },
     });
@@ -206,8 +206,8 @@ describe('解析视图', () => {
   it('目标降档 / 变私有后整块变 null，访客连这一块都收不到', async () => {
     const u = await makeUser({ role: 'core' });
     const pub = await makeBlog({ authorId: u.id, visibility: 'public' });
-    const link = await makeBlog({ authorId: u.id, visibility: 'link' });
-    const priv = await makeBlog({ authorId: u.id, visibility: 'internal' });
+    const link = await makeBlog({ authorId: u.id, visibility: 'public' });
+    const priv = await makeBlog({ authorId: u.id, visibility: 'core' });
     const img = await makeImage(u.id, false);
 
     const res = await saveProfileBlocks(u.id, [
@@ -263,24 +263,24 @@ describe('文章摘要（只给 h≥2 的块，读时现算）', () => {
     for (const r of rows) expect(JSON.parse(r.config)).toEqual({ blogId: blog.id });
   });
 
-  it('凭链接可读（link）同样出摘要 —— 它本来就算对外可读', async () => {
+  it('公开（public）同样出摘要 —— 它本来就算对外可读', async () => {
     const u = await makeUser({ role: 'core' });
     const blog = await makeBlog({
       authorId: u.id,
-      visibility: 'link',
-      content: '凭链接可读的正文',
+      visibility: 'public',
+      content: '公开可读的正文',
     });
     expect((await saveProfileBlocks(u.id, [block('blog', { blogId: blog.id }, { x: 0, y: 0, w: 2, h: 2 })])).ok).toBe(true);
 
     const guest = await getProfilePageData(u.id, { isOwner: false });
     expect(guest.blocks).toHaveLength(1);
-    expect(guest.blocks[0].view).toMatchObject({ kind: 'blog', excerpt: '凭链接可读的正文' });
+    expect(guest.blocks[0].view).toMatchObject({ kind: 'blog', excerpt: '公开可读的正文' });
   });
 
-  it('internal 文章的正文不外泄：view 为 null，访客连块都收不到', async () => {
+  it('非公开档（core / volunteer）的正文不外泄：view 为 null，访客连块都收不到', async () => {
     const u = await makeUser({ role: 'core' });
     const secret = '这段正文不该出现在任何响应里';
-    const blog = await makeBlog({ authorId: u.id, visibility: 'internal', content: secret });
+    const blog = await makeBlog({ authorId: u.id, visibility: 'core', content: secret });
     expect((await saveProfileBlocks(u.id, [block('blog', { blogId: blog.id }, { x: 0, y: 0, w: 2, h: 2 })])).ok).toBe(true);
 
     // 本人看得到这块（编辑器要显示「已不可用」），但 view 是 null：没有摘要可漏。
@@ -439,7 +439,7 @@ describe('保存', () => {
     expect((await saveProfileBlocks(u.id, [block('blog', { blogId: blog.id })])).ok).toBe(true);
 
     // 作者把文章降回站内（块指针留在原地，未编辑）
-    await prisma.blog.update({ where: { id: blog.id }, data: { visibility: 'internal' } });
+    await prisma.blog.update({ where: { id: blog.id }, data: { visibility: 'core' } });
 
     // 用户现在想改别的块（或删掉这一块）：整页保存不能因为这一条指针失败
     const again = await saveProfileBlocks(u.id, [

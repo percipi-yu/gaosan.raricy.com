@@ -156,6 +156,39 @@
   }
 }
 
+// 批量私聊的多选方块（行本身是 role="checkbox" 的按钮，见 AdminDmSender 的说明）。
+// 与上面那颗单选的「对勾」并排存在：单选行用 __check，多选行用 __box。
+.admin-user-pick__box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid var(--color-border);
+  color: #fff;
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  &.is-checked {
+    border-color: var(--color-brand-primary);
+    background: var(--color-brand-primary);
+  }
+}
+
+// 不可勾选的行（非核心用户：进不了私聊）压低存在感，但仍可读。
+.admin-user-pick.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+
+  &:hover {
+    background: transparent;
+  }
+}
+
 // ---- 表单 ----
 .admin-broadcast-form {
   display: flex;

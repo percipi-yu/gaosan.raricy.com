@@ -61,7 +61,17 @@
 
 @keyframes modal-card-rise {
   from {
-    transform: translateY(80vh);
+    // ⚠️ 这里**必须是不会把弹层撑高的距离**。
+    //
+    // 原来是 `translateY(80vh)`（卡片从视口底部飞入）。但 `.modal-overlay` 是
+    // `position: fixed; inset: 0; overflow-y: auto` 的滚动容器，一个 80vh 的位移会让
+    // 它的**可滚动区域**临时长到约 1.4 个视口高；动画结束后卡片回到居中位置，
+    // Chromium **不会**把 scrollTop 自动夹回 0 —— 容器停在中途（实测 scrollTop=380），
+    // 于是卡片被画在视口上方（实测 rect.y = -136），看起来就是「弹窗弹到页面最顶端」。
+    //
+    // 收成 64px 后位移始终落在容器内，不再产生可滚动溢出；仍是「从下方升起 + 720ms」，
+    // 只是行程短了。**属于视觉改动，交付时注明「待用户视觉审核」。**
+    transform: translateY(64px);
   }
 }
 

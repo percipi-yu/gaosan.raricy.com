@@ -70,6 +70,19 @@ a {
     min-width: 0;
 }
 
+/* 「凭链接可读」的作者提示（.read-card 内、正文之前）。整段是说明文字而不是警告：
+   颜色取次级文字 + 左侧一条窄边，避免与真正的错误提示抢注意力。 */
+.blog-link-hint {
+    margin: 0 0 28px;
+    padding: 10px 14px;
+    border-left: 3px solid var(--color-brand-primary);
+    border-radius: 4px;
+    background: var(--color-surface-secondary);
+    color: var(--color-text-secondary);
+    font-size: 0.85rem;
+    line-height: 1.6;
+}
+
 .read-hero__author {
     display: inline-flex;
     align-items: center;

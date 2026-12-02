@@ -88,6 +88,14 @@
     background: var(--color-success-secondary);
   }
 
+  // 志愿者（本站新增的一档）。刻意与 core 拉开：同一枚绿色文字但换蓝色底，
+  // 与 --user 的「蓝字蓝底」、--core 的「绿字绿底」都不撞。
+  // 属于新增视觉，交付时注明「待用户视觉审核」。
+  &--volunteer {
+    color: var(--color-success-primary);
+    background: var(--color-info-secondary);
+  }
+
   &--user {
     color: var(--color-brand-primary);
     background: var(--color-brand-secondary);

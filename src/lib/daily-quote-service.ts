@@ -104,7 +104,7 @@ async function selectEdition(day: string, random: () => number): Promise<string>
           // （requireQuoteParticipant），不参与「这一句能不能被选登」。
           where: { status: 'approved', kind: 'community', firstSelectedDay: null, deletedAt: null,
             editions: { none: {} },
-            submitter: { archivedAt: null, role: { in: ['core', 'admin', 'owner'] } } },
+            submitter: { archivedAt: null, role: { in: ['core', 'volunteer', 'admin', 'owner'] } } },
           select: { id: true, submitterId: true, submitter: { select: { isBanned: true, banUntil: true } } },
         });
         const candidates = rows.filter((row) => !isCurrentlyBanned(row.submitter));

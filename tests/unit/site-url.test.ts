@@ -103,7 +103,8 @@ describe('siteBaseUrl', () => {
 
   it('★ 全空时返回正式域名，**绝不是空串**', () => {
     setEnv(undefined, undefined);
-    expect(siteBaseUrl()).toBe('https://raricy.com');
+    // 兜底域名随站点改（raricy.com → 本站 gaosan.raricy.com）。
+    expect(siteBaseUrl()).toBe('https://gaosan.raricy.com');
   });
 
   it('配置是垃圾时也回退兜底，且**永不抛**', () => {
@@ -115,7 +116,7 @@ describe('siteBaseUrl', () => {
     // 得到一条看似合理、其实不是兜底域名的结果。`http://[` 才会抛。
     setEnv('http://[', 'http://[', 'http://[');
     expect(() => new URL(siteBaseUrl())).not.toThrow();
-    expect(siteBaseUrl()).toBe('https://raricy.com');
+    expect(siteBaseUrl()).toBe('https://gaosan.raricy.com');
   });
 
   it('规范化：丢掉路径与尾斜杠', () => {

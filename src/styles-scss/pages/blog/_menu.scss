@@ -431,8 +431,8 @@ a {
     margin-left: 8px;
     white-space: nowrap;
 
-    /* 凭链接可读：拿到链接就能读，但不进任何列表、不被收录。青色 = 比 public 安静。 */
-    &--link {
+    /* 仅志愿者及以上：范围最小的一档。青色 = 比 public 安静，与「公开」不同形。 */
+    &--volunteer {
         background: var(--color-accent-cyan-soft);
         color: var(--color-accent-cyan);
     }

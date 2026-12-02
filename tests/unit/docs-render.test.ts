@@ -63,9 +63,10 @@ describe('文档渲染', () => {
 
   it('指向源码的相对链接渲染成了仓库地址', () => {
     // docs/frontend-styles.md 里有 `[src/app/layout.tsx](../src/app/layout.tsx)`
+    // 仓库地址来自 src/lib/docs-catalog.ts 的 REPO_URL（随站点换仓库）。
     const html = renderDocHtml(entryOf('frontend-styles'));
     expect(html).toContain(
-      'https://github.com/raricycms/raricy.com/blob/main/src/app/layout.tsx'
+      'https://github.com/percipi-yu/gaosan.raricy.com/blob/main/src/app/layout.tsx'
     );
   });
 });
