@@ -8,7 +8,7 @@ export default function Footer({ children }: { children?: ReactNode }) {
       <div className="site-footer-container">
         <div className="site-footer-row">
           <div className="site-footer-left">
-            <h5>聪明山 Raricy.com</h5>
+            <h5>高三：？</h5>
             <div style={{ marginBottom: '0.5rem', fontSize: '0.85rem' }}>
               <Link href="/terms" style={{ color: 'var(--color-text-secondary)', textDecoration: 'none' }}>
                 用户协议
@@ -23,9 +23,9 @@ export default function Footer({ children }: { children?: ReactNode }) {
                 管理公示
               </Link>
               <span style={{ margin: '0 0.5rem', color: 'var(--color-text-tertiary)' }}>|</span>
-              {/* 文档索引 /docs —— 站内所有文档（使用指南 / 机器人接口 / 开发运维）
-                  的唯一入口。挂在页脚而不是顶栏：顶栏保留站内四个内容区，
-                  文档是给站外读者的（机器人开发者、自部署的人）。 */}
+              {/* 【文档入口在底栏，不在顶栏】文档是「想查的时候才找」的东西，不该占主线
+                  导航的一格。内容来自 `content/site-docs/*.md`（见 src/lib/site-docs.ts），
+                  现在还没有正文，页面是空态。 */}
               <Link href="/docs" style={{ color: 'var(--color-text-secondary)', textDecoration: 'none' }}>
                 文档
               </Link>
@@ -34,13 +34,13 @@ export default function Footer({ children }: { children?: ReactNode }) {
           </div>
           <div className="site-footer-right">
             <div className="social-links">
-              <a href="https://github.com/raricycms/raricy.com" aria-label="GitHub">
+              <a href="https://github.com/percipi-yu/gaosan.raricy.com" aria-label="GitHub">
                 <span className="icon icon-github" aria-hidden="true"></span>
               </a>
               <a href="/contact" aria-label="联系本站">
                 <span className="icon icon-chat-dots_new" aria-hidden="true"></span>
               </a>
-              <a href="mailto:raricycms@gmail.com" aria-label="Email">
+              <a href="mailto:wangyaozheng0917@gmail.com" aria-label="Email">
                 <span className="icon icon-envelope" aria-hidden="true"></span>
               </a>
             </div>
@@ -48,7 +48,7 @@ export default function Footer({ children }: { children?: ReactNode }) {
                 「版权归原作者」。**别把链接/图标放进这个 p** —— 覆写是整段 textContent
                 替换（会拍平子结构），恢复时也只还原纯文本。 */}
             <p className="footer-copy" style={{ marginTop: '0.5rem' }}>
-              © 2026 聪明山. All rights reserved.
+              © 2026 高三：？. All rights reserved.
             </p>
           </div>
         </div>

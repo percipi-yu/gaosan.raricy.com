@@ -494,7 +494,7 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
 ];
 
 /** 站外仓库地址 —— 文档正文里指向源码的链接改写到这儿（见 rewriteDocHref）。 */
-export const REPO_URL = 'https://github.com/raricycms/raricy.com';
+export const REPO_URL = 'https://github.com/percipi-yu/gaosan.raricy.com';
 const REPO_BLOB = `${REPO_URL}/blob/main`;
 
 const BY_SLUG = new Map(DOC_ENTRIES.map((e) => [e.slug, e]));

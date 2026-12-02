@@ -1,71 +1,62 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import {
-  DOC_GROUPS,
-  REPO_URL,
-  docEntriesOfGroup,
-  docHref,
-} from '@/lib/docs-catalog';
+import { listSiteDocs } from '@/lib/site-docs';
 
 // 文档索引页 —— `/docs`。
 //
-// 数据全部来自登记表 `src/lib/docs-catalog.ts`（源码里的常量），**不读磁盘**：
-// 这一页列的是「有哪些文档、叫什么」，而那些是随代码走的。正文页才读盘（见
-// `docs/[...slug]/page.tsx`）。所以本页在构建期静态化、文档正文改一句话不需要重新
-// build，两者的新鲜度由不同的东西保证 —— 这是刻意的，不是漏了 force-dynamic。
+// 【这一页列的是「站点文档」】来源是 `content/site-docs/**.md`（见 src/lib/site-docs.ts）：
+// 站长往目录里丢一个 md，它下一次请求就出现在这里，不需要改代码、不需要重新 build。
+// 顺序由文件名前面的序号决定（`1-致高三同学的一封信.md` → 第一条，URL 里没有那个 1）。
+// 目录里一个 md 都没有时是空态。
 //
-// 加文档 / 改标题 / 调顺序都改那份登记表；守卫 `tests/unit/docs-catalog.test.ts`
-// 会盯着「磁盘上有、表里没有」与「标题与 H1 对不上」两件事。
+// 【为什么不再列仓库里的开发者文档】那套（docs/bot、docs/guide、docs/plan……）是写给
+// 贡献者与机器人开发者的，不属于站内读者；它们的 URL（`/docs/<slug>`）仍然可直达，
+// 只是不再出现在这个索引里（正文页对两边都服务，见 ./[...slug]/page.tsx）。
+//
+// 【为什么 force-dynamic】列表与正文都是**请求时**读盘的：`git pull` 或丢进一个 md
+// 之后不必重新 build。代价是每次请求扫一次目录（几十个文件以内，与既有指南页同量级）。
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '文档 · 聪明山',
-  description: '聪明山的全部文档：使用指南、站外机器人接口说明，以及开发与运维笔记。',
+  title: '文档 · 高三：？',
+  description: '高三：？的站点文档：致高三同学的一封信，以及知识库、提问与私聊的用法说明。',
 };
 
 export default function DocsIndexPage() {
+  const docs = listSiteDocs();
+
   return (
     /* `.container` 与 `.docs-page` 同挂一个元素，**不要**在 `.docs-page` 里写
-       padding 简写：`.container` 的两侧檐沟来自 `container-padding` mixin，
+       padding 简写：`.container` 的两侧檐沟来自 container-padding mixin，
        简写会把它一并覆盖成 0，于是窄屏下这一页贴着屏幕两条边（不报错，只有肉眼
        看得见）。这里只加纵向的。同类记录见 docs/frontend-styles.md §4.1。 */
     <div className="docs-page container">
       <header className="docs-hero">
         <h1 className="docs-hero__title">文档</h1>
-        <p className="docs-hero__lede">
-          使用指南、机器人接口说明与开发资料。
-        </p>
-        <p className="docs-hero__source">
-          <a href={REPO_URL} target="_blank" rel="noreferrer">
-            在 GitHub 上浏览仓库
-          </a>
-        </p>
+        <p className="docs-hero__lede">知识库、提问与私聊的用法说明。</p>
       </header>
 
-      <nav className="docs-audiences" aria-label="文档受众">{DOC_GROUPS.map(group=><a key={group.key} href={`/docs#docs-${group.key}`}>{group.title}</a>)}</nav>
-
-      {DOC_GROUPS.map((group) => {
-        const entries = docEntriesOfGroup(group.key);
-        return (
-          <section className="docs-group" key={group.key} id={`docs-${group.key}`}>
-            <h2 className="docs-group__title">
-              {group.title}
-              <span className="docs-group__count numeric">{entries.length}</span>
-            </h2>
-            <p className="docs-group__desc">{group.description}</p>
-
-            <ul className="docs-list">
-              {entries.map((entry) => (
-                <li key={entry.slug}>
-                  <Link className="docs-item" href={docHref(entry.slug)}>
-                    <span className="docs-item__title">{entry.title}</span>
-                    <span className="docs-item__summary">{entry.summary}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      {docs.length === 0 ? (
+        <div className="empty-state">
+          <h3>还没有文档</h3>
+          <p>文档正在写，写好之后会出现在这里。</p>
+        </div>
+      ) : (
+        <ul className="docs-list">
+          {docs.map((doc) => (
+            <li key={doc.slug}>
+              <Link
+                className="docs-item"
+                href={`/docs/${doc.slug.split('/').map(encodeURIComponent).join('/')}`}
+              >
+                <span className="docs-item__title">{doc.title}</span>
+                {doc.summary && <span className="docs-item__summary">{doc.summary}</span>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

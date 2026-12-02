@@ -3,30 +3,54 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { ArrowLeft } from 'lucide-react';
 import { GUIDE_CANONICAL_ROUTES, docEntriesOfGroup, docHref, findDocEntry, repoFileUrl } from '@/lib/docs-catalog';
-import { docRepoPath, renderDocHtml } from '@/lib/docs-service';
+import { docRepoPath, renderDocHtml, renderDocMarkdown } from '@/lib/docs-service';
+import { findSiteDoc } from '@/lib/site-docs';
 
-// 文档正文页 —— `/docs/<登记表里的 slug>`。
+// 文档正文页 —— `/docs/<slug>`。
 //
-// 取哪一份文档**只由登记表决定**：`findDocEntry` 查不到就是 404，所以 URL 里塞
-// `..`、绝对路径、`%2e%2e%2f` 都到不了磁盘（判据与理由见 docs-catalog.ts 里
-// findDocEntry 的注释）—— 不要在这里改成「拼一下路径再判断合不合法」。
+// 【先认站点文档，再回落到开发者文档】两套文档共用这一个 URL 形状：
+//   · `content/site-docs/*.md` —— 面向读者的站点文档，由 /docs 索引列出（见 ../page.tsx）；
+//   · `docs/*.md`            —— 仓库开发者文档，索引里不再列出，但**旧链接仍然可直达**
+//                               （md 之间互相引用的 `/docs/...` 不会因此断掉）。
+// 取哪一份**只由各自的目录扫描 / 登记表决定**：两边都查不到就是 404，所以 URL 里塞
+// `..`、绝对路径、`%2e%2e%2f` 都到不了磁盘（判据与理由见 site-docs.ts 与
+// docs-catalog.ts 里 findDocEntry 的注释）—— 不要在这里改成「拼一下路径再判断」。
 //
-// `force-dynamic`：正文是**请求时**读盘的，改了 `docs/` 下任意一份文档，`git pull`
-// 之后不必重新 build 就能看到（与那 6 个指南页同一口径）。别顺手加
-// generateStaticParams —— 那会把正文烘进构建产物，文档改动要重新 build 才生效，
-// 而「改了没生效」的症状是**静默的**。
+// `force-dynamic`：正文是**请求时**读盘的，改了任意一份文档，`git pull` 之后不必重新
+// build 就能看到（与那 6 个指南页同一口径）。别顺手加 generateStaticParams —— 那会把
+// 正文烘进构建产物，文档改动要重新 build 才生效，而「改了没生效」的症状是**静默的**。
 export const dynamic = 'force-dynamic';
 
 type PageProps = { params: Promise<{ slug: string[] }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const entry = findDocEntry((await params).slug);
-  if (!entry) return { title: '文档未找到 · 聪明山' };
-  return { title: `${entry.title} · 聪明山`, description: entry.summary };
+  const slug = (await params).slug;
+  const siteDoc = findSiteDoc(slug);
+  if (siteDoc) return { title: `${siteDoc.entry.title} · 高三：？`, description: siteDoc.entry.summary };
+  const entry = findDocEntry(slug);
+  if (!entry) return { title: '文档未找到 · 高三：？' };
+  return { title: `${entry.title} · 高三：？`, description: entry.summary };
 }
 
 export default async function DocPage({ params }: PageProps) {
-  const entry = findDocEntry((await params).slug);
+  const slug = (await params).slug;
+
+  // ① 站点文档（读者向，/docs 索引里的那些）
+  const siteDoc = findSiteDoc(slug);
+  if (siteDoc) {
+    const html = renderDocMarkdown(siteDoc.markdown, siteDoc.entry.slug);
+    return (
+      <div className="docs-page docs-page--doc container">
+        <Link className="docs-back" href="/docs">
+          <ArrowLeft aria-hidden="true" /> 文档索引
+        </Link>
+        <article className="docs-content" dangerouslySetInnerHTML={{ __html: html }} />
+      </div>
+    );
+  }
+
+  // ② 开发者文档（不进索引，但旧 URL 仍可用）
+  const entry = findDocEntry(slug);
   if (!entry) notFound();
   const canonical = GUIDE_CANONICAL_ROUTES[entry.slug];
   if (canonical) permanentRedirect(canonical);
