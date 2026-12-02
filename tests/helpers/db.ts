@@ -148,6 +148,10 @@ export const RESET_TABLES = [
   'saved_chat_messages',
   'chat_messages', 'chat_members', 'chat_channels',
   'comment_likes', 'blog_comments', 'blog_likes', 'blog_feeds',
+  // 知识库互动四表：likes / comments / anon_identities 都引用 kb_entries，
+  // comment_likes 引用 kb_comments —— 必须成组排在 kb_entries 之前
+  // （否则 DELETE kb_entries 撞外键，整条链都清不掉）。
+  'kb_comment_likes', 'kb_comments', 'kb_likes', 'kb_anon_identities',
   // 匿名化名分配表引用 blogs 与 users —— 必须排在两者之前删。
   'blog_anon_identities',
   // 收藏夹引用 favorites 与 blogs，favorites 引用 users —— 都必须先于它们删
@@ -179,6 +183,14 @@ export const RESET_TABLES = [
   // 个人主页积木引用 users（ON DELETE RESTRICT）—— 漏登记时 DELETE users 会撞外键，
   // 于是**整张 users 都清不掉**，表现为用例之间互相污染。
   'profile_blocks',
+  // 知识库条目引用 users（author_id 是 RESTRICT、reviewer_id 是 SET NULL）与
+  // kb_categories（SET NULL）—— 必须排在它们之前，否则整张 users / kb_categories
+  // 都清不掉。栏目表本身没有别的引用者，排在最后即可。
+  'kb_entries',
+  'kb_categories',
+  // 站点键值配置（欢迎私聊文案等）不引用任何表，但要跟着用例清 —— 否则一个用例
+  // 存下的欢迎语会漏进下一个用例，而那类失败看起来像「随机不生效」。
+  'site_settings',
   'users',
   'account_sync_ledger',
 ] as const;
@@ -205,7 +217,9 @@ let seq = 0;
 const runTag = Math.random().toString(36).slice(2, 8);
 const uid = () => `test-${runTag}-${++seq}`;
 
-export type Role = 'user' | 'core' | 'admin' | 'owner';
+// 测试夹具的角色词表。**必须与 src/lib/admin-user-service.ts 的 ROLES 同步**：
+// 少一档时用例写出 `role: 'volunteer'` 会当场 tsc 报错（比运行期静默落到 user 好）。
+export type Role = 'user' | 'core' | 'volunteer' | 'admin' | 'owner';
 
 /** 造一个用户。passwordHash 默认给个占位（需要真实校验的用例自己传）。 */
 export async function makeUser(opts: Partial<{
@@ -281,6 +295,33 @@ export async function makeCategory(opts: Partial<{
   });
 }
 
+/**
+ * 造一个**知识库**栏目（kb_categories）。
+ *
+ * ⚠️ 与 `makeCategory`（博客栏目）不是一回事：两套栏目表已经分家（迁移 51），
+ * 知识库条目只认这一套。
+ */
+export async function makeKbCategory(opts: Partial<{
+  name: string;
+  slug: string;
+  isActive: boolean;
+  parentId: number | null;
+  sortOrder: number;
+}> = {}) {
+  const n = ++seq;
+  return prisma.kbCategory.create({
+    data: {
+      name: opts.name ?? `kcat_${n}`,
+      // slug 是 @unique 且非空、无默认值 —— 必须显式给，否则 Prisma 直接抛
+      slug: opts.slug ?? `kcat-${runTag}-${n}`,
+      isActive: opts.isActive ?? true,
+      parentId: opts.parentId ?? null,
+      sortOrder: opts.sortOrder ?? 0,
+      createdAt: nowForDb(),
+    },
+  });
+}
+
 /** 造一篇博客（含正文分表）。 */
 export async function makeBlog(opts: Partial<{
   id: string;
@@ -293,8 +334,8 @@ export async function makeBlog(opts: Partial<{
   createdAt: Date;
   contentUpdatedAt: Date;
   allowAnonymousComments: boolean;
-  /** 对外可见性（public / link / internal）。不传就用列默认值。 */
-  visibility: 'public' | 'link' | 'internal';
+  /** 可见性（link / volunteer / core / public —— 词表见 src/lib/visibility.ts）。不传就用列默认值。 */
+  visibility: 'link' | 'volunteer' | 'core' | 'public';
 }> = {}) {
   const id = opts.id ?? uid();
   const author = opts.authorId ?? (await makeUser()).id;
@@ -327,6 +368,44 @@ export async function makeBlog(opts: Partial<{
     await syncPublicBlogSearch(id);
   }
   return blog;
+}
+
+/** 造一条知识库条目。默认已通过审核 —— 目录/互动用例里最常见的就是这个状态。 */
+export async function makeKbEntry(opts: Partial<{
+  id: string;
+  authorId: string;
+  title: string;
+  summary: string;
+  content: string;
+  categoryId: number | null;
+  /** 可见性只有两档（知识库没有「仅志愿者及以上」，见 src/lib/kb-visibility.ts）。 */
+  visibility: 'core' | 'public';
+  status: 'pending' | 'approved' | 'rejected' | 'retired';
+  reviewReason: string | null;
+  likesCount: number;
+  createdAt: Date;
+  reviewedAt: Date | null;
+}> = {}) {
+  const id = opts.id ?? uid();
+  const author = opts.authorId ?? (await makeUser()).id;
+  const now = nowForDb();
+  return prisma.kbEntry.create({
+    data: {
+      id,
+      title: opts.title ?? `kb_${id}`,
+      summary: opts.summary ?? 'summary',
+      content: opts.content ?? '# hello',
+      authorId: author,
+      categoryId: opts.categoryId ?? null,
+      ...(opts.visibility !== undefined ? { visibility: opts.visibility } : {}),
+      status: opts.status ?? 'approved',
+      reviewReason: opts.reviewReason ?? null,
+      likesCount: opts.likesCount ?? 0,
+      createdAt: opts.createdAt ?? now,
+      reviewedAt: opts.reviewedAt ?? now,
+      updatedAt: now,
+    },
+  });
 }
 
 export { prisma };

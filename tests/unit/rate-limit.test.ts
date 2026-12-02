@@ -213,6 +213,8 @@ describe('RULES 全站配额（src/lib/rate-limit.ts 即权威，改动即报警
       favoriteImportHourly: [10, HOUR],
       spiderFavoritePerIp: [120, 60_000],
       blogSearchMinute: [30, 60_000],
+      // 知识库目录搜索（匿名按 IP）—— 与 explore / og / spider 那条匿名读口同档。
+      kbSearchPerIp: [120, 60_000],
       ogImagePerIp: [120, 60_000],
       exploreSearchPerIp: [120, 60_000],
       passwordPerUser: [20, 60_000],

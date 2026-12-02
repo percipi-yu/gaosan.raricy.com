@@ -147,6 +147,9 @@
 @use 'pages/checkin';
 @use 'pages/daily-quote';
 @use 'pages/chat';
+// 知识库（/kb）—— 本站新增模块。选择器全部以 .kb- 开头，不写元素选择器、
+// 不改既有组件类，所以它不参与上面那份顺序清单里的任何一条同权竞争。
+@use 'pages/kb';
 @use 'pages/error';
 
 // 滑块人机验证演示页（/captcha-demo）—— 沙盒，接进签到前后都可整体删除

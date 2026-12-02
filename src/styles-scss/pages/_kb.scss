@@ -1,0 +1,192 @@
+// 知识库（/kb）—— 本站新增的模块，不属于从 raricy.com 整树复制的样式。
+//
+// 【作用域纪律】所有选择器都以 `.kb-` 开头，不写元素选择器、不改既有组件类，
+// 所以它无论如何都不会与样式树里已有的规则相争（main.scss 的顺序清单不受影响）。
+//
+// 【目录页与阅读页**故意不在这里**写版式】它们复用博客那一套类名
+// （.blogs-hero / .blog-layout / .blog-content / .blog-filters / .blog-item /
+// .read-card / .read-hero / .blog-content-container）—— 两页的外观因此逐像素同源，
+// 不会因为「各写一套」而慢慢漂开。这里只补博客没有的三样东西：
+//   1. 目录页顶部的动作条（投稿 / 我的投稿 / 审核）；
+//   2. 审核状态条（待审核 / 已退回 / 已下架 + 退回理由）；
+//   3. 审核区卡片（志愿者在条目详情页看到的那块）。
+// 「我的投稿」与「审核队列」两页仍用 .kb-list / .kb-card 这套网格卡片。
+//
+// 颜色一律走 CSS 令牌（--color-*，暗色自动跟随）；间距与圆角走 SCSS 变量
+// （本项目没有把 $space-* / $radius-* 导出成 CSS 变量，见 base/_root.scss）。
+// ⚠️ 不要用 `--color-text-tertiary` 写字：它是边框色（浅色 #dde4ee / 暗色 #2b3036），
+// 落在卡片上等于看不见。辅助文字用 --color-text-secondary。
+
+@use '../abstracts/variables' as v;
+
+// 抬头里的动作按钮（投稿 / 审核）：落在「经过审核的答疑沉淀」正下方居中。
+// 按钮本身复用博客那颗「＋ 创建」的 .upload-button（同一个视觉档位、带加号），
+// 只把它的 `margin: auto` 收掉 —— 在一行 flex 里 auto 外边距会把两颗按钮挤到两头。
+.kb-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: v.$space-3;
+  // 抬头本身只有 18~40px 下内距（见 _menu.scss 的 .blogs-hero）：按钮贴到色带上沿
+  // 会显得被裁掉半截，这里自己补一段下留白。
+  margin: v.$space-3 0 v.$space-4;
+
+  .upload-button {
+    margin: 0;
+    width: auto;
+    min-width: 105px;
+    justify-content: center;
+  }
+
+  // 没有加号的按钮（「审核」）：图标那一格不存在，两侧内距自己补匀。
+  &__plain {
+    padding-inline: v.$space-4;
+  }
+}
+
+// 目录内容列：整页满宽会把搜索框与每张卡片拉成又长又扁的一条。
+// 820px 与博客目录的内容列同档（1440 视口下博客右栏 792px），两页的卡片宽度因此相近。
+.kb-main {
+  max-width: 820px;
+  margin: 0 auto;
+  padding-bottom: v.$space-8;
+}
+
+// 审核状态条（只有作者与审核者看得到）：胶囊 + 一句「接下来会发生什么」。
+.kb-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: v.$space-2;
+  margin: v.$space-4 0 0;
+  padding: v.$space-3 v.$space-4;
+  border-radius: v.$radius-large;
+  background: var(--color-background-content);
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+
+.kb-status-bar__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+// 退回理由：单独一行、警示色 —— 它是作者改稿的唯一线索，不能混在灰色提示里。
+.kb-status-bar__reason {
+  margin: v.$space-3 0 0;
+  color: var(--color-warning-primary);
+  font-size: 0.85rem;
+}
+
+// 审核区卡片（条目详情页，志愿者及以上）。
+// 审核区卡片（条目详情页，志愿者及以上）。与正文卡同一层表面：白底 + 卡片圆角，
+// 否则「审核意见 / 下架」会像几行没有归属的裸文字浮在灰色页面上。
+.kb-review-card {
+  margin-top: v.$space-4;
+  padding: v.$space-4 v.$space-6 v.$space-6;
+  border-radius: v.$radius-card;
+  background: var(--color-background-card);
+}
+
+.kb-review-card__title {
+  margin: 0 0 v.$space-3;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+// 空态里那句「你可以先投一篇」的补白。
+.kb-empty-hint {
+  margin-top: v.$space-2;
+  font-size: 0.85rem;
+}
+
+// 知识库的排序有**三档**（发布时间 / 更新时间 / 最多点赞），博客只有两档。
+// 窄屏下三枚胶囊比博客多占一格，栏目下拉会被网格挤到不足一行宽，「全部栏目」
+// 于是折成两行（≤992px 的移动规则把 span 的 white-space 放开了）。这里把胶囊的
+// 字号与内距收窄，把那一格还给栏目 —— 只作用于知识库目录（.kb-filters 由页面挂上）。
+@media (max-width: 992px) {
+  .kb-filters .segmented__btn {
+    padding-inline: 10px;
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .kb-filters {
+    .segmented__btn {
+      padding-inline: 7px;
+      font-size: 0.74rem;
+    }
+
+    // 再窄一档时逐字挤也放不下：让栏目下拉独占一行，排序条换到下一行。
+    .blog-category-select {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+  }
+}
+
+// ── 「我的投稿」与「审核队列」的网格卡片 ──────────────────────────────────────
+.kb-list {
+  display: grid;
+  gap: v.$space-4;
+  grid-template-columns: 1fr;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kb-card {
+  height: 100%;
+
+  .card-body {
+    display: flex;
+    flex-direction: column;
+    gap: v.$space-2;
+    height: 100%;
+  }
+}
+
+// 档位 / 状态胶囊。外形统一，颜色只表达「这一条还需不需要动作」：
+// 待审核用警示色，已通过用成功色，其余用中性底色。
+.kb-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 1px 8px;
+  border-radius: v.$radius-max;
+  background: var(--color-background-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.kb-badge--pending {
+  color: var(--color-warning-primary);
+  background: var(--color-warning-secondary);
+}
+
+.kb-badge--approved {
+  color: var(--color-success-primary);
+  background: var(--color-success-secondary);
+}
+
+.kb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: v.$space-2;
+  margin-top: auto;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+}
+
+// 审核按钮组（KbReviewActions）：竖排字段 + 一行按钮。
+.kb-review {
+  display: flex;
+  flex-direction: column;
+  gap: v.$space-3;
+}

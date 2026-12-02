@@ -422,6 +422,25 @@ export const RULES = {
    */
   exploreSearchPerIp: { limit: 120, windowMs: 60 * 1000 },
   /**
+   * 知识库目录的**搜索**。本站第二个匿名页面的搜索闸（第一个是 /explore）。
+   *
+   * 【为什么必须有】`/kb?search=` 对游客开放，而它的判据是 `content LIKE '%q%'` ——
+   * 一次请求就是一遍全表扫描（知识库正文直接存在 kb_entries 里，没有单独的正文表）。
+   * 不限的话一个循环就能把本站当免费全文检索用，而它连登录都不要。
+   *
+   * 【为什么是 120/分】与 ogImagePerIp / spiderFavoritePerIp / exploreSearchPerIp 同档：
+   * 匿名按 IP 的读口统一 120/分，不另发明数字。只用 IP 维度是因为这条口没有会话可用
+   * （游客也能搜）；取不到 IP 时**整条跳过**（clientIp 的约定见 src/lib/request-ip.ts，
+   * 别传占位串）。
+   *
+   * 【只对真的带搜索词的请求计数】翻页 / 换栏目 / 换排序不计数 —— 否则限频会变成
+   * 「限页」，正常人翻两页就撞墙，而且不报错、单测也测不出来。
+   *
+   * 桶键：kb:search:ip:{IP}。页面与 `GET /api/kb` 共用这一条（两条路开销相同，
+   * 各配一条等于额度翻倍）。
+   */
+  kbSearchPerIp: { limit: 120, windowMs: 60 * 1000 },
+  /**
    * 个人主页布局保存（PUT /api/profile/blocks）。整页替换 = 一个事务里最多 18 条写
    * 语句（16 块写 + 墓碑批量 + 名片底色），而正常人是「拖几下、保存一次」。30/分
    * 对正常使用绰绰有余，挡的是脚本反复重排把库写热。桶键：profile:save:{用户 id}。
