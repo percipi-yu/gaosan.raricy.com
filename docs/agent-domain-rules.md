@@ -117,7 +117,9 @@
 
 ### 2.2 认证与角色
 
-公开注册必须提供有效一次性邀请码，直接创建 core 并登录；历史 user 可补码认证。
+公开注册必须提供有效一次性邀请码，账号直接落到**该码的档位**并登录（`core` 或 `volunteer`，
+白名单见 `src/lib/invite-code.ts` 的 `INVITE_ROLES`；邀请码不发放 admin / owner）；
+历史 user 可补码认证，同样只升不降。
 取消成员资格不撤销账号安全、余额/流水、转出与既有仓位平仓能力，不能新开仓或租商品。
 
 `docs/access-control.md` §2（角色阶梯、页面鉴权入口、`/admin/*` 的分档）与 `docs/architecture.md` §6.1（会话 cookie、
@@ -434,24 +436,31 @@ public / link，获赞只累加这些文章，签到为累计天数）。**签�
   `background` / `cursor` —— 漏一条就静默坏一处：2026-09 名片的框贴图带上不透明底色，
   **连头像一起盖住**。
 
-### 2.19 文章对外可见性
+### 2.19 文章可见性（四档，两种性质）
 
-公开目录与 sitemap 只枚举 public，link 仅供直达。发文省略可见性时默认为 internal。具体判据见 `src/lib/blog-service.ts` 头部（**六条不变量**）。
-三档 `internal` / `link` / `public`，**只对非 core 的查看者生效** —— core+ 在博客域
-是全读的，所以这一列对任何站内入口都是零行为变化，管理员也**不需要豁免**（那是结构性
-豁免，服务层里没有也不该有 `if (isAdmin)`）。
+公开目录与 sitemap 只枚举 public。作者永远读得到自己的文章；发文省略可见性时默认为
+`core`。词表与判定在 `src/lib/visibility.ts`，读写口与不变量见 `src/lib/blog-service.ts` 头部。
 
-- **第一档叫 `internal`（站内），不叫 `private`** —— 改过名（迁移 17）。`private` 在本仓库
-  已经是「只有本人」的意思（剪贴板的 `publicity`、收藏夹 `public_id` 恒 NULL），而这一档
-  **所有 core+ 成员都能看**。撞名的代价正好落在「什么会对外可见」上，所以改掉了。
-  ⚠️ **旧拼写仍被守卫拦着，而且理由更硬**：改名后没有一行再是 `'private'`，于是
-  `visibility !== 'private'` 对**每一行都成立** —— 从「加第四档会漏」升级成「全部当成对外可见」。
+四档 **`link` / `volunteer` / `core` / `public`** 分两种性质：
+
+- **角色维度三档**（`volunteer` / `core` / `public`）按档位判，`canReadVisibility` 是唯一入口；
+  core+ 并不全读 —— 志愿者档对核心用户**不可见**，这是本站与 raricy 的关键差别。
+- **`link`（凭链接可读）不由角色授予**：它只认「手里有没有那串 URL」，所以
+  `canReadVisibility('link', 任意角色)` 恒 false。任何 `visibility in readableVisibilities(role)`
+  的查询因此天然排除它 —— 列表、搜索、**管理后台**、收藏夹、sitemap、分享卡片全都不用另写
+  一行。放行它的只有 blog-service 的 `readScopeWhere`（详情页 / 评论 / 点赞 / 投喂共用）。
+  它**不是**「读者更少的一档」，而是「不可列举的一档」：知道 id 的人（含游客）都能读，
+  包括管理员。想让某篇只给自己看，本站没有这个功能。
+
 - **判「对外可见」永远用白名单**（`EXTERNAL_VISIBILITIES` / `EXTERNAL_VISIBLE_BLOG_WHERE`），
-  **绝不写 `{ not: 'internal' }` 或 `visibility !== 'internal'`** —— 加第四档时那两种写法会
+  **绝不写 `{ not: 'volunteer' }` 或 `visibility !== 'volunteer'`** —— 加第五档时那两种写法会
   **静默把新档一起放出去**，而放出去不可逆（有静态守卫盯：`tests/unit/blog-visibility-guard.test.ts`）。
+  后台列表同理：用 `ROLE_VISIBILITIES`（角色档白名单），别写 `{ not: 'link' }`。
 - **不带查看者的读口必须走具名出口**（`getExternallyVisibleBlog` / `listIndexableBlogs` /
   `listPublicBlogs`），别各自手写 where —— 名字就是静态台账认得它的凭证。
-- **「对外可读」与「可列举 / 可索引」是两件事**：`link` 读得到，但不进 sitemap、不许索引。
+  `getExternallyVisibleBlog` 只认 public：`link` 虽然游客凭链接读得到，但它不是对外发布。
+- **「对外可读」与「可列举 / 可索引」是两件事**：`link` 读得到，但不进 sitemap、不许索引
+  （分享卡片也不出 —— 那是会被 CDN 与社交平台缓存的出口）。
 - **对外视图按资源类型展开引用**（`contentRefs='external'`）：图床与音频维持 raw
   路由的公开规则；**所有剪贴板、投票、收藏夹均保留字面量**。剪贴板仅站内共享，
   external 不读取正文、标题或版本，也不随 RSC 下发。引用数据按当前请求的权限准备。

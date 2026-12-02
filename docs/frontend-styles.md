@@ -922,7 +922,7 @@ e2e 读取现有构建产物；修改源码后先构建，或使用 `npm run e2e
 | 对象 | 入口 |
 |---|---|
 | 主题、字体、安全区 | `src/styles-scss/base/_root.scss`、`src/styles-scss/base/_fonts.scss` |
-| 首屏山景与触屏吸附 | `src/styles-scss/pages/_home.scss`、`src/styles-scss/base/_scroll-snap.scss`、`src/app/components/HomeStage.tsx`、`src/app/components/ScrollSnap.tsx` |
+| 首屏天空、海与沙滩、羽毛与触屏吸附 | `src/styles-scss/pages/_home.scss`、`src/styles-scss/base/_scroll-snap.scss`、`src/app/components/HomeStage.tsx`、`src/app/components/HeroLandscape.tsx`、`src/app/components/HeroSea.tsx`、`src/lib/home-sea.ts`、`src/lib/feather-physics.ts`、`src/app/components/ScrollSnap.tsx` |
 | 正文配图放大 | `src/styles-scss/components/_image-zoom.scss`、`src/app/components/reactive/ImageZoom.tsx`、`src/app/components/reactive/ReactiveDocument.tsx` |
 | 尺度与公共配方 | `src/styles-scss/abstracts/_variables.scss`、`src/styles-scss/abstracts/_mixins.scss` |
 | 模态外壳、遮罩与入场 | `src/styles-scss/components/_modal.scss`、`src/styles-scss/components/_frame-buster.scss`、`src/styles-scss/pages/_oauth.scss` |

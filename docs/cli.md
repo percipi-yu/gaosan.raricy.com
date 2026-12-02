@@ -258,13 +258,15 @@ CLI 写下的每一条审计日志都落 `visibility='internal'`：**不进** `/
 
 ### 角色管理
 
-角色体系：`user` → `core` → `admin` → `owner`。权限分档：涉及 `admin` / `owner` 的
-任何方向都只有站长能做；`user ↔ core` 归管理员。
+角色体系：`user` → `core` → `volunteer` → `admin` → `owner`。权限分档：涉及
+`volunteer` / `admin` / `owner` 的任何方向都只有站长能做；`user ↔ core` 归管理员。
 
 | 命令 | 作用 |
 |------|------|
 | `promote-admin <username>` | 提升为管理员 |
 | `demote-admin <username>` | 撤销管理员（降为 core） |
+| `promote-volunteer <username>` | 提升为志愿者（可审核知识库、处置低于自己的档位） |
+| `demote-volunteer <username>` | 撤销志愿者（降为 core） |
 | `promote-core <username>` | 提升为核心用户 |
 | `demote-core <username>` | 撤销核心用户（降为 user） |
 | `promote-owner <username>` | 提升为站长 |
@@ -387,9 +389,20 @@ npm run cli -- blog restore 2b7ec270-be9c-4283-b1a2 --reason "作者申诉，误
 
 | 命令 | 作用 |
 |------|------|
-| `invite generate [-n N]` | 生成（12 位 base62，填了即升 core） |
-| `invite list [--filter all\|unused\|used]` | 列出 |
+| `invite generate [-n N] [-r core\|volunteer]` | 生成（12 位 base62，填了即升到该档位；默认 core） |
+| `invite list [--filter all\|unused\|used]` | 列出（带档位列） |
 | `invite revoke <码\|ID>` | 撤销**未使用**的码 |
+
+邀请码**分两档**（`invite_codes.role`，白名单在 `src/lib/invite-code.ts` 的
+`INVITE_ROLES`）：`core`（核心用户，默认）与 `volunteer`（志愿者，额外能审核知识库）。
+
+- **只有这两档**：邀请码是公开注册的入口，发码就等于发权限；`admin` / `owner` 只能由
+  站长在后台提权（有 `change_role` 审计）。手改库把值写成 `owner`，读侧
+  `normalizeInviteRole()` 也只会回落成 `core`。
+- 档位在**核销时**生效：新注册账号直接拿该档；历史 `user` 账号走
+  `POST /api/auth/authentic` 补码时升到该档（**只升不降** —— 已经是 admin 的不会被一张
+  core 码降级）。
+- 迁移 53 之前的存量码一律按 `core` 补齐，语义不变。
 
 `invite revoke` 是本工具里**唯一破「永不物理删除」的地方** —— `InviteCode` 没有软删列，
 撤销只能是 `DELETE`。因此收窄到最小：

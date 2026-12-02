@@ -183,7 +183,7 @@ Content-Type: application/json
 
 | 子项 | 字段 | 屏蔽效果 |
 |------|------|----------|
-| 讨论大区 | `focusBlockLobby` | 大区对你不进未读、不推 SSE、顶栏「讨论」红点不计大区；私聊照常 |
+| 讨论大区 | `focusBlockLobby` | 大区对你不进未读、不推 SSE；私聊照常。（顶栏红点**本来就不计大区** —— 产品上已删掉大区入口，红点只认私聊未读） |
 | 玩具区 | `focusBlockGames` | `/game` 与游戏直达页换成设置提示，四个 `launch` 接口 403 |
 | 鱼干练手盘 | `focusBlockFishTrade` | 三页 403（`/fish/trade`、`/fish/trade/stats`、`/fish/trade/history`）、四个接口一律 403（含只读的 `quote` / `candles`）；鱼干商城与转账不受影响 |
 | 博客栏目 | `focusHideCategories` | 博客列表 / 侧栏 / 搜索隐藏所选栏目及其子栏目的文章 |
@@ -534,7 +534,8 @@ Cookie: raricy_session=<JWT>
 ## 8. 邀请码提权（历史账号补码）
 
 公开注册 `POST /api/auth/register` 的 `invite_code` 必填，必须为有效的未使用 12 位码。
-注册与占码原子提交，成功后直接创建 core 并设置会话；缺省或空白邀请码返回 400。
+注册与占码原子提交，成功后直接创建**该码对应档位的账号**（`core` 或 `volunteer`，
+白名单见源码 `src/lib/invite-code.ts` 的 `INVITE_ROLES`）并设置会话；缺省或空白邀请码返回 400。
 以下补码接口保留给历史未认证及被取消成员资格的账号，不自动提升任何现存账号。
 
 ```http
@@ -544,10 +545,11 @@ Content-Type: application/json
 { "authentic_code": "12位邀请码" }
 ```
 
-- 成功：`{ "code": 200, "message": "验证成功" }` —— 账号从 `user` 升为 `core`；
+- 成功：`{ "code": 200, "message": "验证成功" }` —— 账号从 `user` 升为**该码的档位**
+  （`core` 或 `volunteer`）；
 - 邀请码**长度必须恰为 12**、且**未被用过**，否则一律 `400 邀请码无效`；
 - 缺字段 → `400 缺少必要参数`；未登录 → `401 未登录`；
-- **已经是 core 及以上的账号不会被降级**（这条路径只做「user → core」）。
+- **已经是该档或更高档的账号不会被降级**（这条路径只做「user → 该码档位」）。
 
 > ⚠️ **邀请码用一次就废**（标记为已用，不可撤销）。机器人应当把它当**凭据**对待：
 > 环境变量、别入代码库、用掉之后别留在一个能被重复读的地方。
