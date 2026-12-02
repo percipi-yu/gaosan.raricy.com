@@ -84,6 +84,10 @@ model User {
   banUntil  DateTime? @map("ban_until")
   banReason String?   @map("ban_reason")
 
+  /// 角色档位：user < core < volunteer < admin < owner（逐档包含）。
+  /// 判定在 src/lib/auth.ts 的谓词与 src/lib/admin-user-service.ts 的 ROLES，
+  /// 别在别处手写角色字符串比较。volunteer 是本仓（高三：？）新增的一档：
+  /// 可审核知识库、可对严格低于自己的档位执法，提拔与撤销仅站长（owner）可做。
   role String @default("user")
 
   // ⚠️ 存储单位 = 0.0001 鱼干（整数）。原为 Float，已整数化防 IEEE754 账目漂移；
@@ -150,6 +154,12 @@ model User {
   anonIdentities        BlogAnonIdentity[]
   profileBlocks         ProfileBlock[]
   visibilityLogs        BlogVisibilityLog[]  @relation("BlogVisibilityLogActor")
+  kbEntries             KbEntry[]            @relation("KbEntryAuthor")
+  kbReviews             KbEntry[]            @relation("KbEntryReviewer")
+  kbLikes               KbLike[]
+  kbComments            KbComment[]          @relation("KbCommentAuthor")
+  kbCommentLikes        KbCommentLike[]
+  kbAnonIdentities      KbAnonIdentity[]
   @@index([id], map: "ix_users_id")
   @@index([role], map: "ix_users_role")
   @@index([archivedAt], map: "ix_users_archived_at")
@@ -315,6 +325,13 @@ model InviteCode {
   id        Int       @id @default(autoincrement())
   code      String    @unique
   isUsed    Boolean?  @default(false) @map("is_used")
+  /// 这张码兑出来的档位：`core` | `volunteer`（白名单在 src/lib/invite-code.ts 的
+  /// INVITE_ROLES）。默认 core —— 迁移 53 之前的存量码都是「升 core」。
+  ///
+  /// 【为什么只两档】邀请码是**公开注册**的入口，发码的人手里握着「这个码能直接造出
+  /// 什么权限」。admin / owner 不该能靠一串码得到 —— 那两条只能由站长在后台提权。
+  /// 读侧一律过 normalizeInviteRole()：手改库把值改成 'owner' 也只会回落成 core。
+  role      String    @default("core")
   createdAt DateTime? @map("created_at")
   usedBy    String?   @map("used_by")
 
@@ -361,21 +378,20 @@ model Blog {
   lastCommentAt DateTime? @map("last_comment_at")
   categoryId    Int?      @map("category_id")
   isFeatured    Boolean?  @default(false) @map("is_featured")
-  // 对外可见性三档：'internal'（仅站内 core+ —— 也就是本站一直以来的样子）/
-  // 'link'（拿到链接的任何人可读，不列举、不索引）/ 'public'（可列举、可索引）。
-  // 取值白名单在 src/lib/blog-visibility.ts（BLOG_VISIBILITIES + parseVisibility）：
-  // SQLite 没有 enum，Prisma 在 sqlite provider 上也不支持 enum，所以这里只能存
+  // 可见性三档，**角色维度**（本站改动，见迁移 48）：
+  //   'volunteer'（仅志愿者及以上）/ 'core'（仅核心用户及以上）/ 'public'（公开、可索引）。
+  // 取值白名单与判定只有一处：src/lib/visibility.ts（blog-visibility.ts 是它的薄适配层）。
+  // SQLite 没有 enum、Prisma 在 sqlite provider 上也不支持 enum，所以这里只能存
   // String，校验全在 TS 那一层（写入只有一个入口 validateBlogData）。
   // 那个模块是零依赖的 —— 发文表单是客户端组件，而 blog-service 拖着 prisma 进不去。
-  // ⚠️ 这一列只对**非 core 的查看者**生效：core+ 在博客域是全读的，他们不看这个值。
   //
-  // 【第一档原来叫 private，2026-09 改成 internal（迁移 17）】'private' 在本仓库
-  // 已经是「只有本人」的意思（剪贴板的 publicity、收藏夹的 public_id 恒 NULL），
-  // 而这一档是**所有 core+ 成员都能看** —— 撞名会让人把它读成「作者私藏」。
-  // ⚠️ 生产库那份列默认值仍是旧的 'private'（SQLite 改不了列默认值，除非重建表；
-  // 而没有任何生产路径依赖它 —— createBlog 显式写这一列）。**别去「修复」它**，
-  // 见迁移 17 的头部注释。
-  visibility    String    @default("internal")
+  // 【与 raricy.com 的差别】那边是受众维度 internal/link/public 且 core+ 全读；
+  // 本站是角色维度，core+ **不再全读** —— 核心用户读不到「仅志愿者及以上」的文章。
+  // 【历史】第一档曾叫 private（2026-09 改 internal，迁移 17），迁移 48 起改叫 core，
+  // 旧值 internal / link 已在库内改写为 core。
+  // ⚠️ 生产库这一列的 DEFAULT 仍是旧的 'internal'（SQLite 改不了列默认值，除非重建表）；
+  // **没有生产路径依赖它** —— createBlog 每次都显式写这一列。别为了「修好默认值」重建表。
+  visibility    String    @default("core")
 
   /// 这篇文章允不允许匿名评论（作者可关，默认允许）。
   /// 只在**服务端** createComment 里判 —— 前端据此隐藏那个勾选项只是体验，
@@ -1394,4 +1410,221 @@ model ReactiveSourceMigration {
   completedAt String @map("completed_at")
 
   @@map("reactive_source_migrations")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 知识库（本站「高三：？」把原来的故事区改造成知识库）
+//
+// 【状态机】投稿 → pending；志愿者及以上审核 → approved / rejected；已通过的条目
+// 可由志愿者及以上下架 → retired。改稿会把 rejected 的稿件退回 pending 重审。
+// 唯一实现在 src/lib/kb-service.ts，审核动作与 AdminActionLog 同一事务写审计。
+//
+// 【可见性】**只有两档**：core（仅核心用户及以上）/ public（公开）。知识库没有
+// 「仅志愿者及以上」这一档 —— 那是博客侧的档位，走进来就与「答疑沉淀」的定位相悖
+// （一条被审核通过的知识，不该只给审核者自己看）。词汇表在 src/lib/kb-visibility.ts，
+// 它是 src/lib/visibility.ts 的**子集**，不是另一套词。
+//
+// 【互动】点赞与评论各一张表，形状照抄博客（blog_likes / blog_comments），但**没有**
+// 匿名评论与「引用博客」两列：知识库不提供匿名发表（署名是「这答案是谁攒的」的一部分），
+// 也不引用单篇博客（要引用就写进正文，正文支持站内引用语法）。
+// ─────────────────────────────────────────────────────────────────────────────
+model KbEntry {
+  id            String    @id
+  title         String
+  /// 列表卡片与搜索结果里的摘要（投稿时必填，正文另存）。
+  summary       String
+  /// 正文源码。渲染按当前读者权限即时编译，不落快照（同博客）。
+  content       String
+  /// 增强语法版本；NULL = 纯 Markdown。写入时由 validateContentForPublish 决定。
+  syntaxVersion String?   @map("syntax_version")
+  authorId      String    @map("author_id")
+  /// core | public（src/lib/kb-visibility.ts）
+  visibility    String    @default("core")
+  /// pending | approved | rejected | retired
+  status        String    @default("pending")
+  /// 审核意见（退回时必填；通过/下架可空）。
+  reviewReason  String?   @map("review_reason")
+  reviewerId    String?   @map("reviewer_id")
+  reviewedAt    DateTime? @map("reviewed_at")
+  /// 自增版本号：每次改稿 +1。审核时带期望版本，避免「审核的是旧稿」。
+  revision      Int       @default(1)
+  /// 知识库**自己的**栏目（kb_categories），不是博客那棵 categories 树 —— 两个域的
+  /// 分类维度不同（博客是文章分区，知识库是学科 / 学习 / 心态 / 升学）。NULL = 未分类。
+  categoryId    Int?      @map("kb_category_id")
+  /// 这条知识允不允许读者以化名匿名评论（作者可关，默认允许 —— 与博客同一条规则）。
+  /// 只在服务端 kb-comment-service.createKbComment 里判：前端据此隐藏勾选项只是体验。
+  allowAnonymousComments Boolean @default(true) @map("allow_anonymous_comments")
+  /// 已分配出去的匿名化名个数（= 最后一个化名的序号）。发号器，见 src/lib/anon-identity.ts。
+  anonIdentityCount Int    @default(0) @map("anon_identity_count")
+  /// 冗余计数。唯一写口是 kb-service.toggleKbLike 与 kb-comment-service（事务内重算），
+  /// 别在别处 `increment` —— 软删除让「计数」与「行数」不再等价。
+  likesCount    Int       @default(0) @map("likes_count")
+  commentsCount Int       @default(0) @map("comments_count")
+  /// 软删。全站口径：永不物理删除（站长手动除外）。
+  deletedAt     DateTime? @map("deleted_at")
+  createdAt     DateTime  @map("created_at")
+  updatedAt     DateTime  @map("updated_at")
+
+  author   User        @relation("KbEntryAuthor", fields: [authorId], references: [id])
+  reviewer User?       @relation("KbEntryReviewer", fields: [reviewerId], references: [id])
+  category KbCategory? @relation(fields: [categoryId], references: [id])
+  likes    KbLike[]
+  comments KbComment[]
+  anonIdentities KbAnonIdentity[]
+
+  @@index([status, visibility], map: "ix_kb_entries_pool")
+  @@index([authorId, createdAt], map: "ix_kb_entries_author")
+  @@index([reviewerId], map: "ix_kb_entries_reviewer")
+  @@index([likesCount], map: "ix_kb_entries_likes_count")
+  @@index([categoryId], map: "ix_kb_entries_category")
+  @@map("kb_entries")
+}
+
+/// 知识库栏目（`kb_categories`）。
+///
+/// 【为什么与博客的 categories 分家】两个域的分类维度不同：博客栏目是「文章分区」
+/// （站长按内容板块划），知识库栏目是「答疑学科」（学科 / 学习与备考 / 心态与生活 /
+/// 升学与志愿）。共用一棵树会让发布文章时看见「数学」、投知识库时看见博客的栏目。
+///
+/// 【与 categories 的差别】没有 exclude_from_all / admin_only_posting /
+/// notify_admin_on_post / focus_hidden 四列 —— 那四个都是**博客列表**的行为开关
+/// （全部文章排除、仅管理员发文、发文通知、专注模式隐藏），知识库没有对应语义。
+model KbCategory {
+  id          Int       @id @default(autoincrement())
+  name        String
+  /// URL 与筛选参数用它（目录页 `?category=<slug>`）。唯一。
+  slug        String    @unique(map: "ix_kb_categories_slug")
+  description String?   @default("")
+  parentId    Int?      @map("parent_id")
+  sortOrder   Int?      @default(0) @map("sort_order")
+  isActive    Boolean?  @default(true) @map("is_active")
+  icon        String?   @default("")
+  createdAt   DateTime? @map("created_at")
+
+  parent   KbCategory?  @relation("KbCategoryTree", fields: [parentId], references: [id])
+  children KbCategory[] @relation("KbCategoryTree")
+  entries  KbEntry[]
+
+  @@index([parentId], map: "ix_kb_categories_parent_id")
+  @@index([isActive], map: "ix_kb_categories_is_active")
+  @@index([sortOrder], map: "ix_kb_categories_sort_order")
+  @@map("kb_categories")
+}
+
+/// 知识库条目点赞。形状与 BlogLike 同构（唯一约束 + 软删列，取消点赞只翻 deleted），
+/// 但没有 notificationSent：知识库不按赞发通知（见 schema 上方「互动」说明）。
+model KbLike {
+  id        Int       @id @default(autoincrement())
+  entryId   String    @map("entry_id")
+  userId    String    @map("user_id")
+  createdAt DateTime? @map("created_at")
+  deleted   Boolean   @default(false)
+  deletedAt DateTime? @map("deleted_at")
+
+  entry KbEntry @relation(fields: [entryId], references: [id])
+  user  User    @relation(fields: [userId], references: [id])
+
+  @@unique([entryId, userId], name: "uq_kb_like_entry_user")
+  @@index([entryId], map: "ix_kb_likes_entry_id")
+  @@index([userId], map: "ix_kb_likes_user_id")
+  @@map("kb_likes")
+}
+
+/// 知识库评论。楼中楼语义与 blog_comments 完全相同（parentId 直接父级 + rootId 顶层串），
+/// 匿名评论的机制也照抄（anonSeq 非空 ⇔ 这条是匿名评论，化名由序号纯函数推出）。
+/// 差别只有一处：没有 quoteBlogId（知识库不引用单篇博客，要引用就写进正文）。
+model KbComment {
+  id          String    @id
+  entryId     String    @map("entry_id")
+  authorId    String    @map("author_id")
+  parentId    String?   @map("parent_id")
+  rootId      String?   @map("root_id")
+  content     String
+  /// 服务端转义的纯文本 + <br>（无 JS 降级用；站内渲染走 Markdown 原文 + 净化管线）。
+  contentHtml String?   @map("content_html")
+  /// 引用的图床图片。与 blog_comments.image_id 同策略：无 relation，读时解析、缺了给占位。
+  imageId     String?   @map("image_id")
+  status      String?   @default("approved")
+  isDeleted   Boolean?  @default(false) @map("is_deleted")
+  likesCount  Int?      @default(0) @map("likes_count")
+  /// 匿名化名序号。非空 ⇔ 这条是匿名评论（真身份仍留在 author_id，只是不下发）。
+  anonSeq     Int?      @map("anon_seq")
+  createdAt   DateTime? @map("created_at")
+  updatedAt   DateTime? @map("updated_at")
+
+  entry      KbEntry        @relation(fields: [entryId], references: [id])
+  author     User           @relation("KbCommentAuthor", fields: [authorId], references: [id])
+  parent     KbComment?     @relation("KbCommentParent", fields: [parentId], references: [id])
+  children   KbComment[]    @relation("KbCommentParent")
+  root       KbComment?     @relation("KbCommentRoot", fields: [rootId], references: [id])
+  descendants KbComment[]   @relation("KbCommentRoot")
+  likes      KbCommentLike[]
+
+  @@index([entryId], map: "ix_kb_comments_entry_id")
+  @@index([authorId], map: "ix_kb_comments_author_id")
+  @@index([parentId], map: "ix_kb_comments_parent_id")
+  @@index([createdAt], map: "ix_kb_comments_created_at")
+  @@index([isDeleted], map: "ix_kb_comments_is_deleted")
+  @@map("kb_comments")
+}
+
+/// 知识库评论点赞（与 comment_likes 同构）。
+model KbCommentLike {
+  id        Int       @id @default(autoincrement())
+  commentId String    @map("comment_id")
+  userId    String    @map("user_id")
+  createdAt DateTime? @map("created_at")
+  deleted   Boolean   @default(false)
+  deletedAt DateTime? @map("deleted_at")
+
+  comment KbComment @relation(fields: [commentId], references: [id])
+  user    User      @relation(fields: [userId], references: [id])
+
+  @@unique([commentId, userId], name: "uq_kb_comment_like_comment_user")
+  @@index([commentId], map: "ix_kb_comment_likes_comment_id")
+  @@index([userId], map: "ix_kb_comment_likes_user_id")
+  @@map("kb_comment_likes")
+}
+
+/// 匿名化名的身份分配表（与 blog_anon_identities 同构）。
+///
+/// 「谁在这条知识下的化名是几号」一旦分配终身不变：序号是这条知识的历史事实，
+/// 读时现算会在删评论 / 作者注销时让同一个人**无声改名**（见 src/lib/anon-identity.ts）。
+model KbAnonIdentity {
+  id        Int      @id @default(autoincrement())
+  entryId   String   @map("entry_id")
+  userId    String   @map("user_id")
+  /// 1-based 化名序号：1 = 这条知识下第一个匿名评论的人。
+  seq       Int
+  createdAt DateTime @map("created_at")
+
+  entry KbEntry @relation(fields: [entryId], references: [id])
+  user  User    @relation(fields: [userId], references: [id])
+
+  /// 一个人在同一条知识下只有一个号（重复的匿名评论复用同一行）。
+  @@unique([entryId, userId], name: "uq_kb_anon_identity_entry_user")
+  /// 一条知识里一个号只归一个人 —— 发号器偶发重号时当场报错。
+  @@unique([entryId, seq], name: "uq_kb_anon_identity_entry_seq")
+  @@index([entryId], map: "ix_kb_anon_identities_entry_id")
+  @@index([userId], map: "ix_kb_anon_identities_user_id")
+  @@map("kb_anon_identities")
+}
+
+/// 站点级键值配置（`site_settings`）。
+///
+/// 【为什么是 KV】这类东西与具体用户/条目无关，且会陆续出现（欢迎私聊文案、公告……）：
+/// 每来一个就往 users 或某个业务表加一列，会让那些行越来越宽，读的人还得记住「哪几列是配置」。
+///
+/// 【空串 = 没配置】调用方一律按「空就不生效」处理，**没有** enabled 列 —— 两个字段表达
+/// 同一件事，迟早出现「开着但内容为空」这种自相矛盾的状态。
+///
+/// 【updated_by 不建外键】它只用于排查「谁最后改的」。建了外键之后，归档/删除那个账号会
+/// 连带影响这张表的写入，收益不抵耦合。
+model SiteSetting {
+  key       String   @id
+  value     String   @default("")
+  updatedAt DateTime @map("updated_at")
+  updatedBy String?  @map("updated_by")
+
+  @@map("site_settings")
 }
