@@ -3,7 +3,7 @@ import Link from 'next/link';
 import LegalCard from '@/app/components/LegalCard';
 
 // 法务页共用 content-wrapper、page-title 与 LegalCard，不单独定义布局。
-export const metadata: Metadata = { title: 'Raricy.com - 隐私政策' };
+export const metadata: Metadata = { title: '高三：？ - 隐私政策' };
 
 export default function PrivacyPage() {
   return (
@@ -11,12 +11,13 @@ export default function PrivacyPage() {
       <h1 className="page-title">隐私政策</h1>
       <LegalCard>
         <p>
-          本政策说明 Raricy.com（聪明山，本站运营者的联系方式见第 13 节）如何处理您的信息，
+          本政策说明 高三：？（高三：？，本站运营者的联系方式见第 13 节）如何处理您的信息，
           以及其他用户、第三方机器人和应用可能如何获得和使用您分享的内容。
         </p>
         <p>
           <strong>本站支持第三方使用 core 及以上账号运行机器人。您在社区中发布的内容，
-          包括“仅站内可见”的博客和讨论大区发言，可能被这些机器人读取、保存、发送至外部服务，
+          包括设为「仅核心用户及以上」或「仅志愿者及以上」的博客、评论和私聊消息，
+          可能被这些机器人读取、保存、发送至外部服务，
           用于对话记忆、偏好学习、搜索优化或用户画像。</strong>
           站内可见性限制的是访问权限，不能保证有权访问的用户或机器人不会保存副本。
           第三方处理仍须遵守本政策、<Link href="/terms">用户协议</Link>及适用法律。
@@ -141,8 +142,8 @@ export default function PrivacyPage() {
         <h2>4. 内容可见范围与匿名边界</h2>
         <ul>
           <li><strong>个人主页</strong>：用户名、头像、简介和注册时间等基础资料可被访客查看；角色标识仅向本人或 core 及以上成员显示，最后登录时间不在主页展示。主页上的内容由作者自行选择，只会展示本来就对外可读的文章、公开图片与公开音频。您可关闭“默认展示最近文章”，但这不会关闭这些内容在原页面或接口上的可访问性。</li>
-          <li><strong>博客</strong>：“仅站内可见”仍对所有 core 及以上成员开放，包括第三方机器人；“凭链接可读”允许持有链接的访客读取，但本站不将其列入公开列表或 sitemap，并提示搜索引擎不要索引；“对外公开”可被访客浏览、搜索引擎收录及第三方存档。三档均不能阻止有权访问者保存副本。</li>
-          <li><strong>评论与讨论</strong>：评论和讨论大区面向有权限的成员，包括机器人；私聊接口仅向相应会话成员开放，与机器人私聊时，该机器人就是会话成员。</li>
+          <li><strong>博客</strong>：可见范围分四档。「仅核心用户及以上」与「仅志愿者及以上」各自对相应档位及以上的成员开放，包括第三方机器人；「凭链接可读」允许持有链接的任何人（含未登录访客）读取，但本站不将其列入公开列表或 sitemap，并提示搜索引擎不要索引；「公开」可被访客浏览、搜索引擎收录及第三方存档。四档均不能阻止有权访问者保存副本。</li>
+          <li><strong>评论与私聊</strong>：评论面向有权限的成员，包括机器人；私聊接口仅向相应会话成员开放，与机器人私聊时，该机器人就是会话成员。</li>
           <li><strong>剪贴板、收藏夹、图片与音频</strong>：公开图片、音频直链可被访客访问。站内共享剪贴板与收藏夹要求成员资格；访客阅读对外博客时，相关引用保留原文，不展开站内内容。私密内容按各功能权限校验，不对普通成员机器人统一开放。私密剪贴板可由作者或站长访问，私有图片和音频可由作者或管理员访问，私密收藏夹通过普通功能仅供创建者访问。</li>
         </ul>
         <p>
@@ -231,7 +232,8 @@ export default function PrivacyPage() {
         <p>
           10.2 接口访问权限与个人信息的后续处理依据是两件事。
           对依法公开的信息进行合理处理，应尊重个人明确拒绝和法定限制；
-          “仅站内可见”的内容不能仅因 core 账号可读，就被视为已向全互联网公开或已同意任何后续用途。
+          「仅核心用户及以上」「仅志愿者及以上」的内容不能仅因 core 账号可读，
+          就被视为已向全互联网公开或已同意任何后续用途。
           需要单独同意、重新同意或跨境合规措施的处理，本站和相关第三方应在开展前依法履行，
           不能仅以注册同意本政策、继续使用网站或本站许可代替。
         </p>
@@ -256,8 +258,8 @@ export default function PrivacyPage() {
         <h2>13. 联系方式</h2>
         <p>如需行使个人信息权利、注销账号、投诉第三方处理或提出其他疑问，请联系本站运营者：</p>
         <ul>
-          <li>电子邮件：<a href="mailto:raricycms@gmail.com">raricycms@gmail.com</a></li>
-          <li>GitHub：<a href="https://github.com/raricycms/raricy.com" target="_blank" rel="noreferrer">raricycms/raricy.com</a>（公开 issue 中请勿填写密码、凭据或其他隐私）</li>
+          <li>电子邮件：<a href="mailto:wangyaozheng0917@gmail.com">wangyaozheng0917@gmail.com</a></li>
+          <li>GitHub：<a href="https://github.com/percipi-yu/gaosan.raricy.com" target="_blank" rel="noreferrer">percipi-yu/gaosan.raricy.com</a>（公开 issue 中请勿填写密码、凭据或其他隐私）</li>
         </ul>
         <p style={{ textAlign: 'right', color: 'var(--color-text-tertiary)', fontSize: '0.85rem', marginTop: '2.5rem' }}>
           最后更新：2026年10月14日

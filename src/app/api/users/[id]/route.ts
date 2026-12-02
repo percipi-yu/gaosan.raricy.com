@@ -31,7 +31,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   const profile = await getPublicProfile(
     found.id,
-    viewer ? { id: viewer.id, isCore: isCoreUser(viewer) } : null
+    // role 必传：recentBlogs / recentComments 按**可见性**收口（只列查看者点得开的文章），
+    // 只传 isCore 会退回 'core'，志愿者/管理员就会把能看到的内容也滤掉。
+    viewer ? { id: viewer.id, isCore: isCoreUser(viewer), role: viewer.role ?? undefined } : null
   );
   if (!profile) return apiErr(404, '用户不存在');
   return Response.json({ code: 200, message: 'ok', user: profile });

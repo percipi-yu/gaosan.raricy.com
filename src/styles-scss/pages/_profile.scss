@@ -141,6 +141,13 @@
     color: var(--color-success-primary);
   }
 
+  // 志愿者（本站新增的一档）：绿字 + 蓝底，与 --core（绿底绿字）和
+  // --admin（蓝底蓝字）都不同形 —— 少了这一条，徽标会退回无底色的纯文字。
+  &--volunteer {
+    background: var(--color-info-secondary);
+    color: var(--color-success-primary);
+  }
+
   &--user {
     background: var(--color-background-subtle);
     color: var(--color-text-secondary);

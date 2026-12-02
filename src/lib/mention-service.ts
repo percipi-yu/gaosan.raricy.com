@@ -12,7 +12,7 @@ export async function suggestMentionUsers(
   viewer: { id: string; lobbyBlocked: boolean },
 ): Promise<MentionUser[] | null> {
   const where: Prisma.UserWhereInput = {
-    role: { in: ['core', 'admin', 'owner'] },
+    role: { in: ['core', 'volunteer', 'admin', 'owner'] },
     id: { not: viewer.id },
     username: { startsWith: query },
   };
@@ -22,6 +22,13 @@ export async function suggestMentionUsers(
       where: { id: scope.id, ignore: false }, select: { id: true },
     });
     if (!blog) return null;
+  } else if (scope.kind === 'kb') {
+    // 知识库评论区与博客评论区同档：只要求条目存在且未软删、已通过审核
+    // （可见性由条目的 core / public 档决定，与「谁能被 @」无关 —— 候选人是全站 core+）。
+    const entry = await prisma.kbEntry.findFirst({
+      where: { id: scope.id, deletedAt: null, status: 'approved' }, select: { id: true },
+    });
+    if (!entry) return null;
   } else {
     const access = await canAccessChannel(scope.id, viewer.id, viewer.lobbyBlocked);
     if (!access.allowed) return null;

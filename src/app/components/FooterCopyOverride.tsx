@@ -11,7 +11,7 @@ import { useEffect } from 'react';
 // 文章详情页的访客视图不渲染 FeedButton，却恰恰是最需要这行字的地方（站外读者
 // 唯一一次读到它），会成为第三份。故收在这里，三处共用。
 //
-// 【为什么空文案直接早退】宁愿留着默认的「© 20xx 聪明山」，也不要把页脚换成空白。
+// 【为什么空文案直接早退】宁愿留着默认的「© 20xx 高三：？」，也不要把页脚换成空白。
 export default function FooterCopyOverride({ text }: { text: string }) {
   useEffect(() => {
     if (!text) return;

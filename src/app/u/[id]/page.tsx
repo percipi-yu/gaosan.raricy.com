@@ -26,6 +26,7 @@ export const dynamic = 'force-dynamic';
 const ROLE_LABEL: Record<string, string> = {
   user: '用户',
   core: '核心用户',
+  volunteer: '志愿者',
   admin: '管理员',
   owner: '站长',
 };
@@ -55,7 +56,10 @@ export default async function PublicProfilePage({
   const currentUser = await getCurrentUser();
   const profile = await getPublicProfile(
     id,
-    currentUser ? { id: currentUser.id, isCore: isCoreUser(currentUser) } : null
+    // role 必传：主页的「最近文章 / 最近评论」按可见性收口（只列查看者点得开的）。
+    currentUser
+      ? { id: currentUser.id, isCore: isCoreUser(currentUser), role: currentUser.role ?? undefined }
+      : null
   );
   if (!profile) notFound();
 
@@ -133,7 +137,7 @@ export default async function PublicProfilePage({
                   </>
                 }
                 src={`/api/poster/profile/${profile.id}`}
-                downloadName={`聪明山-${profile.username}-主页画报.png`}
+                downloadName={`高三：？-${profile.username}-主页画报.png`}
                 title="我的主页画报"
                 hint="保存后可以发到任何地方，扫图上的二维码就能打开你的主页。"
               />

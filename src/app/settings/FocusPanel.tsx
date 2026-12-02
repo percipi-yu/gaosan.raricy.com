@@ -1,7 +1,7 @@
 'use client';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// FocusPanel.tsx — 设置页「专注模式」卡片（总开关 + 三类干扰源 + 博客栏目自选）
+// FocusPanel.tsx — 设置页「专注模式」卡片（总开关 + 两类干扰源 + 博客栏目自选）
 //
 // 【数据源】GET/PATCH /api/users/me/focus（见 src/app/api/users/me/focus/route.ts）。
 // 不塞进 GET /api/users/me：那份是「本人资料」，而这里要的是「状态 + 可选项清单」。
@@ -88,7 +88,7 @@ export default function FocusPanel({ onAlert }: Props) {
     return false;
   }
 
-  /** 总开关 / 三个子项：乐观更新，失败回滚。 */
+  /** 总开关 / 两个子项：乐观更新，失败回滚。 */
   async function updateSettings(patch: Partial<FocusSettingsValues>) {
     if (!state) return;
     const prev = state;
@@ -141,7 +141,9 @@ export default function FocusPanel({ onAlert }: Props) {
     }
   }
 
-  const toggles: { key: keyof FocusSettingsValues & ('blockLobby' | 'blockGames' | 'blockFishTrade'); id: string; title: string; desc: string }[] = [
+  // 本站（高三：？）没有鱼干体系：不挂「屏蔽鱼干练手盘」。
+  // settings.blockFishTrade 与 focus-mode 的服务端闸门保留为死代码（字段仍在 schema / 接口里）。
+  const toggles: { key: keyof FocusSettingsValues & ('blockLobby' | 'blockGames'); id: string; title: string; desc: string }[] = [
     {
       key: 'blockLobby',
       id: 'toggleFocusLobby',
@@ -153,12 +155,6 @@ export default function FocusPanel({ onAlert }: Props) {
       id: 'toggleFocusGames',
       title: '屏蔽玩具区',
       desc: '顶栏与首页的玩具入口一并隐藏',
-    },
-    {
-      key: 'blockFishTrade',
-      id: 'toggleFocusFishTrade',
-      title: '屏蔽鱼干练手盘',
-      desc: '含统计页；鱼干商城与转账不受影响',
     },
   ];
 

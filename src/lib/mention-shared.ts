@@ -8,7 +8,7 @@ export function extractMentions(content: string): string[] {
   return [...names];
 }
 
-export type MentionScope = { kind: 'comment' | 'chat'; id: string };
+export type MentionScope = { kind: 'comment' | 'chat' | 'kb'; id: string };
 export interface MentionUser { id: string; username: string }
 
 /** 光标所在的未完成 @；不在邮件、名片 / 表情 token 或选区内弹提示。 */

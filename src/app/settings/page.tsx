@@ -1,13 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import OAuthConnectionsList from './OAuthConnectionsList';
-import FramePanel from './FramePanel';
-import BubblePanel from './BubblePanel';
-import FocusPanel from './FocusPanel';
-import AddToHomeScreenGuide from '../components/AddToHomeScreenGuide';
 import PageHeader from '../components/PageHeader';
 
 interface ProfileState {
@@ -44,8 +39,6 @@ export default function SettingsPage() {
   const [savingBio, setSavingBio] = useState(false);
   const [bioAlert, setBioAlert] = useState<Alert | null>(null);
   const [privacyAlert, setPrivacyAlert] = useState<Alert | null>(null);
-  const [frameAlert, setFrameAlert] = useState<Alert | null>(null);
-  const [focusAlert, setFocusAlert] = useState<Alert | null>(null);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -94,7 +87,7 @@ export default function SettingsPage() {
     };
   }, [router, loadAttempt]);
 
-  // 分组目录跟着滚动位置高亮。只认这五段；`#focus-mode` 等段内锚点归它所在的段。
+  // 分组目录跟着滚动位置高亮。只认这四段；`#focus-mode` 等段内锚点归它所在的段。
   useEffect(() => {
     if (loadState !== 'ready') return;
     const sections = Array.from(document.querySelectorAll<HTMLElement>('.settings-section'));
@@ -119,12 +112,13 @@ export default function SettingsPage() {
     if (id) document.getElementById(id)?.scrollIntoView();
   }, [loadState]);
 
+  // 分组与页面里的两个 <section> 一一对应。
+  // 本站（高三：？）没有鱼干体系，也不再提供「浏览偏好」（专注模式）与「外观」
+  // （头像框 / 聊天气泡）两栏 —— 原来只剩「鱼干接口」一张卡片的「开发接入」整段
+  // 早已连带撤掉。剩下这两段是账号真正还需要设置的东西。
   const groups = [
     ['profile', '资料'],
-    ['preferences', '浏览偏好'],
-    ['appearance', '外观'],
     ['security', '安全与应用'],
-    ['developer', '开发接入'],
   ] as const;
 
   async function saveBio() {
@@ -235,10 +229,6 @@ export default function SettingsPage() {
     ? `settings-alert settings-alert--${privacyAlert.type}`
     : 'settings-alert d-none';
 
-  const focusAlertClass = focusAlert
-    ? `settings-alert settings-alert--${focusAlert.type}`
-    : 'settings-alert d-none';
-
   return (
     <div className="settings-page container">
       <PageHeader title="设置" />
@@ -328,63 +318,6 @@ export default function SettingsPage() {
       </div>
 
       </section>
-      <section className="settings-section" id="preferences" aria-labelledby="preferences-heading"><h2 className="settings-section__title" id="preferences-heading">浏览偏好</h2>
-      {/* ====== Section 3.5: 专注模式（id 供 /blog 横幅深链跳转） ====== */}
-      <div className="settings-card" id="focus-mode">
-        <div className="settings-card__header">
-          <span className="icon icon-controller"></span>
-          <h3 className="settings-card__title">专注模式</h3>
-        </div>
-        <div className={focusAlertClass} id="focusAlert">{focusAlert?.msg ?? ''}</div>
-        <FocusPanel
-          onAlert={(kind, msg) => {
-            setFocusAlert({ msg, type: kind });
-            setTimeout(() => setFocusAlert(null), 3000);
-          }}
-        />
-      </div>
-
-      {/* ====== Section 6: 添加到主屏幕（独立窗口下整张卡片自隐） ====== */}
-      <AddToHomeScreenGuide />
-      </section>
-      <section className="settings-section" id="appearance" aria-labelledby="appearance-heading"><h2 className="settings-section__title" id="appearance-heading">外观</h2>
-      {/* ====== Section 3b: 头像框 ====== */}
-      {/* id 给深链用（/u/[id] 的「换个头像框」按钮指过来），与 #focus-mode 同款 */}
-      <div className="settings-card" id="avatar-frame">
-        <div className="settings-card__header">
-          <span className="icon icon-person"></span>
-          <h3 className="settings-card__title">头像框</h3>
-        </div>
-        <p className="settings-card__desc"><a className="frame-panel__hint-link" href="/fish/shop?category=frame#shop">去商城选头像框</a></p>
-        {frameAlert && (
-          <div className={`settings-alert settings-alert--${frameAlert.type}`}>
-            {frameAlert.msg}
-          </div>
-        )}
-        {/* 等 profile 到了再渲染 —— 面板要用 id 画预览，空 id 会画出一张不属于任何人的
-            identicon（而它看起来「也像个头像」，没人会发现是错的） */}
-        {state.id && (
-          <FramePanel
-            userId={state.id}
-            onAlert={(kind, msg) => {
-              setFrameAlert({ msg, type: kind });
-              setTimeout(() => setFrameAlert(null), 3000);
-            }}
-          />
-        )}
-      </div>
-
-      {/* ====== Section 4: OAuth applications ====== */}
-      <div className="settings-card" id="chat-bubble">
-        <div className="settings-card__header">
-          <span className="icon icon-chat-dots_new"></span>
-          <h3 className="settings-card__title">聊天气泡</h3>
-        </div>
-        <p className="settings-card__desc">选择会同时影响历史消息。<a className="frame-panel__hint-link" href="/fish/shop?category=bubble#shop">去商城选气泡</a></p>
-        {state.id && <BubblePanel />}
-      </div>
-
-      </section>
       <section className="settings-section" id="security" aria-labelledby="security-heading"><h2 className="settings-section__title" id="security-heading">安全与应用</h2>
       {/* ====== Section 2: Password ====== */}
       <div className="settings-card">
@@ -465,22 +398,6 @@ export default function SettingsPage() {
             setTimeout(() => setOauthAlert(null), 3000);
           }}
         />
-      </div>
-
-      </section>
-      <section className="settings-section" id="developer" aria-labelledby="developer-heading"><h2 className="settings-section__title" id="developer-heading">开发接入</h2>
-      {/* ====== Section 5: 鱼干接口（机器人接入） ====== */}
-      <div className="settings-card">
-        <div className="settings-card__header">
-          <span className="icon icon-fish"></span>
-          <h3 className="settings-card__title">鱼干接口</h3>
-        </div>
-        <p className="settings-card__desc">
-          给站外机器人 / 银行签发只读凭据：只能查余额与流水，不能转账，可单独吊销。
-        </p>
-        <Link href="/fish/api" className="settings-btn">
-          管理鱼干接口凭据
-        </Link>
       </div>
 
       </section>

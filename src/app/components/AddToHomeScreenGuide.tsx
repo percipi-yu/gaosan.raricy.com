@@ -61,7 +61,7 @@ export default function AddToHomeScreenGuide() {
         <h2 className="settings-card__title">添加到主屏幕</h2>
       </div>
       <p className="settings-card__desc">
-        在 iPhone / iPad 的 Safari 里可以把聪明山装成一个独立的小应用，从主屏幕点开就像原生 App，
+        在 iPhone / iPad 的 Safari 里可以把高三：？装成一个独立的小应用，从主屏幕点开就像原生 App，
         不带浏览器的地址栏。
       </p>
       <ol>
