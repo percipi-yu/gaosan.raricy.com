@@ -117,7 +117,7 @@ async function ledgerStatus(idempotencyKey: string): Promise<LedgerStatus> {
  * ⚠️ 角色是**当前**角色：曾经是 core、后来被降回 user 的账号会被跳过。补偿不是
  * 结算历史欠账，是「现在这批人每人发多少」，所以按当前角色取人是正确的口径。
  */
-const COMPENSATE_ROLES = ['core', 'admin', 'owner'] as const;
+const COMPENSATE_ROLES = ['core', 'volunteer', 'admin', 'owner'] as const;
 
 async function eligibleUsers(): Promise<{ id: string; username: string }[]> {
   return prisma.user.findMany({

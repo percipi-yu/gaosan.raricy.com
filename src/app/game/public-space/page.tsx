@@ -3,7 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { redirectToLogin } from '@/lib/guard';
 import PublicSpaceDemo from '@/games/public-space/PublicSpaceDemo';
 
-export const metadata: Metadata = { title: '公共空间 · 聪明山' };
+export const metadata: Metadata = { title: '公共空间 · 高三：？' };
 
 export default async function PublicSpacePage() {
   const user = await getCurrentUser();

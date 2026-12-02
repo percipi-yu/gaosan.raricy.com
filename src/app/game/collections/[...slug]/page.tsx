@@ -27,7 +27,7 @@ function resolve(slugs: string[]) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const found = resolve(slug);
-  return { title: found ? `${found.collection.title} · 玩具 · 聪明山` : '合集不存在' };
+  return { title: found ? `${found.collection.title} · 玩具 · 高三：？` : '合集不存在' };
 }
 
 export default async function GameCollectionPage({ params }: Props) {

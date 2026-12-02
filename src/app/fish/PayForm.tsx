@@ -230,7 +230,7 @@ export default function PayForm({
           <span className="pay-merchant__name">
             {merchant ? `来自 ${merchant} 的支付请求` : '来自站外商户的支付请求'}
           </span>
-          {/* 商户名是链接里的自由文本，任何人都能拼成「聪明山官方」—— 必须明说 */}
+          {/* 商户名是链接里的自由文本，任何人都能拼成「高三：？官方」—— 必须明说 */}
           <span className="pay-merchant__badge">本站不验证商户身份</span>
         </div>
       )}

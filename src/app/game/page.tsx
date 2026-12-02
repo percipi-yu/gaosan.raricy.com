@@ -4,7 +4,7 @@ import GameCard from './GameCard';
 import GameCollectionCard from './GameCollectionCard';
 import { gamesVisibleToViewer } from './game-viewer';
 
-export const metadata: Metadata = { title: '玩具 · 聪明山' };
+export const metadata: Metadata = { title: '玩具 · 高三：？' };
 
 export default async function GameMenuPage() {
   const games = await gamesVisibleToViewer(GAMES.filter((game) => game.collectionId === null));

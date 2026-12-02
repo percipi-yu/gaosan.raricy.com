@@ -3,7 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { redirectToLogin } from '@/lib/guard';
 import WandDemo from '@/games/wand/WandDemo';
 
-export const metadata: Metadata = { title: 'Wand demo · 聪明山' };
+export const metadata: Metadata = { title: 'Wand demo · 高三：？' };
 
 export default async function WandPage() {
   const user = await getCurrentUser();

@@ -232,14 +232,18 @@ describe('getSiteStats', () => {
   });
 
   it('按角色分档计数，总和等于 total', async () => {
+    // 分档键由 admin-user-service 的 ROLES 生成 —— 本站加了 volunteer 这一档，
+    // 于是 byRole 多一个键。**每一档都造一个人**，这样「总和 === total」
+    // 才是真的在验分档，而不是在验「四个键都在」。
     await makeUser({ role: 'owner' });
     await makeUser({ role: 'admin' });
+    await makeUser({ role: 'volunteer' });
     await makeUser({ role: 'core' });
     await makeUser({ role: 'user' });
 
     const s = await getSiteStats();
-    expect(s.users.byRole).toEqual({ user: 1, core: 1, admin: 1, owner: 1 });
-    expect(s.users.total).toBe(4);
+    expect(s.users.byRole).toEqual({ user: 1, core: 1, volunteer: 1, admin: 1, owner: 1 });
+    expect(s.users.total).toBe(5);
   });
 
   it('★ banned 与 isCurrentlyBanned 同口径：禁言已过期的不算', async () => {

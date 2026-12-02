@@ -6,7 +6,7 @@ import { isFocusGamesBlocked } from '@/lib/focus-mode';
 import { canPlayRealtime } from '@/lib/realtime-ticket-service';
 import Quandi from '@/games/quandi/Quandi';
 
-export const metadata: Metadata = { title: '圈地运动 · 聪明山' };
+export const metadata: Metadata = { title: '圈地运动 · 高三：？' };
 
 export default async function QuandiPage() {
   const user = await getCurrentUser();
