@@ -17,7 +17,7 @@ import { hashPassword, verifyPassword } from './password';
 import { allowPasswordAttempt } from './password-budget';
 import { kickUser } from './chat-bus';
 import { kickTopbarUser } from './topbar-bus';
-import { INVITE_CODE_LENGTH } from './invite-code';
+import { INVITE_CODE_LENGTH, normalizeInviteRole, type InviteRole } from './invite-code';
 import type { Prisma } from '@prisma/client';
 
 // ── 输入校验（对齐 verify_username / verify_email）──────────────────────────
@@ -144,12 +144,14 @@ export async function registerUser(input: RegisterInput): Promise<RegisterResult
   // updateMany(where isUsed:false) 原子完成的**（与 verifyInviteAndUpgrade 同款）。
   // 不能依赖此处的读结果做占用判断 —— 读在事务外，两个并发注册会同时读到 isUsed=false，
   // 若事务内只按 id 无条件 update，一个一次性邀请码就能兑出两个 core（已实测复现）。
-  const role = 'core';
+  //
+  // 【档位由码决定】core / volunteer 两档，白名单见 invite-code.ts 的 INVITE_ROLES。
+  // 预检时读到的 role 直接决定建号角色；读不到（理论上不可能走到）按 core 兜底。
   // 邀请码的原子占用通过回调交给内核执行 —— 内核里因此没有一行邀请码语义。
-  // 收成常量是因为闭包里 TS 不保留对 let 的收窄。
   // 【为什么不需要「撤销」回调】占用与建号在**同一个事务**里：回调抛错（被另一个并发
   // 注册抢先）或建号失败，整个事务一起回滚，码自己就回到未用状态 —— 不存在「占用了
   // 但号没建成」的中间态，也就没有要单独撤销的东西。
+  let role: InviteRole = 'core';
   let beforeCommit: ((tx: Prisma.TransactionClient, userId: string) => Promise<void>) | undefined;
   if (inviteCode) {
     if (inviteCode.length !== INVITE_CODE_LENGTH) {
@@ -159,6 +161,7 @@ export async function registerUser(input: RegisterInput): Promise<RegisterResult
     if (!record || record.isUsed) {
       return { ok: false, code: 400, message: '邀请码错误' };
     }
+    role = normalizeInviteRole(record.role);
     const code = inviteCode;
     // 原子占用邀请码（与 verifyInviteAndUpgrade 同款）：
     // 条件里必须带 isUsed:false —— 并发时只有一个事务能把 count 拿到 1，
@@ -436,10 +439,12 @@ export async function verifyInviteAndUpgrade(userId: string, code: string): Prom
     return { ok: false, code: 400, message: '邀请码无效' };
   }
 
-  // 仅当仍为普通用户（role === 'user'）时升级为核心用户：管理员/站长不会被降级
+  // 仅当仍为普通用户（role === 'user'）时升级：管理员/站长不会被降级，志愿者也不会
+  // 被一张 core 码「降」成核心用户。升到哪一档由码决定（迁移 53 起码分两档）。
+  const target = normalizeInviteRole(record.role);
   await prisma.user.updateMany({
     where: { id: userId, role: 'user' },
-    data: { role: 'core' },
+    data: { role: target },
   });
 
   return { ok: true, code: 200, message: '验证成功' };

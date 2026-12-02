@@ -15,6 +15,33 @@ import { parsePage, parsePerPage } from './pagination';
 
 const CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'; // base62 默认表
 
+/**
+ * 邀请码能兑出的档位 —— **只有这两档**。
+ *
+ * 【为什么不给 admin / owner】邀请码是**公开注册**的入口：发码的人手里握着「这串字符
+ * 能直接造出什么权限」。管理员与站长只能由站长在后台提权（`change_role` 有审计），
+ * 否则一张码泄露就等于一次提权。读侧一律过 `normalizeInviteRole`。
+ */
+export const INVITE_ROLES = ['core', 'volunteer'] as const;
+
+export type InviteRole = (typeof INVITE_ROLES)[number];
+
+/** 人类可读的档位名（CLI 列表与确认屏共用）。 */
+export const INVITE_ROLE_LABEL: Record<InviteRole, string> = {
+  core: '核心用户',
+  volunteer: '志愿者',
+};
+
+/**
+ * 把库里的 / 命令行传进来的值收敛到白名单。**不认识的一律回落 `core`** ——
+ * 宁可少给权限，不可多给；手改库写成 'owner' 也只会得到一个核心用户。
+ */
+export function normalizeInviteRole(raw: unknown): InviteRole {
+  return (INVITE_ROLES as readonly string[]).includes(raw as string)
+    ? (raw as InviteRole)
+    : 'core';
+}
+
 function base62Encode(n: bigint): string {
   if (n === 0n) return '0';
   const base = 62n;
@@ -26,8 +53,12 @@ function base62Encode(n: bigint): string {
   return out;
 }
 
-/** 生成一枚 12 位 base62 邀请码并落库，返回该邀请码。 */
-export async function generateInviteCode(): Promise<string> {
+/**
+ * 生成一枚 12 位 base62 邀请码并落库，返回该邀请码。
+ *
+ * @param role 这张码兑出来的档位，默认 `core`（与迁移 53 之前的行为一致）。
+ */
+export async function generateInviteCode(role: InviteRole = 'core'): Promise<string> {
   const buf = new Uint8Array(8); // 64 位
   crypto.getRandomValues(buf);
   let raw = 0n;
@@ -36,7 +67,13 @@ export async function generateInviteCode(): Promise<string> {
   const code = base62Encode(raw).padEnd(12, '0').slice(0, 12);
 
   await prisma.inviteCode.create({
-    data: { code, isUsed: false, createdAt: nowForDb() },
+    data: {
+      code,
+      isUsed: false,
+      // 过一遍白名单再落库：传错值（旧脚本 / 手搓调用）只会得到 core，不会造出管理员
+      role: normalizeInviteRole(role),
+      createdAt: nowForDb(),
+    },
   });
   return code;
 }
@@ -74,6 +111,7 @@ export async function listInviteCodes(params: InviteCodeListParams = {}) {
         id: true,
         code: true,
         isUsed: true,
+        role: true,
         createdAt: true,
         usedBy: true,
         usedByUser: { select: { username: true } },
@@ -83,7 +121,12 @@ export async function listInviteCodes(params: InviteCodeListParams = {}) {
 
   const pages = Math.max(1, Math.ceil(total / perPage));
   return {
-    codes: rows.map((r) => ({ ...r, usedByName: r.usedByUser?.username ?? null })),
+    codes: rows.map((r) => ({
+      ...r,
+      // 库里的值可能被手改过 —— 列表上也按白名单收敛，别把 'owner' 原样显示出去
+      role: normalizeInviteRole(r.role),
+      usedByName: r.usedByUser?.username ?? null,
+    })),
     total,
     page,
     perPage,
@@ -98,6 +141,7 @@ const INVITE_CODE_SELECT = {
   id: true,
   code: true,
   isUsed: true,
+  role: true,
   createdAt: true,
   usedBy: true,
   usedByUser: { select: { username: true } },

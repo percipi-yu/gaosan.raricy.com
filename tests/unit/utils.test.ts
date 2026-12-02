@@ -8,7 +8,7 @@
 // 所以下面测的都是「值本身的形状与不变量」，而不是函数跑没跑通。
 
 import { describe, it, expect, beforeAll } from 'vitest';
-import { generateInviteCode } from '@/lib/invite-code';
+import { generateInviteCode, normalizeInviteRole } from '@/lib/invite-code';
 import { generateShortId } from '@/lib/short-id';
 import { generateIdenticonSvg } from '@/lib/identicon';
 import { resetDb, prisma } from '../helpers/db';
@@ -58,6 +58,29 @@ describe('generateInviteCode：12 位 base62（注册端按 length===12 硬校�
     expect(rows).toHaveLength(N);
     for (const row of rows) expect(row.isUsed, '新码必须是未使用状态').toBe(false);
   }, 60_000);
+
+  it('档位：默认 core，显式 volunteer 落库；白名单外的值收敛到 core', async () => {
+    const coreCode = await generateInviteCode();
+    const volCode = await generateInviteCode('volunteer');
+    // 运行时传错值（旧脚本 / 手搓调用）：不抛错，但只能落成 core
+    const badCode = await generateInviteCode('owner' as unknown as 'core');
+
+    const rows = await prisma.inviteCode.findMany({
+      where: { code: { in: [coreCode, volCode, badCode] } },
+      select: { code: true, role: true },
+    });
+    const byCode = new Map(rows.map((r) => [r.code, r.role]));
+    expect(byCode.get(coreCode), '不传档位 = core（与迁移 53 之前一致）').toBe('core');
+    expect(byCode.get(volCode), '显式 volunteer 必须落库').toBe('volunteer');
+    expect(byCode.get(badCode), '邀请码不发放管理权限').toBe('core');
+
+    // 读侧同样收敛：手改库写成 owner 也不会被当成管理员
+    expect(normalizeInviteRole('owner')).toBe('core');
+    expect(normalizeInviteRole('admin')).toBe('core');
+    expect(normalizeInviteRole('')).toBe('core');
+    expect(normalizeInviteRole(undefined)).toBe('core');
+    expect(normalizeInviteRole('volunteer')).toBe('volunteer');
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

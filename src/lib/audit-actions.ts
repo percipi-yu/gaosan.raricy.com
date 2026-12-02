@@ -56,6 +56,11 @@ export const AUDIT_ACTIONS = [
   'daily_quote_retire',
   'daily_quote_delete',
   'daily_quote_restore',
+  // 知识库（本站新增模块）
+  'kb_approve',
+  'kb_reject',
+  'kb_retire',
+  'kb_categorize',
   // 系统运维
   'decide_appeal',
   'revoke_invite_code',
@@ -91,6 +96,10 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   daily_quote_retire: '下架每日一言',
   daily_quote_delete: '删除一言投稿',
   daily_quote_restore: '恢复一言投稿',
+  kb_approve: '通过知识条目',
+  kb_reject: '退回知识条目',
+  kb_retire: '下架知识条目',
+  kb_categorize: '调整知识栏目',
   decide_appeal: '处理申诉',
   revoke_invite_code: '撤销邀请码',
   frame_grant: '发放头像框',
@@ -130,6 +139,10 @@ export const AUDIT_ACTION_GROUP: Record<AuditAction, AuditActionGroup> = {
   daily_quote_retire: 'content',
   daily_quote_delete: 'content',
   daily_quote_restore: 'content',
+  kb_approve: 'content',
+  kb_reject: 'content',
+  kb_retire: 'content',
+  kb_categorize: 'content',
   decide_appeal: 'system',
   revoke_invite_code: 'system',
   frame_grant: 'system',
@@ -155,6 +168,12 @@ export const AUDIT_ACTION_KIND: Record<AuditAction, AuditActionKind> = {
   daily_quote_retire: 'punish',
   daily_quote_delete: 'punish',
   daily_quote_restore: 'restore',
+  // 知识库审核：通过与每日一言「通过投稿」同色（绿=放行），退回与下架同惩罚色。
+  kb_approve: 'restore',
+  kb_reject: 'punish',
+  kb_retire: 'punish',
+  // 调整栏目不改内容、不改状态，只是归类 —— 中性灰（同系统运维那一档）。
+  kb_categorize: 'system',
   unban_user: 'restore',
   restore_blog: 'restore',
   restore_comment: 'restore',
@@ -188,6 +207,8 @@ export const AUDIT_OBJECT_TYPES = [
   'image',
   'chat_message',
   'daily_quote',
+  'kb_entry',
+  'kb_comment',
   'invite_code',
   'user_frame',
   'user_bubble',
@@ -203,6 +224,8 @@ export const AUDIT_OBJECT_TYPE_LABEL: Record<AuditObjectType, string> = {
   image: '图片',
   chat_message: '讨论消息',
   daily_quote: '每日一言',
+  kb_entry: '知识条目',
+  kb_comment: '知识评论',
   invite_code: '邀请码',
   user_frame: '头像框',
   user_bubble: '聊天气泡',
@@ -223,6 +246,11 @@ export const CLI_ONLY_ACTIONS = ['frame_grant', 'frame_revoke', 'bubble_grant', 
 const PRIVATE_QUOTE_ACTIONS = ['daily_quote_approve', 'daily_quote_reject', 'daily_quote_retire',
   'daily_quote_delete', 'daily_quote_restore'] as const;
 
+// 知识库审核同理：待审稿件与退回理由里会出现尚未公开、甚至刻意选了
+// 「仅志愿者及以上」的内容，把审核动作放上对外公示页等于把它们抄到公开面上。
+// 内部留痕照旧（`/admin/logs`、CI 的 audit log 都能查）。
+const PRIVATE_KB_ACTIONS = ['kb_approve', 'kb_reject', 'kb_retire'] as const;
+
 /**
  * `/admin/logs` 动作下拉的选项集 = 全部 − 归档两码。
  *
@@ -234,11 +262,14 @@ export const WEB_AUDIT_ACTIONS: AuditAction[] = AUDIT_ACTIONS.filter(a => a !== 
 
 /** `/audit` 公示页可选的动作（= 全部 − CLI-only）。 */
 export const PUBLIC_AUDIT_ACTIONS: AuditAction[] = AUDIT_ACTIONS.filter(
-  (a) => !(CLI_ONLY_ACTIONS as readonly string[]).includes(a) && !(PRIVATE_QUOTE_ACTIONS as readonly string[]).includes(a)
+  (a) =>
+    !(CLI_ONLY_ACTIONS as readonly string[]).includes(a) &&
+    !(PRIVATE_QUOTE_ACTIONS as readonly string[]).includes(a) &&
+    !(PRIVATE_KB_ACTIONS as readonly string[]).includes(a)
 );
-/** `/audit` 公示页可选的对象类型：两类装扮（只由 CLI 写）与 daily_quote（审核不公开）。 */
+/** `/audit` 公示页可选的对象类型：两类装扮（只由 CLI 写）、daily_quote 与 kb_entry（审核不公开）。 */
 export const PUBLIC_AUDIT_OBJECT_TYPES: AuditObjectType[] = AUDIT_OBJECT_TYPES.filter(
-  (t) => t !== 'user_frame' && t !== 'user_bubble' && t !== 'daily_quote'
+  (t) => t !== 'user_frame' && t !== 'user_bubble' && t !== 'daily_quote' && t !== 'kb_entry'
 );
 
 /**

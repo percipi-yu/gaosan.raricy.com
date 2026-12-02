@@ -15,7 +15,7 @@
 
 import { CliError, type CommandSpec, type Ctx } from '../types';
 
-const ROLE_VALUES = ['user', 'core', 'admin', 'owner'] as const;
+const ROLE_VALUES = ['user', 'core', 'volunteer', 'admin', 'owner'] as const;
 
 /** 角色命令的动作：notice = 无需变更的提示；set = 落到新角色；error = 拒绝执行。 */
 type RoleAction =
@@ -45,10 +45,25 @@ const TABLE: Record<string, { summary: string; run: (role: string) => RoleAction
               msg: (u) => `成功：已移除 ${u} 的管理员权限（降级为核心用户）`,
             },
   },
+  'promote-volunteer': {
+    summary: '授予志愿者（已是 volunteer 或更高则提示）',
+    // 本站（高三：？）新增的一档：能审核知识库，能对低于自己的档位执法。
+    run: (role) =>
+      ['volunteer', 'admin', 'owner'].includes(role)
+        ? { kind: 'notice', msg: (u) => `提示：${u} 已是志愿者（或更高角色）` }
+        : { kind: 'set', to: 'volunteer', msg: (u) => `成功：已授予 ${u} 志愿者权限` },
+  },
+  'demote-volunteer': {
+    summary: '撤销志愿者（降为核心用户）',
+    run: (role) =>
+      role !== 'volunteer'
+        ? { kind: 'notice', msg: (u) => `提示：${u} 不是志愿者（或已超出该角色范围）` }
+        : { kind: 'set', to: 'core', msg: (u) => `成功：已撤销 ${u} 的志愿者权限（降级为核心用户）` },
+  },
   'promote-core': {
     summary: '授予核心用户（已是 core 或更高则提示）',
     run: (role) =>
-      ['core', 'admin', 'owner'].includes(role)
+      ['core', 'volunteer', 'admin', 'owner'].includes(role)
         ? { kind: 'notice', msg: (u) => `提示：${u} 已是核心用户（或更高角色）` }
         : { kind: 'set', to: 'core', msg: (u) => `成功：已授予 ${u} 核心用户权限` },
   },
@@ -167,16 +182,16 @@ export const roleCommands: CommandSpec[] = [
   ...legacyRoleCommands,
   {
     name: 'role set',
-    summary: '把用户设为指定角色（user / core / admin / owner）',
+    summary: '把用户设为指定角色（user / core / volunteer / admin / owner）',
     group: 'roles',
     order: 100,
     needsActor: true,
     danger: 'destructive',
     details: [
-      '统一入口，交互式向导用的就是它。六条语法糖命令（promote-admin 等）',
+      '统一入口，交互式向导用的就是它。八条语法糖命令（promote-admin 等）',
       '只是它的固定参数特例，走的是同一个 setRole。',
       '',
-      '权限分档：涉及 admin / owner 的任何方向都只有站长能做；user ↔ core 归管理员。',
+      '权限分档：涉及 volunteer / admin / owner 的任何方向都只有站长能做；user ↔ core 归管理员。',
     ].join('\n'),
     args: [
       usernameArg,
@@ -186,11 +201,12 @@ export const roleCommands: CommandSpec[] = [
         positional: 1,
         required: true,
         label: '目标角色',
-        help: 'user（普通）| core（认证）| admin（管理员）| owner（站长）',
+        help: 'user（普通）| core（认证）| volunteer（志愿者）| admin（管理员）| owner（站长）',
         prompt: {
           type: 'select',
           choices: [
-            { value: 'core', label: 'core', hint: '核心用户：能发文、进讨论' },
+            { value: 'core', label: 'core', hint: '核心用户：能提问、答疑、投稿知识库' },
+            { value: 'volunteer', label: 'volunteer', hint: '志愿者：审知识库、处置低于自己的档位（仅站长可设）' },
             { value: 'user', label: 'user', hint: '普通用户：取消认证' },
             { value: 'admin', label: 'admin', hint: '管理员：可禁言、管内容（仅站长可设）' },
             { value: 'owner', label: 'owner', hint: '站长：全权限（仅站长可设）' },
@@ -199,7 +215,7 @@ export const roleCommands: CommandSpec[] = [
         validate: (raw) =>
           (ROLE_VALUES as readonly string[]).includes(raw)
             ? null
-            : '无效的角色（只能是 user / core / admin / owner）',
+            : '无效的角色（只能是 user / core / volunteer / admin / owner）',
       },
     ],
     async describe(ctx) {

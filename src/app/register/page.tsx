@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { safeNextPath } from '@/lib/safe-url';
 import TurnstileWidget from '@/app/components/TurnstileWidget';
@@ -9,7 +8,6 @@ import { showToast } from '@/app/components/toast';
 
 // 注册页 — 样式结构：auth-page > .container > register-container > register-header
 export default function RegisterPage() {
-  const router = useRouter();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -63,8 +61,14 @@ export default function RegisterPage() {
       const data = await res.json();
       if (data.code === 200) {
         showToast(data.message || '注册成功', 'success');
-        router.push(safeNextPath(new URLSearchParams(window.location.search).get('next') || ''));
-        router.refresh();
+        // ⚠️ 必须**整页跳转**，不能 router.push：顶栏的登录态与接口地址来自 SSR 注入的
+        // `<meta name="user-authenticated"> / notification-api-url`，而 base.js 只在
+        // 文档加载时读一次。客户端跳转后 window.isUserAuthenticated 仍是 false，
+        // 于是铃铛与「私聊」红点**一直不亮**（要手动刷新才出现）—— 注册后立刻收到的
+        // 那条欢迎私聊正好撞在这个缝上。登出侧本来就是这个做法（base.js 的 logout）。
+        window.location.assign(
+          safeNextPath(new URLSearchParams(window.location.search).get('next') || '')
+        );
       } else {
         showToast(data.message || '注册失败，请检查输入信息', 'error');
         if (data.field === 'invite_code') inviteCodeRef.current?.focus();

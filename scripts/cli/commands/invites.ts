@@ -14,7 +14,7 @@ import { CliError, type CommandSpec } from '../types';
 export const inviteCommands: CommandSpec[] = [
   {
     name: 'invite generate',
-    summary: '生成邀请码（填了即升 core）',
+    summary: '生成邀请码（填了即升到该档）',
     group: 'invites',
     order: 0,
     args: [
@@ -32,17 +32,42 @@ export const inviteCommands: CommandSpec[] = [
           return n > 20 ? '一次最多生成 20 个' : null;
         },
       },
+      {
+        name: 'role',
+        flags: ['-r', '--role'],
+        defaultValue: 'core',
+        label: '兑出的档位',
+        help: 'core（核心用户）| volunteer（志愿者）—— 只有这两档',
+        prompt: {
+          type: 'select' as const,
+          choices: [
+            { value: 'core', label: '核心用户', hint: '能看知识库 / 提问 / 私聊' },
+            { value: 'volunteer', label: '志愿者', hint: '额外能审核知识库' },
+          ],
+        },
+        validate: (raw) =>
+          (['core', 'volunteer'] as const).includes(raw as 'core' | 'volunteer')
+            ? null
+            : '只能是 core 或 volunteer',
+      },
     ],
     async run(ctx) {
-      const { generateInviteCode } = await import('../../../src/lib/invite-code');
+      const { generateInviteCode, normalizeInviteRole, INVITE_ROLE_LABEL } = await import(
+        '../../../src/lib/invite-code'
+      );
       const count = Number(ctx.args.count ?? 1);
+      const role = normalizeInviteRole(ctx.args.role);
       const codes: string[] = [];
-      for (let i = 0; i < count; i++) codes.push(await generateInviteCode());
+      for (let i = 0; i < count; i++) codes.push(await generateInviteCode(role));
 
       return {
-        lines: [ctx.io.green(`成功：已生成 ${codes.length} 个邀请码`), '', ...codes.map((c) => `  ${c}`)],
-        notes: ['把码交给对方，注册时填在邀请码一栏即可升为 core。'],
-        json: { codes },
+        lines: [
+          ctx.io.green(`成功：已生成 ${codes.length} 个邀请码（档位：${INVITE_ROLE_LABEL[role]}）`),
+          '',
+          ...codes.map((c) => `  ${c}`),
+        ],
+        notes: [`把码交给对方，注册时填在邀请码一栏即可升为${INVITE_ROLE_LABEL[role]}。`],
+        json: { role, codes },
       };
     },
   },
@@ -73,7 +98,9 @@ export const inviteCommands: CommandSpec[] = [
       { name: 'page', flags: ['--page'], kind: 'int', label: '页码', help: '默认 1' },
     ],
     async run(ctx) {
-      const { listInviteCodes } = await import('../../../src/lib/invite-code');
+      // ⚠️ 必须**动态** import：`--help` / 菜单阶段不许把 src/lib 拖进来
+      //（那会连带加载 Prisma，见 tests/unit/cli-guards.test.ts 的「--help 不加载 Prisma」）。
+      const { listInviteCodes, INVITE_ROLE_LABEL } = await import('../../../src/lib/invite-code');
       const r = await listInviteCodes({
         page: Number(ctx.args.page ?? 1),
         perPage: 20,
@@ -83,6 +110,7 @@ export const inviteCommands: CommandSpec[] = [
       const lines = renderTable(
         [
           { key: 'code', title: '邀请码', maxWidth: 14 },
+          { key: 'role', title: '档位', maxWidth: 8 },
           { key: 'state', title: '状态', maxWidth: 8 },
           { key: 'usedBy', title: '使用者', maxWidth: 18 },
           { key: 'createdAt', title: '生成时间', maxWidth: 19 },
@@ -90,6 +118,7 @@ export const inviteCommands: CommandSpec[] = [
         ],
         r.codes.map((c) => ({
           code: c.code,
+          role: INVITE_ROLE_LABEL[c.role],
           state: c.isUsed ? '已使用' : '未使用',
           usedBy: c.usedByName ?? '—',
           createdAt: ymdhms(c.createdAt) ?? '—',

@@ -1,6 +1,13 @@
 import { forbidden, redirect } from 'next/navigation';
 import { headers } from 'next/headers';
-import { getCurrentUser, hasAdminRights, isCoreUser, isOwner, type SafeUser } from './auth';
+import {
+  getCurrentUser,
+  hasAdminRights,
+  hasVolunteerRights,
+  isCoreUser,
+  isOwner,
+  type SafeUser,
+} from './auth';
 
 // ─── 内部工具：构造当前请求的 path（含 query），作为登录后回跳的 next 参数 ───
 //
@@ -63,6 +70,21 @@ export async function requireAdmin(): Promise<SafeUser> {
   const user = await getCurrentUser();
   if (!user) return redirectToLogin();
   if (!hasAdminRights(user)) forbidden();
+  return user;
+}
+
+// 需登录 + 志愿者及以上（volunteer / admin / owner）。
+//
+// 【为什么不并进 requireAdmin】志愿者与管理员是**两档**：志愿者管的是
+// 「审核知识库」与「对低于自己的档位执法」，站务面板（提权、归档、发公告）
+// 仍是 admin+。用 requireAdmin 兜知识库审核页等于少给志愿者应有的入口；
+// 反过来把管理面板放到志愿者手里则会静默放大权限。
+//   - 未登录 → 302 重定向到 /login?next=<原URL>
+//   - 已登录但不够档 → forbidden() 原地渲染 403 页
+export async function requireVolunteer(next?: string): Promise<SafeUser> {
+  const user = await getCurrentUser();
+  if (!user) return redirectToLogin(next);
+  if (!hasVolunteerRights(user)) forbidden();
   return user;
 }
 

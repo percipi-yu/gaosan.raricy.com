@@ -48,7 +48,7 @@ const BAN_REASON_MAX = 200;
 const BAN_MAX_HOURS = 10 * 365 * 24;
 const BAN_MAX_HOURS_LABEL = '87600 小时（10 年）';
 
-export const ROLES = ['user', 'core', 'admin', 'owner'] as const;
+export const ROLES = ['user', 'core', 'volunteer', 'admin', 'owner'] as const;
 export type Role = (typeof ROLES)[number];
 
 // ── 审计日志写入 helper（appeal-service 也复用）──────────────────────────────
@@ -250,13 +250,14 @@ export interface SetRoleParams {
 const ADMIN_SETTABLE_ROLES: readonly Role[] = ['user', 'core'];
 
 /**
- * 变更用户角色（user↔core↔admin↔owner）。
+ * 变更用户角色（user↔core↔volunteer↔admin↔owner）。
  *
  * 权限分档：
  *  • user↔core（即页面上的「认证 / 取消认证」）—— 管理员即可。
- *  • 涉及 admin 或 owner 的任何方向 —— 仅站长。站长的用户管理页给出
- *    core→admin（提拔管理员）与 admin→core（降为核心用户）两个按钮，
- *    user↔core 那一对仍留给管理员日常使用。
+ *  • 涉及 volunteer / admin / owner 的任何方向 —— 仅站长。设计文档写明
+ *    「志愿者需由管理员亲自提权」，所以志愿者的**提拔与撤销**都只有站长能做；
+ *    这条由下面的 `privileged` 判定顺带覆盖（它判「当前角色与新角色是否都在
+ *    user↔core 之内」，volunteer 不在其中，于是自动落到「仅站长」）。
  *  • 不能改自己的角色。
  *
  * 【为什么卡 admin 这一档】此前只拦了 owner，于是管理员可以直接

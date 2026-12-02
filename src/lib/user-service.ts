@@ -12,6 +12,7 @@
 
 import { prisma } from './db';
 import { frameUrlFor } from './frame-service';
+import { readableVisibilities } from './blog-visibility';
 import { kickUser } from './chat-bus';
 import { publishToUser } from './topbar-bus';
 import { isHeroTone, type Tone } from './profile-blocks';
@@ -60,6 +61,17 @@ export async function resolveProfileHandle(
 export interface ProfileViewer {
   id: string;
   isCore: boolean;
+  /**
+   * 查看者的角色档位（`user` / `core` / `volunteer` / `admin` / `owner`）。
+   *
+   * 【为什么主页也需要它】`isCore` 只回答「够不够看主页内容」，回答不了「这一篇你能
+   * 不能读」。文章可见性是**角色维度**三档，核心用户不该在别人的主页上看到对方
+   * 「仅志愿者及以上」的文章标题与评论 —— 那些链接点进去是 404，而标题本身就是内容。
+   *
+   * 缺省（老调用点只传 isCore）时退回 `isCore ? 'core' : 'user'` —— **保守的一侧**，
+   * 不会多看（与 blog-service 的 getBlogDetail 同一条兜底）。
+   */
+  role?: string;
 }
 
 export interface PublicProfile {
@@ -144,9 +156,18 @@ export async function getPublicProfile(
   const isSelf = viewer?.id === user.id;
   const canSeeContent = isSelf || viewer?.isCore === true;
 
+  // 可见性按**查看者角色**收口（不是按 isCore）：主页列出的每一篇都要「点得开」，
+  // 否则就是拿标题当内容、拿链接当承诺。缺省 role 时退回 core —— 保守一侧。
+  const viewerRole = viewer ? (viewer.role ?? (viewer.isCore ? 'core' : 'user')) : null;
+  // **本人看自己不被可见性限制**：与上面「本人永远放行」是同一条口径，也与
+  // blog-service 的 readScopeWhere（作者恒可读）一致 —— 主页列出的每一条都点得开
+  //（一个 core 账号把某篇设成「仅志愿者及以上」之后，自己的主页仍要能进得去，
+  // 否则「我的主页」这个唯一的回收入口先空一格）。其余人一律按角色档位收口。
+  const visibilityScope = isSelf ? {} : { visibility: { in: readableVisibilities(viewerRole) } };
+
   const recentBlogs = canSeeContent && user.showRecentBlogs
     ? await prisma.blog.findMany({
-        where: { authorId: user.id, ignore: false },
+        where: { authorId: user.id, ignore: false, ...visibilityScope },
         orderBy: { createdAt: 'desc' },
         take: 10,
         select: { id: true, title: true, createdAt: true, likesCount: true },
@@ -160,7 +181,12 @@ export async function getPublicProfile(
   // 一份按查看者分叉的查询比「少几条」更容易在某次改动里把口径弄反。
   const recentComments = canSeeContent && user.showRecentComments
     ? await prisma.blogComment.findMany({
-        where: { authorId: user.id, isDeleted: false, anonSeq: null, blog: { ignore: false } },
+        where: {
+          authorId: user.id,
+          isDeleted: false,
+          anonSeq: null,
+          blog: { ignore: false, ...visibilityScope },
+        },
         orderBy: { createdAt: 'desc' },
         take: 10,
         select: {
@@ -302,14 +328,10 @@ export async function updateOwnProfile(userId: string, patch: ProfilePatch): Pro
   // 博客栏目不动讨论流 —— 无差别踢一次会让所有人保存任何子项都断流重连。
   if ('focusMode' in data || 'focusBlockLobby' in data) {
     kickUser(userId);
-    // 顶栏红点同样受大区可见性影响（大区被屏蔽时不计入汇总）。这里**不踢顶栏流**：
-    // 会话没废，铃铛照常要收推送。推送值分两种（够不着 chat-service，会成环，
-    // 见 topbar-bus 的 TopbarPatch）：大区被屏蔽 → 必为 false，推精确值；
-    // 解除屏蔽 → 大区里可能还压着 @ 我的未读，推「重算」让客户端走 count 路由。
-    publishToUser(
-      userId,
-      isFocusLobbyBlocked(updated) ? { chatUnread: false } : { refresh: true }
-    );
+    // 顶栏红点**不再受大区影响**（大区已从红点口径里摘掉，见 chat/unread.ts 文件头），
+    // 所以这里只需要让客户端重算一次；别推 `chatUnread: false` —— 那会把私聊未读的
+    // 红点一起抹掉，而且客户端没有别的路径能把它点回来。
+    publishToUser(userId, { refresh: true });
   }
 
   return {

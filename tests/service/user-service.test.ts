@@ -52,13 +52,17 @@ afterEach(() => {
 // ── 夹具 ────────────────────────────────────────────────────────────────────
 
 /** 造一个邀请码。默认 12 位（base62 定长 12）。 */
-async function makeInvite(opts: { code?: string; isUsed?: boolean; usedBy?: string } = {}) {
+async function makeInvite(
+  opts: { code?: string; isUsed?: boolean; usedBy?: string; role?: 'core' | 'volunteer' } = {}
+) {
   const code = opts.code ?? `inv${Date.now().toString(36)}`.padEnd(12, '0').slice(0, 12);
   return prisma.inviteCode.create({
     data: {
       code,
       isUsed: opts.isUsed ?? false,
       usedBy: opts.usedBy ?? null,
+      // 不传就用列默认值（core）—— 与迁移 53 之前的库内状态一致
+      ...(opts.role !== undefined ? { role: opts.role } : {}),
       createdAt: new Date(),
     },
   });
@@ -251,6 +255,25 @@ describe('registerUser：邀请码', () => {
     const usedInv = await prisma.inviteCode.findUniqueOrThrow({ where: { id: inv.id } });
     expect(usedInv.isUsed, '邀请码用完必须销号，否则可无限复用').toBe(true);
     expect(usedInv.usedBy, 'usedBy 必须指向新注册的用户').toBe(r.user!.id);
+  });
+
+  it('★ 志愿者的码 → role=volunteer（迁移 53 起的第二档）', async () => {
+    await makeInvite({ code: 'volunteer001', role: 'volunteer' });
+    const r = await registerUser(goodInput({ inviteCode: 'volunteer001' }));
+
+    expect(r.ok, r.message).toBe(true);
+    expect(r.user!.role, '志愿者的码不能只兑出核心用户').toBe('volunteer');
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: r.user!.id } });
+    expect(row.role, '落库也必须是 volunteer（不能只是返回值好看）').toBe('volunteer');
+  });
+
+  it('★ 库里的档位被手改成 owner / 乱码 → 回落 core（邀请码不发放管理权限）', async () => {
+    await prisma.inviteCode.create({
+      data: { code: 'tampered0001', isUsed: false, role: 'owner', createdAt: new Date() },
+    });
+    const r = await registerUser(goodInput({ inviteCode: 'tampered0001' }));
+    expect(r.ok, r.message).toBe(true);
+    expect(r.user!.role, '手改库把值写成 owner 也只能得到核心用户').toBe('core');
   });
 
   it('邀请码长度非 12 / 不存在的 12 位码 → 拒绝，且不建号', async () => {
@@ -464,6 +487,25 @@ describe('verifyInviteAndUpgrade', () => {
     const after = await prisma.inviteCode.findUniqueOrThrow({ where: { id: inv.id } });
     expect(after.isUsed).toBe(true);
     expect(after.usedBy).toBe(u.id);
+  });
+
+  it('★ 志愿者的码 → 升级成 volunteer（而不是 core）', async () => {
+    const u = await makeUser({ role: 'user' });
+    await makeInvite({ code: 'volupgrade01', role: 'volunteer' });
+
+    expect(await verifyInviteAndUpgrade(u.id, 'volupgrade01')).toMatchObject({ ok: true, code: 200 });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).role).toBe('volunteer');
+  });
+
+  it('已有更高档位的账号不会被一张 core 码降级', async () => {
+    const admin = await makeUser({ role: 'admin' });
+    await makeInvite({ code: 'coreupgrade1', role: 'core' });
+
+    expect(await verifyInviteAndUpgrade(admin.id, 'coreupgrade1')).toMatchObject({ ok: true });
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).role,
+      '只升不降'
+    ).toBe('admin');
   });
 
   it('★ 已使用的邀请码 → 拒绝，role 不变、原 usedBy 不被篡改', async () => {
@@ -840,6 +882,46 @@ describe('getPublicProfile', () => {
     await makeBlog({ authorId: u.id, title: '正常' });
     const p = await getPublicProfile(u.id, await coreViewer());
     expect(p!.recentBlogs.map((b) => b.title)).toEqual(['正常']);
+  });
+
+  it('★ 「仅志愿者及以上」的文章不进主页（标题也不给），志愿者自己读得到', async () => {
+    const u = await makeUser({ role: 'volunteer' });
+    await makeBlog({ authorId: u.id, title: '只给志愿者', visibility: 'volunteer' });
+    await makeBlog({ authorId: u.id, title: '核心可读', visibility: 'core' });
+
+    // 核心用户：看得见 core 档，看不见 volunteer 档 —— 否则主页给的是点开就 404 的标题
+    const coreUser = await makeUser({ role: 'core' });
+    const asCore = await getPublicProfile(u.id, { id: coreUser.id, isCore: true, role: 'core' });
+    expect(asCore!.recentBlogs.map((b) => b.title)).toEqual(['核心可读']);
+
+    // 志愿者：两篇都在（不能因为收紧而误伤能读的人）
+    const volunteer = await makeUser({ role: 'volunteer' });
+    const asVolunteer = await getPublicProfile(u.id, {
+      id: volunteer.id,
+      isCore: true,
+      role: 'volunteer',
+    });
+    expect(asVolunteer!.recentBlogs.map((b) => b.title).sort()).toEqual(['只给志愿者', '核心可读']);
+  });
+
+  it('★ 私有文章下的评论不进主页（评论片段同样算内容）', async () => {
+    const u = await makeUser({ role: 'volunteer' });
+    const secret = await makeBlog({ authorId: u.id, title: '私密文章', visibility: 'volunteer' });
+    await prisma.blogComment.create({
+      data: {
+        id: 'c-secret',
+        blogId: secret.id,
+        authorId: u.id,
+        content: '私密文章下的一句评论',
+        isDeleted: false,
+        createdAt: new Date(),
+      },
+    });
+
+    const coreUser = await makeUser({ role: 'core' });
+    const p = await getPublicProfile(u.id, { id: coreUser.id, isCore: true, role: 'core' });
+    expect(p!.recentComments).toEqual([]);
+    expect(JSON.stringify(p)).not.toContain('私密');
   });
 
   it('最近文章按时间倒序、最多 10 篇', async () => {

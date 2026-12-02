@@ -25,6 +25,7 @@ export default function AdminShell({
           { href: '/admin', label: '管理概览', icon: 'chart', exact: true },
           { href: '/admin/blogs', label: '文章管理', icon: 'doc' },
           { href: '/admin/daily-quotes', label: '一言审核', icon: 'doc' },
+          { href: '/admin/dm', label: '批量私聊', icon: 'megaphone' },
           { href: '/admin/logs', label: '日志检索', icon: 'list' },
         ] as AdminNavItem[])
       : []),
@@ -35,6 +36,7 @@ export default function AdminShell({
       ? ([
           { href: '/admin/broadcast', label: '通知发送', icon: 'megaphone' },
           { href: '/admin/categories', label: '栏目管理', icon: 'folder' },
+          { href: '/admin/kb-categories', label: '知识库栏目', icon: 'folder' },
           { href: '/admin/appeals', label: '申诉管理', icon: 'scale' },
           { href: '/admin/oauth', label: 'OAuth 应用', icon: 'key' },
         ] as AdminNavItem[])

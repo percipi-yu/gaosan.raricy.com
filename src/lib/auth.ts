@@ -4,7 +4,12 @@
 // 会话解析语义：
 //   1. 读 cookie → 验签 → 得到 { uid, sv }
 //   2. 按 uid 载入用户；比对 sv 与 user.sessionVersion，不一致 → 视为未登录
-//   3. 角色体系 user → core → admin → owner（逐档包含，判定见下面的三个 isXxx）
+//   3. 角色体系 user → core → volunteer → admin → owner（逐档包含，判定见下面的 isXxx）
+//
+// 【volunteer 这一档是本仓新增的】raricy.com 原本只有 user/core/admin/owner。
+// 本站（高三：？）的设计要求「志愿者」居中：能审核知识库、能对**低于自己**的档位执法。
+// 判定仍然集中在两处 —— 这里的谓词、admin-user-service.ts 的 ROLES —— 别在别处
+// 手写 `role === 'xxx'`；错一处不报错，只是某一处静默少给或多给权限。
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { cookies } from 'next/headers';
@@ -82,7 +87,7 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
   return user;
 }
 
-// ── 角色判定（逐档包含：user < core < admin < owner）────────────────────────
+// ── 角色判定（逐档包含：user < core < volunteer < admin < owner）────────────
 
 export function isOwner(u: { role?: string; archivedAt?: Date | null } | null): boolean {
   return !!u && !u.archivedAt && u.role === 'owner';
@@ -90,8 +95,45 @@ export function isOwner(u: { role?: string; archivedAt?: Date | null } | null): 
 export function hasAdminRights(u: { role?: string; archivedAt?: Date | null } | null): boolean {
   return !!u && !u.archivedAt && (u.role === 'admin' || u.role === 'owner');
 }
+/**
+ * 志愿者及以上（volunteer / admin / owner）。
+ *
+ * 与 `hasAdminRights` 是两档，**别合并**：管理员档才管站务（提权、归档、发公告），
+ * 志愿者只管「审核知识库」与「对严格低于自己的档位执法」。合并等于把整片管理面板
+ * 下放给志愿者，而那不会报错，只是权限静默放大。
+ */
+export function hasVolunteerRights(u: { role?: string; archivedAt?: Date | null } | null): boolean {
+  return !!u && !u.archivedAt && (u.role === 'volunteer' || u.role === 'admin' || u.role === 'owner');
+}
 export function isCoreUser(u: { role?: string; archivedAt?: Date | null } | null): boolean {
-  return !!u && !u.archivedAt && (u.role === 'core' || u.role === 'admin' || u.role === 'owner');
+  return (
+    !!u &&
+    !u.archivedAt &&
+    (u.role === 'core' || u.role === 'volunteer' || u.role === 'admin' || u.role === 'owner')
+  );
+}
+
+/**
+ * 档位序数：**只用于比较**，不要拿来做加减，也不要存库。
+ *
+ * 与 `kb-visibility.ts` 的 `ROLE_RANK` 必须是同一张表（那份是零依赖模块、客户端要用，
+ * 不能 import 这份拖着 prisma 的文件），改一处就要同步另一处。
+ * 未知角色按 `user` 处理 —— 宁可少给权限，不可多给。
+ */
+export const ROLE_RANK: Record<string, number> = {
+  user: 0,
+  core: 1,
+  volunteer: 2,
+  admin: 3,
+  owner: 4,
+};
+
+/** `role` 是否**严格高于** `other`（同档 false）。用于「只能处置低于自己的档位」。 */
+export function isRoleAbove(
+  role: string | null | undefined,
+  other: string | null | undefined
+): boolean {
+  return (ROLE_RANK[role ?? 'user'] ?? 0) > (ROLE_RANK[other ?? 'user'] ?? 0);
 }
 
 /**

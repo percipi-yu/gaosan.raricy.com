@@ -116,6 +116,12 @@ export default function AdminUserActions({
     call(`/api/admin/users/${user.id}`, 'PATCH', { role: 'admin' }, '已提拔为管理员！');
   const demoteAdmin = () =>
     call(`/api/admin/users/${user.id}`, 'PATCH', { role: 'core' }, '已降为核心用户！');
+  // 志愿者（本站新增的一档）。两侧都必须显式给按钮：志愿者落到下面的「认证」分支
+  // 会把他一键降成 core —— 那个按钮长得一模一样，点下去不报错，只是权限被静默收回。
+  const promoteVolunteer = () =>
+    call(`/api/admin/users/${user.id}`, 'PATCH', { role: 'volunteer' }, '已提拔为志愿者！');
+  const demoteVolunteer = () =>
+    call(`/api/admin/users/${user.id}`, 'PATCH', { role: 'core' }, '已撤销志愿者（降为核心用户）！');
 
   function confirmBan() {
     const hours = parseFloat(banHours);
@@ -260,18 +266,43 @@ export default function AdminUserActions({
       )}
 
       {/* 角色档位按钮（仅站长可见）。
-          按当前角色给**恰好一个**按钮，且必须与 setRole 的语义对上：
-            core  → 取消认证（降 user）/ 提拔管理员（升 admin）
-            admin → 降为核心用户（降 core）—— 注意这一档只能走「降级」按钮，
-                    旧实现在这里渲染的是「认证」，点了会调 PATCH {role:'core'}，
-                    等于对管理员显示一个把人降级的「认证」按钮，纯属反着来。
-            user  → 认证（升 core）
-            owner → 没有按钮（站长只能由 CLI 任免） */}
+          按当前角色给**恰好一组**按钮，且必须与 setRole 的语义对上：
+            user      → 认证（升 core）
+            core      → 取消认证（降 user）/ 提拔志愿者（升 volunteer）/ 提拔管理员（升 admin）
+            volunteer → 撤销志愿者（降 core）/ 提拔管理员（升 admin）
+            admin     → 降为核心用户（降 core）—— 注意这一档只能走「降级」按钮，
+                        旧实现在这里渲染的是「认证」，点了会调 PATCH {role:'core'}，
+                        等于对管理员显示一个把人降级的「认证」按钮，纯属反着来。
+            owner     → 没有按钮（站长只能由 CLI 任免）
+          ⚠️ 那个「认证」按钮的显示条件必须写成 `role === 'user'`，不能写成
+          「不是 core/admin/owner」—— 后者会把 volunteer 也吃进去，于是志愿者
+          点「认证」被降成 core，而按钮文案看起来是升级。 */}
       {isOwner && user.role === 'core' && (
         <>
           <button type="button" className="btn btn-sm btn-warning" disabled={busy} onClick={demote}>
             <UserMinus aria-hidden="true" />
             取消认证
+          </button>
+          <button type="button" className="btn btn-sm btn-success" disabled={busy} onClick={promoteVolunteer}>
+            <UserCheck aria-hidden="true" />
+            提拔志愿者
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-success"
+            disabled={busy}
+            onClick={promoteAdmin}
+          >
+            <ShieldCheck aria-hidden="true" />
+            提拔管理员
+          </button>
+        </>
+      )}
+      {isOwner && user.role === 'volunteer' && (
+        <>
+          <button type="button" className="btn btn-sm btn-warning" disabled={busy} onClick={demoteVolunteer}>
+            <UserMinus aria-hidden="true" />
+            撤销志愿者
           </button>
           <button
             type="button"
@@ -295,7 +326,7 @@ export default function AdminUserActions({
           降为核心用户
         </button>
       )}
-      {isOwner && user.role !== 'core' && user.role !== 'admin' && user.role !== 'owner' && (
+      {isOwner && user.role === 'user' && (
         <button type="button" className="btn btn-sm btn-success" disabled={busy} onClick={promote}>
           <UserCheck aria-hidden="true" />
           认证

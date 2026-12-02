@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { safeNextPath } from '@/lib/safe-url';
 
@@ -13,7 +12,6 @@ function toast(msg: string, type: string) {
 
 // 登录页 — 样式结构：auth-page > .container > register-container > register-header
 export default function LoginPage() {
-  const router = useRouter();
   const [next, setNext] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -36,8 +34,11 @@ export default function LoginPage() {
       const data = await res.json();
       if (data.code === 200) {
         toast(data.message || '登录成功！正在跳转...', 'success');
-        router.push(safeNextPath(next));
-        router.refresh();
+        // ⚠️ 与注册页同一条纪律：**整页跳转**，不能 router.push。
+        // 顶栏的登录态与接口地址是 SSR 注入的 `<meta>`，base.js 只在文档加载时读一次；
+        // 客户端跳转后 window.isUserAuthenticated 仍是 false，铃铛与「私聊」红点就一直
+        // 不亮（得手动刷新）。见 src/app/register/page.tsx 里同一段说明。
+        window.location.assign(safeNextPath(next));
       } else {
         toast(data.message || '登录失败，请检查用户名和密码', 'error');
       }

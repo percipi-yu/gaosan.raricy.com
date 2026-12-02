@@ -20,6 +20,7 @@ interface SearchParams {
 const ROLE_META: Record<string, { cls: string; label: string }> = {
   owner: { cls: 'user-card__role--owner', label: '站长' },
   admin: { cls: 'user-card__role--admin', label: '管理员' },
+  volunteer: { cls: 'user-card__role--volunteer', label: '志愿者' },
   core: { cls: 'user-card__role--core', label: '核心用户' },
   user: { cls: 'user-card__role--user', label: '普通用户' },
 };

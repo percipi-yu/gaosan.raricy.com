@@ -1,4 +1,5 @@
 import { registerUser } from '@/lib/account-service';
+import { sendWelcomeDm } from '@/lib/welcome-dm';
 import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
 import { apiErr } from '@/lib/format';
 import { verifyTurnstile } from '@/lib/turnstile';
@@ -80,6 +81,11 @@ export async function POST(req: Request) {
   });
   const store = await cookies();
   store.set(SESSION_COOKIE, token, await sessionCookieOptions());
+
+  // 欢迎私聊：站长 → 新用户（正文在管理端 /admin/dm 编辑，见 src/lib/welcome-dm.ts）。
+  // 放在签发会话之后、返回之前：新用户第一次打开「私聊」就该看到它。
+  // ⚠️ 它自己吞掉所有异常并返回结构化的结果 —— **注册不能因为这条消息失败**。
+  await sendWelcomeDm(result.user.id);
 
   return Response.json({
     code: 200,
