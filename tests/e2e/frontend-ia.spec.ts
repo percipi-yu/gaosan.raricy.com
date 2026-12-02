@@ -73,15 +73,14 @@ test('顶栏用户菜单：Esc 关闭并把焦点还给触发钮', async ({ page
   await expect(toggle, 'Esc 关闭后焦点必须回到触发钮').toBeFocused();
 });
 
-test('设置按任务分组，外观直达对应商品，旧市场锚点兼容', async ({ page }) => {
+test('设置按任务分组，旧市场锚点兼容', async ({ page }) => {
   await registerFreshUser(page, { core: true });
   await page.goto('/settings');
   const nav = page.getByRole('navigation', { name: '设置分组' });
-  await expect(nav.locator('a')).toHaveCount(5);
-  await expect(page.locator('#appearance a[href="/fish/shop?category=frame#shop"]')).toBeVisible();
-  await expect(page.locator('#appearance a[href="/fish/shop?category=bubble#shop"]')).toBeVisible();
-  await nav.getByRole('link', { name: '外观', exact: true }).click();
-  await expect(page).toHaveURL('/settings#appearance');
+  // 本站只留两段：资料 / 安全与应用（「浏览偏好」「外观」「开发接入」都已撤掉）。
+  await expect(nav.locator('a')).toHaveCount(2);
+  await nav.getByRole('link', { name: '安全与应用', exact: true }).click();
+  await expect(page).toHaveURL('/settings#security');
   await page.goto('/fish/market#shop');
   await expect(page).toHaveURL('/fish/shop#shop');
   await expect(page.locator('.market-card').filter({ hasText: '收款人' })).toHaveCount(0);

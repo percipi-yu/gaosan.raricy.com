@@ -64,6 +64,13 @@ interface Props {
   initialFavorited?: boolean;
   /** 投喂弹窗的开合由壳层 overlay 编排。 */
   feedOpen: boolean;
+  /**
+   * 是否渲染「投喂小鱼干」入口（默认 true）。
+   *
+   * 本站（高三：？）没有鱼干体系，文章详情页按 `showFeed={false}` 调 —— 只留点赞与收藏。
+   * 投喂的写路径与状态都还在这份组件里（保留死代码），只是不挂入口。
+   */
+  showFeed?: boolean;
   onOpenFeed: () => void;
   onCloseFeed: () => void;
 }
@@ -81,6 +88,7 @@ export default function BlogReactions({
   feedOpen,
   onOpenFeed,
   onCloseFeed,
+  showFeed = true,
 }: Props) {
   // ── 点赞 ────────────────────────────────────────────────────────────────────
   const [liked, setLiked] = useState(initialLiked);
@@ -192,25 +200,28 @@ export default function BlogReactions({
           <ReadCount count={likes} id="like-count" className="like-count-badge" />
         </button>
 
-        <button
-          id="feed-fish-btn"
-          className={`fish-btn${fed > 0 ? ' fish-btn--fed' : ''}`}
-          onClick={openFeedModal}
-          disabled={canEdit || (isAuth && fed >= FEED_CAP)}
-          title={canEdit ? '不能给自己的文章投喂' : '投喂小鱼干'}
-          aria-label={canEdit ? '收到的投喂' : '投喂小鱼干'}
-        >
-          <span className="icon icon-fish" aria-hidden="true"></span>
-          <ReadCount count={fishCount} id="fish-count" className="fish-count-badge" />
-        </button>
+        {showFeed && (
+          <button
+            id="feed-fish-btn"
+            className={`fish-btn${fed > 0 ? ' fish-btn--fed' : ''}`}
+            onClick={openFeedModal}
+            disabled={canEdit || (isAuth && fed >= FEED_CAP)}
+            title={canEdit ? '不能给自己的文章投喂' : '投喂小鱼干'}
+            aria-label={canEdit ? '收到的投喂' : '投喂小鱼干'}
+          >
+            <span className="icon icon-fish" aria-hidden="true"></span>
+            <ReadCount count={fishCount} id="fish-count" className="fish-count-badge" />
+          </button>
+        )}
 
         {/* 收藏夹（黄色五角星）。刻意**不带计数徽标** —— 站内不显示被收藏数。
             组件自带选择器弹窗；只在这个 member 分支里渲染（见 FavoriteButton 的说明）。 */}
         <FavoriteButton blogId={blogId} initialFavorited={initialFavorited} />
       </div>
 
-      {/* 小鱼干投喂弹窗（两步式：选数量 → 确认）*/}
-      <div className={`feed-modal${feedOpen ? ' feed-modal--open' : ''}`} id="feedModal">
+      {/* 小鱼干投喂弹窗（两步式：选数量 → 确认）。本站不挂投喂入口，整块按 showFeed 收起。 */}
+      {showFeed && (
+        <div className={`feed-modal${feedOpen ? ' feed-modal--open' : ''}`} id="feedModal">
         <div className="feed-modal__backdrop" onClick={onCloseFeed} />
         <div className="feed-modal__content">
           <div className="feed-modal__header">
@@ -244,7 +255,8 @@ export default function BlogReactions({
             </button>
           </div>
         </div>
-      </div>
+        </div>
+      )}
     </>
   );
 }

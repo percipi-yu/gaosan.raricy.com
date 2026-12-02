@@ -7,12 +7,12 @@
 //     PATCH /api/blogs/:id（blog-service.setBlogVisibility）；
 //   · BlogDeleteDialog：Blog 软删 + 审计，唯一写者是 DELETE /api/blogs/:id
 //     （管理员删他人文章需填原因，见 admin-blog-service）。
-// 两者都只对 canManage/canEdit 渲染；取消回到「管理文章」目录（不是直接关闭），
+// 两者都只对 canManage/canEdit 渲染；取消回到「管理提问」目录（不是直接关闭），
 // 与壳层 FeedButton 的 overlay 编排一致。
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BLOG_VISIBILITIES, VISIBILITY_LABEL } from '@/lib/blog-visibility';
+import { BLOG_VISIBILITIES, VISIBILITY_DESCRIPTION, VISIBILITY_LABEL } from '@/lib/blog-visibility';
 import type { BlogVisibility } from '@/lib/blog-visibility';
 
 function toast(msg: string, type: string) {
@@ -123,20 +123,20 @@ export function BlogVisibilityDialog({
                 </label>
               </div>
             ))}
-            <span className="form-hint text-muted">
-              仅站内可见：只有站内核心用户读得到。凭链接可读：拿到链接的任何人可读，
-              但不进任何列表、不被搜索引擎收录。对外公开：任何人可读，可能被搜索引擎
-              收录与第三方存档。
-            </span>
+            {/* 逐档说明直接取词表（VISIBILITY_DESCRIPTION），只显示**当前选中**那一档
+                —— 与发布表单同一口径。早先这里手写了一整段「仅站内可见 / 对外公开」，
+                在四档落地后就成了半句真话：单选项已经是「仅志愿者及以上 / 仅核心用户及以上」，
+                说明里却还挂着两个已经不存在的档名。手写文案与词表分家必然这样漂，别写回来。 */}
+            <span className="form-hint text-muted">{VISIBILITY_DESCRIPTION[visDraft]}</span>
             {/* 这句必须留着：public 是**唯一不可逆**的那一档，而它恰好是作者最容易
                 顺手点下去的一档（「让朋友看到」）。 */}
             <span className="form-hint text-muted">
-              ⚠️ 改为「对外公开」后可能被搜索引擎与第三方存档抓走副本，之后改回
-              「仅站内可见」不会收回已经抓走的副本。
+              ⚠️ 改为「公开」后可能被搜索引擎与第三方存档抓走副本，之后改回站内档位
+              不会收回已经抓走的副本。
             </span>
           </div>
           <div className="modal-footer modal-footer--split">
-            {/* 取消：回到「管理文章」目录而非直接关闭（与删除弹窗同款） */}
+            {/* 取消：回到「管理提问」目录而非直接关闭（与删除弹窗同款） */}
             <button type="button" className="button button-primary" onClick={onReturnToManage}>
               取消
             </button>
@@ -192,7 +192,7 @@ export function BlogDeleteDialog({
       });
       const data = await res.json().catch(() => ({ code: res.status, message: '删除失败' }));
       if (data.code === 200) {
-        toast('文章已删除', 'success');
+        toast('提问已删除', 'success');
         window.location.href = '/blog';
       } else {
         toast(data.message || '删除失败', 'error');
@@ -219,7 +219,7 @@ export function BlogDeleteDialog({
             <button type="button" className="btn-close" aria-label="关闭" onClick={onClose} />
           </div>
           <div className="modal-body">
-            确定要删除这篇文章《{blogTitle}》吗？该操作不可恢复。
+            确定要删除这条提问《{blogTitle}》吗？该操作不可恢复。
             {isAdminDelete && (
               <div className="mt-3">
                 <label htmlFor="delete-reason" className="form-label">
@@ -238,7 +238,7 @@ export function BlogDeleteDialog({
             )}
           </div>
           <div className="modal-footer modal-footer--split">
-            {/* 取消：回到「管理文章」目录而非直接关闭 */}
+            {/* 取消：回到「管理提问」目录而非直接关闭 */}
             <button type="button" className="button button-primary" onClick={onReturnToManage}>
               取消
             </button>

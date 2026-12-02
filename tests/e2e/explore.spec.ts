@@ -240,7 +240,7 @@ test.describe('两条导航边（访客的闭环）', () => {
     // 指向 /explore 的链接」这种与意图无关的话。
     const back = page.locator('.blog-detail a[href="/explore"]');
     await expect(back, '访客视图底部要有回公开列表的入口').toHaveCount(1);
-    await expect(back).toContainText('更多文章');
+    await expect(back).toContainText('更多提问');
     // 它不属于「读者交互区」—— 那条红线由 blog-visibility.spec.ts 按 id 钉着
     await expect(page.locator('#read-controls')).toHaveCount(0);
 

@@ -1,17 +1,19 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // blog-service.ts — 博客业务逻辑（纯函数 + 显式参数；软删除：Blog.ignore = true 一律排除）
-// 【可见性不变量】三档 'internal' / 'link' / 'public' 只对非 core 查看者生效；core+ 全读、
-//   压根不看这一列，所以对任何 core+ 入口零行为变化。
+// 【可见性不变量】三档是**角色维度**（本站改动，迁移 48）：
+//   volunteer（仅志愿者及以上）/ core（仅核心用户及以上）/ public（公开）。
+//   **core+ 不再全读** —— 核心用户读不到「仅志愿者及以上」的文章。判定只有一处：
+//   ./visibility.ts 的 canReadVisibility；读口把它换算成 `visibility in (...)`。
 // 【1】判「对外可见」永远用 EXTERNAL_VISIBILITIES / EXTERNAL_VISIBLE_BLOG_WHERE，绝不写
-//   visibility !== 'internal' / not: 'internal'（加第四档会静默放出去且不可逆）；
+//   visibility !== 'volunteer' / not: 'volunteer'（加第四档会静默放出去且不可逆）；
 //   tests/unit/blog-visibility-guard.test.ts 盯着。
 // 【2】不判档位的读口必须过共享出口：getExternallyVisibleBlog(id)（游客读一篇）/
 //   listIndexableBlogs()（sitemap）/ listPublicBlogs()（/explore）/ getBlogDetail(id, viewer)。
-// 【3】「对外可读」与「可列举 / 可索引」是两件事：link 档读得到但不进 sitemap、不许索引；
-//   判可达用 EXTERNAL_*，sitemap 用 INDEXABLE_*，别混用。
-// 【4】internal = 仅站内 core+ 可见，**不是不存在**（访客拿到登录页）。管理员 / 站长不需要
-//   豁免（他们本来就在 core+ 里，结构性豁免）；作者不设后门（降权作者读不到自己当年的
-//   internal 文章 —— 档位 vs 归属是两层，见 docs/architecture.md §8）。
+// 【3】「对外可读」与「可列举 / 可索引」是两件事：本站只有 public 同时满足两者
+//   （旧 raricy 的 link 档「读得到但不进 sitemap」已随迁移 48 退役）。
+// 【4】volunteer / core 档**不是不存在**，是档位不够（访客拿到登录页）。管理员 / 站长自然
+//   在读得到的集合里，不需要额外豁免；作者不设后门（降权作者读不到自己当年的高挡文章 ——
+//   档位 vs 归属是两层，见 docs/architecture.md §8）。
 // 【5】对外列表只有一个出口 listPublicBlogs，且必须与 sitemap 的 listIndexableBlogs 同一集合
 //   （都用 INDEXABLE_BLOG_WHERE）：可发现 = 爬虫抓得到 ⟺ 公开列表找得到；对外列表行不带
 //   任何计数（点赞/评论/鱼干），由 select 保证。tests/unit/explore-visibility-guard.test.ts 盯。
@@ -33,10 +35,14 @@ import { frameUrlFor } from './frame-service';
 import {
   BLOG_VISIBILITIES,
   EXTERNAL_VISIBILITIES,
+  LINK_VISIBILITY,
   VISIBILITY_LABEL,
   parseVisibility,
+  readableVisibilities,
+  visibilityLabelOf,
 } from './blog-visibility';
 import type { BlogVisibility } from './blog-visibility';
+import { VISIBILITY_ROLE_RANK } from './visibility';
 // 可索引集合的 where 片段住在博客词汇表旁边（零依赖模块）：public-blog-search 不能从
 // 本文件取它（本文件 → public-blog-search 已有依赖，反过来会成环），所以定义下沉到
 // blog-public-scope.ts，本文件只负责「服务端调用方的既有入口」再导出。
@@ -59,6 +65,8 @@ export {
   INDEXABLE_VISIBILITIES,
   VISIBILITY_LABEL,
   parseVisibility,
+  readableVisibilities,
+  visibilityLabelOf,
 } from './blog-visibility';
 import { parsePage, parsePerPage } from './pagination';
 export { INDEXABLE_BLOG_WHERE } from './blog-public-scope';
@@ -87,7 +95,7 @@ export function parseSortParam(raw: unknown): BlogSort {
 // 判定与闸门留在本文件。
 
 /**
- * 对外可见的 where 片段（link + public）。
+ * 对外可见的 where 片段。本站只有 public 对外可见（旧 link 档已随迁移 48 退役）。
  *
  * ⚠️ **不能用 `as const`**（收藏夹的 `PUBLIC_FAVORITE_WHERE` 能用，是因为它只有布尔）。
  * `as const` 会把 `in` 冻成 `readonly`，而 Prisma 的 `in:` 要的是可变数组 → TS2322；
@@ -110,11 +118,45 @@ export const EXTERNAL_VISIBLE_BLOG_WHERE: Prisma.BlogWhereInput = Object.freeze(
 export interface BlogViewer {
   id: string;
   isCore: boolean;
+  /**
+   * 查看者的角色档位（`user` / `core` / `volunteer` / `admin` / `owner`）。
+   *
+   * 本站的可见性是**角色维度**三档（仅志愿者 / 仅核心 / 公开），所以只靠 `isCore`
+   * 判不了：核心用户不该读到「仅志愿者及以上」的文章。缺省（老调用点只传 isCore）
+   * 时退回 `isCore ? 'core' : null` —— 那是**保守**的一侧，不会多看。
+   */
+  role?: string;
+}
+
+/**
+ * 由当前会话用户构造读口 viewer —— **所有读口都走它**，别再手写 `{ id, isCore }`。
+ *
+ * 【为什么必须有】`role` 缺省时 getBlogDetail 会退回 `'core'`。于是志愿者 / 管理员 / 站长
+ * 全被当成核心用户：「仅志愿者及以上」的文章对**能读它的人**返回 404（页面却是 200），
+ * 而档位判定又因此偏严。这种降权不抛错、只在真的去读那一档时才现形 —— 2026-11 的
+ * `/api/blogs/:id` 就是这么漏的（它只传了 isCore）。
+ *
+ * `isCore` 由 VISIBILITY_ROLE_RANK 推出，而不是另抄一份角色清单：档位表只有
+ * visibility.ts 那一份，加档时手抄的那份一定会漏。
+ */
+export function blogViewerOf(
+  user: { id: string; role?: string | null } | null | undefined
+): BlogViewer | null {
+  if (!user) return null;
+  const role = user.role ?? 'user';
+  return { id: user.id, role, isCore: (VISIBILITY_ROLE_RANK[role] ?? 0) > 0 };
 }
 
 export interface ListParams {
   /** 用户 id 只能由调用方从当前会话取得，不能接受 URL 里的用户 id。 */
   personalScope?: { kind: PersonalBlogScope; userId: string };
+  /**
+   * 查看者角色档位（`user` / `core` / `volunteer` / `admin` / `owner`；`null` = 游客）。
+   *
+   * 站内列表按它过滤可见性：核心用户不该在列表里看到「仅志愿者及以上」的文章。
+   * **必传** —— 没传就按游客处理（只看得到 public），宁可少给不可多给。
+   */
+  viewerRole?: string | null;
   page?: number;
   perPage?: number;
   categorySlug?: string | null;
@@ -148,10 +190,23 @@ const DEFAULT_PER_PAGE = 200;
 
 /** 站内列表与范围计数共享过滤规则；个人范围不受「全部文章」的栏目陈列排除影响。 */
 async function blogListWhere(params: ListParams): Promise<Prisma.BlogWhereInput> {
-  const where: Prisma.BlogWhereInput = { ignore: false };
+  const where: Prisma.BlogWhereInput = {
+    ignore: false,
+    // 站内列表也从「看不见」的一侧收口：可见性三档是角色维度，core 看不到
+    // 「仅志愿者及以上」的文章。缺省按游客（只 public）处理。
+    visibility: { in: readableVisibilities(params.viewerRole ?? null) },
+  };
   if (params.personalScope) {
     const { kind, userId } = params.personalScope;
-    if (kind === 'mine') where.authorId = userId;
+    if (kind === 'mine') {
+      where.authorId = userId;
+      // 「我的文章」要连自己「凭链接可读」的稿子一起列出来：那一档不进任何公共列表，
+      // 若这里也按角色档过滤，作者把它设过去之后就再也找不到入口（详情页还进得去，
+      // 列表里却消失了）。authorId 已经限死了「只可能是自己的」，所以放开 link 安全。
+      where.visibility = {
+        in: [...readableVisibilities(params.viewerRole ?? null), LINK_VISIBILITY],
+      };
+    }
     if (kind === 'liked') where.likes = { some: { userId, deleted: false } };
     if (kind === 'commented') {
       // 先按本人评论去重，再与文章筛选取交集。直接用 comments.some 会生成逐篇执行的
@@ -250,16 +305,22 @@ async function blogListWhere(params: ListParams): Promise<Prisma.BlogWhereInput>
   return where;
 }
 
-/** 侧栏数字不随搜索/栏目变化；范围计数与列表共用同一套栏目、专注屏蔽与软删规则。 */
+/**
+ * 侧栏数字不随搜索/栏目变化；范围计数与列表共用同一套栏目、专注屏蔽、**可见性**与软删规则。
+ *
+ * ⚠️ `viewerRole` 必传且必须与列表调用点一致：侧栏数字是按「这个人看得见的集合」数出来的，
+ * 少传就按游客算（只 public），于是「列表 5 条、侧栏写 0」——那个不一致本身不报错。
+ */
 export async function getBlogDirectorySummary(
   userId: string,
-  focusHiddenCategoryIds: readonly number[] | null
+  focusHiddenCategoryIds: readonly number[] | null,
+  viewerRole: string | null | undefined
 ) {
   const scopes = ['mine', 'liked', 'commented', 'fed'] as const;
   const [allWhere, ...personalWheres] = await Promise.all([
-    blogListWhere({ focusHiddenCategoryIds }),
+    blogListWhere({ focusHiddenCategoryIds, viewerRole }),
     ...scopes.map((kind) =>
-      blogListWhere({ focusHiddenCategoryIds, personalScope: { kind, userId } })
+      blogListWhere({ focusHiddenCategoryIds, viewerRole, personalScope: { kind, userId } })
     ),
   ]);
   const [[all, mine, liked, commented, fed], received] = await Promise.all([
@@ -304,9 +365,13 @@ async function commentedBlogPage(where: Prisma.BlogWhereInput, sort: BlogSort, p
 }
 
 /**
- * **站内**列表：不看 `visibility`，调用方（`/blog`、`GET /api/blogs`）都由 core+ 守卫保护。
- * 对外列表另走 listPublicBlogs，不能给这里加一个可选 viewer 来兼做对外读口：漏传就会泄露
- * internal 文章。tests/service/blog-service.test.ts 钉住站内仍能列出 internal 的契约。
+ * **站内**列表。调用方（`/blog`、`GET /api/blogs`）都由 core+ 守卫保护，但**列表仍按
+ * 角色过滤可见性**：核心用户不该在列表里看到「仅志愿者及以上」的文章（本站的可见性
+ * 是角色维度，不是「core+ 全读」）。过滤在 `blogListWhere` 里，`viewerRole` 必传，
+ * 缺省按游客处理（只看得到 public）。
+ *
+ * 对外列表另走 listPublicBlogs：那是**不判档位**的出口，所以只敢给 public。
+ * 别给 listBlogs 传一个「有没有人来判档」的可选参数来兼做对外读口 —— 漏传就是泄露。
  */
 export async function listBlogs(params: ListParams) {
   const page = parsePage(params.page);
@@ -427,20 +492,44 @@ function makeSnippet(content: string, at: number, qLen: number): string {
 }
 
 /**
+ * 单篇读口与附属写口共用的 where：**可见性，或作者本人**。
+ *
+ * 【为什么要给作者开例外】可见性是「给谁看」的设置，不是「把主人锁在门外」的锁。
+ * 一个 core 账号把文章设成「仅志愿者及以上」之后，如果连自己都 404，那么：详情页打不开、
+ * 评论区进不去、连改回档位的那个入口都要靠猜 —— 而知识库早就定过同一条口径
+ *（「作者永远看得到自己的稿件」）。所以这里是 `OR`，不是把 authorId 塞进可见性。
+ *
+ * 注意**只放行作者本人**：审核者（志愿者 / 管理员）读别人的 volunteer 档文章仍按档位判，
+ * 否则等于把审核权限扩成读权限。
+ */
+function readScopeWhere(id: string, viewer: BlogViewer | null): Prisma.BlogWhereInput {
+  // 老调用点只传 isCore 时退回 core：保守一侧，不会多看。
+  const viewerRole = viewer ? (viewer.role ?? (viewer.isCore ? 'core' : 'user')) : null;
+  const visible: Prisma.BlogWhereInput = {
+    visibility: { in: readableVisibilities(viewerRole) },
+  };
+  // 「凭链接可读」：**手里有这段 URL 就是通行证**，与角色无关（游客也算）。
+  // 它不进任何列表（见 visibility.ts），所以这里的放行不会扩大可达集合 ——
+  // 只有拿到链接的人才会来问这一个 id。
+  const byLink: Prisma.BlogWhereInput = { visibility: LINK_VISIBILITY };
+  if (!viewer) return { id, ignore: false, OR: [visible, byLink] };
+  return { id, ignore: false, OR: [visible, byLink, { authorId: viewer.id }] };
+}
+
+/**
  * 读一篇。`viewer` **必传**（null = 游客）。
  *
- * core+ 不加可见性条件（internal 对他们就是「照常可读」）；非 core 只能拿到对外可见
- * 的两档。**不判档位的读口别直接调它** —— 用下面两个具名出口，它们的名字说明了一切。
+ * 可见性是**角色维度**三档：volunteer（仅志愿者以上）/ core（仅核心以上）/ public，
+ * 外加不进任何列表的 link（凭链接可读：持有 URL 即通行，见 readScopeWhere）。
+ * 判定只有一处（./visibility.ts 的 canReadVisibility），这里把它换算成 `where in`。
+ * **不判档位的读口别直接调它** —— 用下面两个具名出口，它们的名字说明了一切。
  *
- * 返回 null 的三种原因（**对外同形，不区分**）：不存在、已软删、档位不够。
+ * 作者本人恒可读（见 readScopeWhere）—— 返回 null 的三种原因是：不存在、已软删、
+ * 档位不够（**对外同形，不区分**）。
  */
 export async function getBlogDetail(id: string, viewer: BlogViewer | null) {
   const blog = await prisma.blog.findFirst({
-    where: {
-      id,
-      ignore: false,
-      ...(viewer?.isCore ? {} : EXTERNAL_VISIBLE_BLOG_WHERE),
-    },
+    where: readScopeWhere(id, viewer),
     select: {
       id: true,
       title: true,
@@ -472,17 +561,44 @@ export async function getBlogDetail(id: string, viewer: BlogViewer | null) {
 }
 
 /**
- * **对外读一篇的唯一出口**：viewer 恒为游客。
+ * 子资源读口与附属写口的可见性闸门：**这一篇读得到**才返回 true。
  *
- * OG 图走它；文章详情页则因为要按会话分档（core+ 可读 internal）直接调
- * `getBlogDetail(id, user ? {id, isCore} : null)` —— 那条路对匿名等价于本函数
- * （同一个 EXTERNAL_VISIBLE_BLOG_WHERE），**别**把页面写成
- * `getExternallyVisibleBlog(id)`（core+ 会看不到自己的 internal 文章）。
+ * 【为什么单独一条】评论、点赞、投喂都挂在文章下，但它们各有各的路由。那些路由历史上
+ * 只判档位（core+）就往下走 —— 于是核心用户能读到「仅志愿者及以上」文章的整个评论树、
+ * 能往自己读不到的文章里发评论 / 点赞（还会给作者推通知）。档位管的是「你有没有资格用
+ * 博客区」，管不了「这一篇你能不能读」；两件事必须各判一次。
+ *
+ * 判据复用 readableVisibilities（唯一一份），**不要**在这里写 `visibility !== 'volunteer'`
+ * —— 加第四档时那种写法会静默放出去。作者本人恒可读（与 getBlogDetail 同一个
+ * readScopeWhere：否则「作者能看到正文、却点不了自己文章的赞」）。
+ *
+ * 只取 id 列：这就是一道闸门，不需要正文（要正文用 getBlogDetail）。
+ */
+export async function canReadBlog(id: string, viewer: BlogViewer | null): Promise<boolean> {
+  const row = await prisma.blog.findFirst({
+    where: readScopeWhere(id, viewer),
+    select: { id: true },
+  });
+  return !!row;
+}
+
+/**
+ * **对外读一篇的唯一出口**：viewer 恒为游客，且**只认 public**。
+ *
+ * OG 图走它；文章详情页则因为要按会话分档（volunteer / core 档要按角色判）直接调
+ * `getBlogDetail(id, user ? {id, isCore} : null)` —— 那条路会放行 link（持有链接的人
+ * 能读）与作者本人，**别**把页面写成 `getExternallyVisibleBlog(id)`
+ *（core+ 会看不到自己的 internal 文章，link 档也会整档消失）。
  * 具名出口是静态守卫（tests/unit/anonymous-read-guard.test.ts 的 GUARD_SYMBOLS）
  * 能认得的形状，也说明「这个调用点确实做了可见性判定」。
  */
 export async function getExternallyVisibleBlog(id: string) {
-  return getBlogDetail(id, null);
+  const blog = await getBlogDetail(id, null);
+  if (!blog) return blog;
+  // 「对外」= EXTERNAL_VISIBILITIES（只有 public）。link 档虽然**游客凭链接读得到**
+  // （详情页走 getBlogDetail，持有 URL 即通行），但它不是「对外发布」：分享卡片这类
+  // 会进 CDN / 社交平台缓存的出口一律不认它 —— 否则「不进任何索引」就漏了一半。
+  return (EXTERNAL_VISIBILITIES as readonly string[]).includes(blog.visibility) ? blog : null;
 }
 
 /**
@@ -642,7 +758,7 @@ export async function listPublicBlogs(params: PublicListParams = {}): Promise<{
   ]);
 
   // 对外页也显示头像框：框是**站点素材**，不是站内信息，对外没有多泄露任何东西
-  //（`internal` 文章本来就不在这个集合里，见 §6.11）。
+  //（角色档（core / volunteer）文章本来就不在这个集合里，见 §6.11）。
   const rows = blogs.map((b) => ({
     ...b,
     author: { username: b.author.username, frameUrl: frameUrlFor(b.author) },
@@ -830,7 +946,7 @@ export async function toggleLike(blogId: string, userId: string) {
         actorId: userId,
         objectType: 'blog',
         objectId: blogId,
-        detail: `你的文章《${result.title}》收到了一个新的点赞！`,
+        detail: `你的提问《${result.title}》收到了一个新的点赞！`,
       });
     } catch (e) {
       // 发送异常（DB 故障等）→ 把标记放回去，下次重新点赞还能补发。
@@ -936,7 +1052,7 @@ export interface ValidatedBlogData {
   description: string;
   content: string;
   categoryId: number | null;
-  /** 对外可见性。缺省 'internal' —— 旧客户端不带这个字段时**不得改变**任何文章的对外状态。 */
+  /** 可见性。缺省 'core' —— 旧客户端不带这个字段时**不得改变**任何文章的对外状态（也不会被默认放公开）。 */
   visibility: BlogVisibility;
   /**
    * 这篇文章允不允许匿名评论（作者可关），见 prisma schema 的
@@ -1002,7 +1118,7 @@ export async function validateBlogData(raw: unknown): Promise<ValidateBlogResult
     return { ok: false, message: contentWriteFailureMessage('invalid_format') };
   }
 
-  // 可见性：缺省 internal；非白名单值直接 400，**不静默丢弃**（同下面那批未知字段）
+  // 可见性：缺省 core；非白名单值（含旧档名 internal / link）直接 400，**不静默丢弃**（同下面那批未知字段）
   const visibility = parseVisibility(data.visibility);
   if (visibility === null) {
     return {
@@ -1250,7 +1366,7 @@ export async function getBlogForEdit(blogId: string) {
     // 对得上的选项 —— 给个白名单外的值会让 `defaultValue` 落空、浏览器默认选第一项，
     // 于是「打开编辑页什么都不改、一保存就静默改了可见性」。唯一的写入口
     // （validateBlogData）已经在白名单上，这里只是兜底。
-    visibility: parseVisibility(blog.visibility) ?? 'internal',
+    visibility: parseVisibility(blog.visibility) ?? 'core',
     allowAnonymousComments: blog.allowAnonymousComments,
     authorId: blog.authorId,
     // 编辑表单的格式初值：由正文行派生（没有正文行时给 null，交给表单默认档）。
@@ -1459,14 +1575,14 @@ export async function updateBlog(
   // 可见性变更**与正文改动同事务**落账（见 migration 19 头部：public 不可逆，而这条
   // 路径此前不留任何痕迹）。放在同一个 $transaction 里是必须的 —— 分成两次写，
   // 中间崩一次就会得到「档位改了但没记账」或反过来，而这两种都只能靠人工比对发现。
-  const visibilityChanged = (parseVisibility(blog.visibility) ?? 'internal') !== data.visibility;
+  const visibilityChanged = (parseVisibility(blog.visibility) ?? 'core') !== data.visibility;
   if (visibilityChanged) {
     ops.push(
       prisma.blogVisibilityLog.create({
         data: {
           blogId,
           actorId,
-          fromValue: parseVisibility(blog.visibility) ?? 'internal',
+          fromValue: parseVisibility(blog.visibility) ?? 'core',
           toValue: data.visibility,
           createdAt: now,
         },
@@ -1504,7 +1620,7 @@ export async function setBlogVisibility(
 
   // 列是 TEXT 且没有 CHECK 约束，历史值可能是脏的 —— 归一化到白名单再比较，
   // 否则一个脏值会让我们每次都判成「变了」并反复写库。
-  const from = parseVisibility(blog.visibility) ?? 'internal';
+  const from = parseVisibility(blog.visibility) ?? 'core';
   if (from === visibility) {
     return { changed: false, from, message: '可见性没有变化' };
   }
@@ -1522,7 +1638,7 @@ export async function setBlogVisibility(
   return {
     changed: true,
     from,
-    message: `可见性已从「${VISIBILITY_LABEL[from]}」改为「${VISIBILITY_LABEL[visibility]}」`,
+    message: `可见性已从「${visibilityLabelOf(from)}」改为「${visibilityLabelOf(visibility)}」`,
   };
 }
 
@@ -1535,7 +1651,9 @@ export async function setBlogVisibility(
 export async function listBlogVisibilityLogs(
   blogId: string,
   take = 20
-): Promise<{ from: BlogVisibility; to: BlogVisibility; at: Date; actor: string | null }[]> {
+  // 历史行里可能躺着改名前的值（internal / link），所以这里是**裸字符串**而不是
+  // BlogVisibility。展示一律走 visibilityLabelOf()，别直接查 VISIBILITY_LABEL 表。
+): Promise<{ from: string; to: string; at: Date; actor: string | null }[]> {
   const rows = await prisma.blogVisibilityLog.findMany({
     where: { blogId },
     orderBy: { id: 'desc' },
@@ -1548,10 +1666,10 @@ export async function listBlogVisibilityLogs(
     },
   });
   return rows.map((r) => ({
-    // 历史行理论上恒为白名单值（写入前都过 parseVisibility），但列没有 CHECK 约束 ——
-    // 脏值回落成 internal 而不是抛，免得一行脏数据把整个弹窗打挂。
-    from: parseVisibility(r.fromValue) ?? 'internal',
-    to: parseVisibility(r.toValue) ?? 'internal',
+    // 原样返回，不做白名单归一：这是**历史账**，旧档名（internal / link）要能显示成
+    // 「旧档」而不是被悄悄改写成现行档位。展示侧用 visibilityLabelOf()。
+    from: r.fromValue,
+    to: r.toValue,
     at: r.createdAt,
     actor: r.actor?.username ?? null,
   }));

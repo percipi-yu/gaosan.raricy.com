@@ -8,7 +8,7 @@
 //     是同一个字符串，而 `form.elements` 按 **name 或 id** 匹配 —— 集合里于是有两个
 //     命中项，`namedItem(name)` 返回的不是元素而是 RadioNodeList，它的 `.value`
 //     **恒为空串**（规范如此，Chromium 与 jsdom 实测一致）。
-//   · 于是提交出去的 `visibility` 是 `''`（服务端 `parseVisibility('')` → `'internal'`），
+//   · 于是提交出去的 `visibility` 是 `''`（服务端 `parseVisibility('')` → `'core'`），
 //     `category_id` 也是 `''`（服务端当未分类）。PUT 是整体覆盖，所以**编辑一篇 public
 //     文章、只改标题**，也会把可见性悄悄收回站内；页面回 200、toast「保存成功」。
 //     2026-10 的重构确实这么丢过，用户侧的表现正是「改了可见性但好像没保存」。
@@ -190,7 +190,7 @@ function editBlog(overrides: Partial<NonNullable<Props['blog']>> = {}): NonNulla
     title: '原标题',
     description: '原摘要',
     categoryId: 7,
-    visibility: 'internal',
+    visibility: 'core',
     allowAnonymousComments: false,
     contentMarkdown: '正文内容',
     ...overrides,
@@ -198,10 +198,10 @@ function editBlog(overrides: Partial<NonNullable<Props['blog']>> = {}): NonNulla
 }
 
 describe('编辑页：整体覆盖时栏目与可见范围必须原样带上', () => {
-  it('★ 把可见范围改成「对外公开」再保存 → PUT 体里是 public（不是空串）★', async () => {
+  it('★ 把可见范围改成「公开」再保存 → PUT 体里是 public（不是空串）★', async () => {
     const { container, form } = await mount({ blog: editBlog() });
 
-    await choose(container, 'visibility', '对外公开');
+    await choose(container, 'visibility', '公开');
     await submit(form);
 
     expect(calls, '一次提交应该只有一笔请求').toHaveLength(1);
@@ -221,11 +221,11 @@ describe('编辑页：整体覆盖时栏目与可见范围必须原样带上', (
       blog: editBlog({ visibility: 'public' }),
     });
 
-    await choose(container, 'visibility', '凭链接可读');
+    await choose(container, 'visibility', '仅志愿者及以上');
     await submit(form);
 
     expect(calls[0].body).toMatchObject({
-      visibility: 'link',
+      visibility: 'volunteer',
       title: '原标题',
       description: '原摘要',
       content: '正文内容',
@@ -254,18 +254,18 @@ describe('终审 F1：同页保存成功后格式下限必须抬起', () => {
 });
 
 describe('新建页：选中的栏目与可见范围必须进 POST 体', () => {
-  it('★ 选子栏目「前端」+「凭链接可读」→ POST 体里是 8 / link ★', async () => {
+  it('★ 选子栏目「前端」+「仅志愿者及以上」→ POST 体里是 8 / volunteer ★', async () => {
     const { container, form } = await mount();
     await setValue(container.querySelector('#title') as HTMLInputElement, '新标题');
     await setValue(container.querySelector('#description') as HTMLTextAreaElement, '新摘要');
 
     await choose(container, 'category', '前端');
-    await choose(container, 'visibility', '凭链接可读');
+    await choose(container, 'visibility', '仅志愿者及以上');
     await submit(form);
 
     expect(calls).toHaveLength(1);
     expect(calls[0].method).toBe('POST');
     expect(calls[0].url).toBe('/api/blogs');
-    expect(calls[0].body).toMatchObject({ category_id: '8', visibility: 'link' });
+    expect(calls[0].body).toMatchObject({ category_id: '8', visibility: 'volunteer' });
   });
 });

@@ -16,7 +16,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const body = await readJsonBody(req);
   if (!body) return apiErr(400, '请求体格式错误');
 
-  const res = await addItem(id, auth.user.id, body.blogId);
+  const res = await addItem(id, auth.user.id, body.blogId, auth.user.role);
   if (!res.ok) return favoriteFail(res.reason);
   return apiOk({ item_count: res.itemCount });
 }

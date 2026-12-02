@@ -1,5 +1,6 @@
 import {
   getBlogDetail,
+  blogViewerOf,
   validateBlogData,
   getCategoryPostingMeta,
   banActionMessage,
@@ -31,9 +32,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!isCoreUser(user)) return apiErr(403, '需要核心用户权限');
 
   const { id } = await ctx.params;
-  // 上一行已经挡掉非 core，所以这里恒为「core+ 视角」；传真值而不是硬编码
-  // `isCore: true`，是为了让页面层与接口层走同一条口径（`docs/architecture.md` §8）。
-  const blog = await getBlogDetail(id, { id: user.id, isCore: isCoreUser(user) });
+  // viewer 必须**带 role**：只传 isCore 会让 getBlogDetail 退回 `'core'`，于是志愿者 /
+  // 管理员读「仅志愿者及以上」的文章反被 404（页面却是 200）。构造点统一走 blogViewerOf。
+  const blog = await getBlogDetail(id, blogViewerOf(user));
   if (!blog) return apiErr(404, '文章不存在');
 
   return Response.json({
@@ -111,9 +112,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     return apiErr(400, `本接口只接受 visibility，多传了：${extra.join(' / ')}`);
   }
 
-  // 取值必须**恰好**是三档之一。刻意不用 parseVisibility()：那把 '' 与缺省都归一化成
-  // 'internal'（那是给表单 / 旧客户端设计的「没提这件事」语义）。而这条接口上「显式传了
-  // 一个空串」几乎一定是调用方写错了，静默当成「改成站内」会让他在文章从公网消失之后
+  // 取值必须**恰好**是词表里的一档。刻意不用 parseVisibility()：那把 '' 与缺省都归一化成
+  // 'core'（那是给表单 / 旧客户端设计的「没提这件事」语义）。而这条接口上「显式传了
+  // 一个空串」几乎一定是调用方写错了，静默当成「改成核心可读」会让他在文章突然消失之后
   // 才发现。
   const raw = body.visibility;
   if (typeof raw !== 'string' || !(BLOG_VISIBILITIES as readonly string[]).includes(raw)) {

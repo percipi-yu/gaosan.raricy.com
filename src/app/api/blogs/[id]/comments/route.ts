@@ -1,4 +1,5 @@
 import { listCommentsForBlog, createComment } from '@/lib/comment-service';
+import { blogViewerOf, canReadBlog } from '@/lib/blog-service';
 import { getCurrentUser, isCoreUser, isCurrentlyBanned } from '@/lib/auth';
 import { apiOk, apiErr } from '@/lib/format';
 
@@ -9,6 +10,11 @@ import { apiOk, apiErr } from '@/lib/format';
 // 与 spider 命名空间同档。对外的唯一口径写在 docs/bot/comment-bot.md §6。
 // 未登录 → 401；已登录但非 core → 403。
 //
+// 【档位之外还要过文章可见性】档位管的是「你有没有资格用博客区」，管不了「这一篇你能
+// 不能读」。只判 core 时，核心用户拿到 id 就能读到「仅志愿者及以上」文章的整个评论树
+// （页面/详情口都 404，这里却 200）—— 判据复用 canReadBlog，读不到一律 404，与详情口
+// 同形（区分了就等于给一个枚举存在性的接口）。
+//
 // viewerId 传当前用户 id：每条评论的 liked 是随人而变的。
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const viewer = await getCurrentUser();
@@ -16,6 +22,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!isCoreUser(viewer)) return apiErr(403, '需要核心用户权限');
 
   const { id } = await ctx.params;
+  if (!(await canReadBlog(id, blogViewerOf(viewer)))) return apiErr(404, '文章不存在');
+
   const comments = await listCommentsForBlog(id, viewer.id);
   return apiOk({ comments });
 }
@@ -58,6 +66,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   // 这里若写成 `!!body.anonymous`，`"false"` 会变成 true，于是「想实名的人被迫匿名」
   // （或反过来，取决于写法）；不报错，只是署名悄悄变了。
   const anonymous = body.anonymous === true;
+
+  // 写口与读口同一道闸：往自己读不到的文章里发评论 = 往一处不存在于自己视野的公共面写
+  // 内容（还会给作者推通知）。判据同样复用 canReadBlog，不让第二条 visibility 比较出现。
+  if (!(await canReadBlog(id, blogViewerOf(user)))) return apiErr(404, '文章不存在');
 
   const res = await createComment({
     blogId: id,

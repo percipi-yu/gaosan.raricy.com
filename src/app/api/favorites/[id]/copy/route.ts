@@ -26,7 +26,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return apiErr(400, '必须显式指定 isPublic（创建后不可修改）');
   }
 
-  const res = await copyFavorite(id, auth.user.id, body.isPublic);
+  const res = await copyFavorite(id, auth.user.id, body.isPublic, auth.user.role);
   if (!res.ok) return favoriteFail(res.reason);
 
   return apiOk({

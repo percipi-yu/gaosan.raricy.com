@@ -366,7 +366,7 @@ describe('createBlog', () => {
       description: 'D',
       content: 'C',
       categoryId: null,
-      visibility: 'internal',
+      visibility: 'core',
     });
     expect(id).toMatch(UUID_V4);
   });
@@ -379,7 +379,7 @@ describe('createBlog', () => {
       description: '我的摘要',
       content: '# 正文\n\n内容',
       categoryId: cat.id,
-      visibility: 'internal',
+      visibility: 'core',
     });
 
     const blog = await prisma.blog.findUnique({ where: { id } });
@@ -397,7 +397,7 @@ describe('createBlog', () => {
 
   it('新文章的默认值：ignore=false / isFeatured=false / 各计数为 0', async () => {
     const u = await makeUser();
-    const id = await createBlog(u.id, { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'internal' });
+    const id = await createBlog(u.id, { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'core' });
     const blog = await prisma.blog.findUnique({ where: { id } });
     expect(blog!.ignore, '新文章不能是软删除态').toBe(false);
     expect(blog!.isFeatured, '精选只能由管理员后置设置').toBe(false);
@@ -408,7 +408,7 @@ describe('createBlog', () => {
 
   it('categoryId 为 null → 落库为未分类', async () => {
     const u = await makeUser();
-    const id = await createBlog(u.id, { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'internal' });
+    const id = await createBlog(u.id, { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'core' });
     const blog = await prisma.blog.findUnique({ where: { id } });
     expect(blog!.categoryId).toBeNull();
   });
@@ -416,7 +416,7 @@ describe('createBlog', () => {
   it('作者不存在 → 整体失败，不留下孤儿正文（事务原子性）', async () => {
     const before = await prisma.blogContent.count();
     await expect(
-      createBlog('no-such-user', { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'internal' })
+      createBlog('no-such-user', { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'core' })
     ).rejects.toThrow();
     expect(await prisma.blogContent.count(), '写 blogs 失败时 blog_contents 不能有残留').toBe(before);
     expect(await prisma.blog.count()).toBe(0);
@@ -424,7 +424,7 @@ describe('createBlog', () => {
 
   it('刚创建的文章当天即计入日限额', async () => {
     const u = await makeUser();
-    await createBlog(u.id, { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'internal' });
+    await createBlog(u.id, { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'core' });
     expect(await countBlogsToday(u.id)).toBe(1);
   });
 });
@@ -439,7 +439,7 @@ describe('updateBlog / hasChanges 语义与落库', () => {
     const u = await makeUser();
     const cat = await makeCategory({ name: '技术' });
     const b = await makeBlog({ authorId: u.id, title: 'T', description: 'D', content: 'C', categoryId: cat.id });
-    const r = await updateBlog(b.id, { title: 'T', description: 'D', content: 'C', categoryId: cat.id, visibility: 'internal' }, b.authorId);
+    const r = await updateBlog(b.id, { title: 'T', description: 'D', content: 'C', categoryId: cat.id, visibility: 'core' }, b.authorId);
     expect(r.hasChanges).toBe(false);
     expect(r.changesDetail).toEqual([]);
   });
@@ -447,7 +447,7 @@ describe('updateBlog / hasChanges 语义与落库', () => {
   it('未分类 → 未分类（都是 null）不算变更', async () => {
     const u = await makeUser();
     const b = await makeBlog({ authorId: u.id, title: 'T', description: 'D', content: 'C', categoryId: null });
-    const r = await updateBlog(b.id, { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'internal' }, b.authorId);
+    const r = await updateBlog(b.id, { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'core' }, b.authorId);
     expect(r.hasChanges, 'null === null 不应被判成栏目变化').toBe(false);
   });
 
@@ -455,7 +455,7 @@ describe('updateBlog / hasChanges 语义与落库', () => {
     const u = await makeUser();
     const original = new Date('2026-01-01T12:00:00.000Z');
     const b = await makeBlog({ authorId: u.id, title: 'T', description: 'D', content: 'C', createdAt: original, contentUpdatedAt: original });
-    const result = await updateBlog(b.id, { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'internal' }, b.authorId);
+    const result = await updateBlog(b.id, { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'core' }, b.authorId);
     const after = await prisma.blog.findUnique({ where: { id: b.id } });
     const content = await prisma.blogContent.findUnique({ where: { blogId: b.id } });
     expect(result.hasChanges).toBe(false);
@@ -469,7 +469,7 @@ describe('updateBlog / hasChanges 语义与落库', () => {
     const original = new Date('2026-01-01T12:00:00.000Z');
     const b = await makeBlog({ authorId: u.id, title: 'T', description: 'D', content: 'C', createdAt: original, contentUpdatedAt: original });
     const category = await makeCategory();
-    const data = { title: 'T', description: 'D', content: 'C', categoryId: null as number | null, visibility: 'internal' as const };
+    const data = { title: 'T', description: 'D', content: 'C', categoryId: null as number | null, visibility: 'core' as const };
     if (field === 'categoryId') data.categoryId = category.id;
     else data[field] = '真正改过';
     const before = nowForDb();
@@ -501,7 +501,7 @@ describe('updateBlog / hasChanges 语义与落库', () => {
     const u = await makeUser();
     const published = new Date('2026-01-01T12:00:00.000Z');
     await prisma.blog.create({ data: { id: 'missing-empty-content', authorId: u.id, title: 'T', description: 'D', createdAt: published } });
-    const data = { title: 'T', description: 'D', content: '', categoryId: null, visibility: 'internal' as const };
+    const data = { title: 'T', description: 'D', content: '', categoryId: null, visibility: 'core' as const };
     await updateBlog('missing-empty-content', data, u.id);
     expect((await prisma.blogContent.findUnique({ where: { blogId: 'missing-empty-content' } }))!.updatedAt).toEqual(published);
 
@@ -514,7 +514,7 @@ describe('updateBlog / hasChanges 语义与落库', () => {
     const u = await makeUser();
     const cat = await makeCategory({ name: '技术' });
     const b = await makeBlog({ authorId: u.id, title: '旧', description: '旧摘要', content: '旧正文' });
-    await updateBlog(b.id, { title: '新', description: '新摘要', content: '新正文', categoryId: cat.id, visibility: 'internal' }, b.authorId);
+    await updateBlog(b.id, { title: '新', description: '新摘要', content: '新正文', categoryId: cat.id, visibility: 'core' }, b.authorId);
 
     const blog = await prisma.blog.findUnique({ where: { id: b.id } });
     expect(blog!.title).toBe('新');
@@ -526,7 +526,7 @@ describe('updateBlog / hasChanges 语义与落库', () => {
   });
 
   it('文章不存在 → { hasChanges: false, changesDetail: [] }', async () => {
-    const r = await updateBlog('no-such-blog', { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'internal' }, 'placeholder-actor');
+    const r = await updateBlog('no-such-blog', { title: 'T', description: 'D', content: 'C', categoryId: null, visibility: 'core' }, 'placeholder-actor');
     expect(r).toEqual({ hasChanges: false, changesDetail: [] });
   });
 
@@ -539,7 +539,7 @@ describe('updateBlog / hasChanges 语义与落库', () => {
     // actor 传**真实**的 u.id 而不是占位串：这条用例今天恰好不写可见性日志（档位没变），
     // 但哪天有人给它换个 visibility，占位串就会撞 blog_visibility_logs 的外键 ——
     // 报错会指向「插入失败」，而根因是「测试里用了个不存在的 actor」。
-    const r = await updateBlog('orphan-blog', { title: 'T', description: 'D', content: '新正文', categoryId: null, visibility: 'internal' }, u.id);
+    const r = await updateBlog('orphan-blog', { title: 'T', description: 'D', content: '新正文', categoryId: null, visibility: 'core' }, u.id);
     expect(r.hasChanges, '旧正文视为空串，与新正文不同 → 应记一条变更').toBe(true);
     expect(r.changesDetail).toHaveLength(1);
 
@@ -558,7 +558,7 @@ describe('listBlogs / 软删除过滤', () => {
     await makeBlog({ authorId: u.id, title: '正常', ignore: false });
     await makeBlog({ authorId: u.id, title: '已删', ignore: true });
 
-    const r = await listBlogs({});
+    const r = await listBlogs({ viewerRole: 'owner',});
     expect(r.blogs.map((b) => b.title), '软删除的文章绝不能出现在列表').toEqual(['正常']);
     expect(r.total, 'total 也必须排除软删除，否则分页页数会虚高').toBe(1);
   });
@@ -574,28 +574,28 @@ describe('listBlogs / 排序与分页', () => {
 
   it('默认按 createdAt 倒序；分页切片与 pages/hasPrev/hasNext 正确（含超末页与空结果兜底）', async () => {
     const u = await makeUser();
-    expect((await listBlogs({})).pages, '空结果时 pages 兜底为 1（不能是 0，否则前端分页器会崩）').toBe(1);
+    expect((await listBlogs({ viewerRole: 'owner',})).pages, '空结果时 pages 兜底为 1（不能是 0，否则前端分页器会崩）').toBe(1);
     await seed(5, u.id);
-    expect((await listBlogs({})).blogs.map((b) => b.title), '默认最新在前').toEqual(['b4', 'b3', 'b2', 'b1', 'b0']);
+    expect((await listBlogs({ viewerRole: 'owner',})).blogs.map((b) => b.title), '默认最新在前').toEqual(['b4', 'b3', 'b2', 'b1', 'b0']);
 
-    const p1 = await listBlogs({ page: 1, perPage: 2 });
+    const p1 = await listBlogs({ viewerRole: 'owner', page: 1, perPage: 2 });
     expect(p1.blogs.map((b) => b.title)).toEqual(['b4', 'b3']);
     expect(p1.total).toBe(5);
     expect(p1.pages, 'ceil(5/2)=3').toBe(3);
     expect(p1.hasPrev).toBe(false);
     expect(p1.hasNext).toBe(true);
 
-    const p2 = await listBlogs({ page: 2, perPage: 2 });
+    const p2 = await listBlogs({ viewerRole: 'owner', page: 2, perPage: 2 });
     expect(p2.blogs.map((b) => b.title)).toEqual(['b2', 'b1']);
     expect(p2.hasPrev).toBe(true);
     expect(p2.hasNext).toBe(true);
 
-    const p3 = await listBlogs({ page: 3, perPage: 2 });
+    const p3 = await listBlogs({ viewerRole: 'owner', page: 3, perPage: 2 });
     expect(p3.blogs.map((b) => b.title), '末页只剩 1 条').toEqual(['b0']);
     expect(p3.hasPrev).toBe(true);
     expect(p3.hasNext).toBe(false);
 
-    const beyond = await listBlogs({ page: 99, perPage: 2 });
+    const beyond = await listBlogs({ viewerRole: 'owner', page: 99, perPage: 2 });
     expect(beyond.blogs).toEqual([]);
     expect(beyond.total).toBe(5);
     expect(beyond.pages).toBe(3);
@@ -606,11 +606,11 @@ describe('listBlogs / 排序与分页', () => {
     // 防「?perPage=100000 拖库」和「?page=0 负 skip 报错」
     const u = await makeUser();
     await seed(3, u.id);
-    expect((await listBlogs({ page: 0 })).page).toBe(1);
-    expect((await listBlogs({ page: -5 })).page).toBe(1);
-    expect((await listBlogs({ perPage: 9999 })).perPage).toBe(200);
-    expect((await listBlogs({ perPage: 0 })).perPage).toBe(1);
-    expect((await listBlogs({})).perPage, '默认每页 200').toBe(200);
+    expect((await listBlogs({ viewerRole: 'owner', page: 0 })).page).toBe(1);
+    expect((await listBlogs({ viewerRole: 'owner', page: -5 })).page).toBe(1);
+    expect((await listBlogs({ viewerRole: 'owner', perPage: 9999 })).perPage).toBe(200);
+    expect((await listBlogs({ viewerRole: 'owner', perPage: 0 })).perPage).toBe(1);
+    expect((await listBlogs({ viewerRole: 'owner',})).perPage, '默认每页 200').toBe(200);
   });
 });
 
@@ -645,13 +645,13 @@ describe('listBlogs / sort 参数（created=发布时间 / updated=最后编辑�
   it('默认 / created 按 createdAt 倒序；updated 按正文 updatedAt 倒序（可翻转、缺行排最后、同秒用 createdAt 次键）', async () => {
     const u = await makeUser();
     await seedReversed(u.id);
-    expect((await listBlogs({})).blogs.map((b) => b.title), '不传').toEqual(['u2', 'u1', 'u0']);
-    expect((await listBlogs({ sort: 'created' })).blogs.map((b) => b.title), '显式 created').toEqual([
+    expect((await listBlogs({ viewerRole: 'owner',})).blogs.map((b) => b.title), '不传').toEqual(['u2', 'u1', 'u0']);
+    expect((await listBlogs({ viewerRole: 'owner', sort: 'created' })).blogs.map((b) => b.title), '显式 created').toEqual([
       'u2',
       'u1',
       'u0',
     ]);
-    expect((await listBlogs({ sort: 'updated' })).blogs.map((b) => b.title), 'updated 序可跨 created 翻转').toEqual([
+    expect((await listBlogs({ viewerRole: 'owner', sort: 'updated' })).blogs.map((b) => b.title), 'updated 序可跨 created 翻转').toEqual([
       'u0',
       'u1',
       'u2',
@@ -666,14 +666,14 @@ describe('listBlogs / sort 参数（created=发布时间 / updated=最后编辑�
     });
     await prisma.blogContent.delete({ where: { blogId: missing.id } });
     expect(
-      (await listBlogs({ sort: 'updated' })).blogs.map((b) => b.title),
+      (await listBlogs({ viewerRole: 'owner', sort: 'updated' })).blogs.map((b) => b.title),
       '缺正文行的文章排最后，而不是被 SQL 静默吞掉'
     ).toEqual(['u0', 'u1', 'u2', '缺content']);
 
     // updatedAt 同秒 → createdAt 作次键，顺序确定不 flaky
     await makeBlog({ authorId: u.id, title: '早发', createdAt: new Date(2026, 0, 1), contentUpdatedAt: new Date(2026, 5, 1, 12, 0, 0) });
     await makeBlog({ authorId: u.id, title: '晚发', createdAt: new Date(2026, 1, 1), contentUpdatedAt: new Date(2026, 5, 1, 12, 0, 0) });
-    const tied = (await listBlogs({ sort: 'updated' })).blogs.map((b) => b.title);
+    const tied = (await listBlogs({ viewerRole: 'owner', sort: 'updated' })).blogs.map((b) => b.title);
     expect(tied.indexOf('晚发'), '同秒时发布更晚的在前').toBeLessThan(tied.indexOf('早发'));
   });
 });
@@ -701,7 +701,7 @@ describe('listBlogs / 分类过滤', () => {
     await makeBlog({ authorId: u.id, title: '技术文', categoryId: tech.id });
     await makeBlog({ authorId: u.id, title: '生活文', categoryId: life.id });
 
-    const r = await listBlogs({ categorySlug: 'tech' });
+    const r = await listBlogs({ viewerRole: 'owner', categorySlug: 'tech' });
     expect(r.blogs.map((b) => b.title)).toEqual(['技术文']);
     expect(r.total).toBe(1);
   });
@@ -713,7 +713,7 @@ describe('listBlogs / 分类过滤', () => {
     await makeBlog({ authorId: u.id, title: '父栏目文', categoryId: parent.id, createdAt: new Date(2026, 0, 2) });
     await makeBlog({ authorId: u.id, title: '子栏目文', categoryId: child.id, createdAt: new Date(2026, 0, 1) });
 
-    const r = await listBlogs({ categorySlug: 'tech' });
+    const r = await listBlogs({ viewerRole: 'owner', categorySlug: 'tech' });
     expect(r.blogs.map((b) => b.title), '点父栏目要能看到子栏目的文章').toEqual(['父栏目文', '子栏目文']);
   });
 
@@ -724,14 +724,14 @@ describe('listBlogs / 分类过滤', () => {
     await makeBlog({ authorId: u.id, title: '父栏目文', categoryId: parent.id });
     await makeBlog({ authorId: u.id, title: '子栏目文', categoryId: child.id });
 
-    const r = await listBlogs({ categorySlug: 'fe' });
+    const r = await listBlogs({ viewerRole: 'owner', categorySlug: 'fe' });
     expect(r.blogs.map((b) => b.title)).toEqual(['子栏目文']);
   });
 
   it('slug 不存在 → 空结果（而不是退化成返回全部）', async () => {
     const u = await makeUser();
     await makeBlog({ authorId: u.id, title: '文章' });
-    const r = await listBlogs({ categorySlug: 'no-such-slug' });
+    const r = await listBlogs({ viewerRole: 'owner', categorySlug: 'no-such-slug' });
     expect(r.blogs, '拼错 slug 绝不能泄露全站文章').toEqual([]);
     expect(r.total).toBe(0);
   });
@@ -741,7 +741,7 @@ describe('listBlogs / 分类过滤', () => {
     const tech = await makeCategory({ slug: 'tech' });
     await makeBlog({ authorId: u.id, title: '正常', categoryId: tech.id });
     await makeBlog({ authorId: u.id, title: '已删', categoryId: tech.id, ignore: true });
-    const r = await listBlogs({ categorySlug: 'tech' });
+    const r = await listBlogs({ viewerRole: 'owner', categorySlug: 'tech' });
     expect(r.blogs.map((b) => b.title)).toEqual(['正常']);
   });
 
@@ -750,7 +750,7 @@ describe('listBlogs / 分类过滤', () => {
     const u = await makeUser();
     const dead = await makeCategory({ slug: 'dead', isActive: false });
     await makeBlog({ authorId: u.id, title: '停用栏目下的文章', categoryId: dead.id });
-    const r = await listBlogs({ categorySlug: 'dead' });
+    const r = await listBlogs({ viewerRole: 'owner', categorySlug: 'dead' });
     expect(r.blogs, '停用栏目下的文章不该能通过 slug 直接访问').toEqual([]);
   });
 
@@ -762,7 +762,7 @@ describe('listBlogs / 分类过滤', () => {
     await makeBlog({ authorId: u.id, title: '停用子栏目文', categoryId: deadChild.id });
     await makeBlog({ authorId: u.id, title: '正常子栏目文', categoryId: liveChild.id });
 
-    const r = await listBlogs({ categorySlug: 'p' });
+    const r = await listBlogs({ viewerRole: 'owner', categorySlug: 'p' });
     expect(r.blogs.map((b) => b.title)).toEqual(['正常子栏目文']);
   });
 });
@@ -775,7 +775,7 @@ describe('listBlogs / 「全部文章」的 excludeFromAll 排除', () => {
     await makeBlog({ authorId: u.id, title: '隐藏分类文', categoryId: hidden.id });
     await makeBlog({ authorId: u.id, title: '正常文', categoryId: normal.id });
 
-    const r = await listBlogs({});
+    const r = await listBlogs({ viewerRole: 'owner',});
     expect(r.blogs.map((b) => b.title)).toEqual(['正常文']);
   });
 
@@ -783,7 +783,7 @@ describe('listBlogs / 「全部文章」的 excludeFromAll 排除', () => {
     const u = await makeUser();
     const hidden = await makeCategory({ slug: 'hidden', excludeFromAll: true });
     await makeBlog({ authorId: u.id, title: '隐藏分类文', categoryId: hidden.id });
-    const r = await listBlogs({ categorySlug: 'hidden' });
+    const r = await listBlogs({ viewerRole: 'owner', categorySlug: 'hidden' });
     expect(r.blogs.map((b) => b.title), 'exclude_from_all 只影响「全部」聚合页').toEqual(['隐藏分类文']);
   });
 
@@ -799,7 +799,7 @@ describe('listBlogs / 「全部文章」的 excludeFromAll 排除', () => {
     await makeBlog({ authorId: u.id, title: '正常文', categoryId: normal.id, createdAt: new Date(2026, 0, 2) });
     await makeBlog({ authorId: u.id, title: '隐藏分类文', categoryId: hidden.id, createdAt: new Date(2026, 0, 1) });
 
-    const r = await listBlogs({});
+    const r = await listBlogs({ viewerRole: 'owner',});
     expect(
       r.blogs.map((b) => b.title),
       '未分类文章被 notIn 连坐滤掉 —— 首页会凭空少文章'
@@ -815,7 +815,7 @@ describe('listBlogs / 「全部文章」的 excludeFromAll 排除', () => {
     await makeBlog({ authorId: u.id, title: '子栏目文', categoryId: hiddenChild.id, createdAt: new Date(2026, 0, 2) });
     await makeBlog({ authorId: u.id, title: '正常文', categoryId: normal.id, createdAt: new Date(2026, 0, 1) });
 
-    const r = await listBlogs({});
+    const r = await listBlogs({ viewerRole: 'owner',});
     expect(r.blogs.map((b) => b.title), '被排除栏目的子栏目文章漏了出来').toEqual(['正常文']);
   });
 
@@ -826,14 +826,14 @@ describe('listBlogs / 「全部文章」的 excludeFromAll 排除', () => {
     const a = await makeBlog({ authorId: u.id, title: '隐藏栏目的精选文', categoryId: hidden.id });
     await prisma.blog.update({ where: { id: a.id }, data: { isFeatured: true } });
 
-    const r = await listBlogs({ featured: true });
+    const r = await listBlogs({ viewerRole: 'owner', featured: true });
     expect(r.blogs, '精选页漏出了被排除栏目的文章').toEqual([]);
   });
 
   it('没有任何排除分类时，未分类文章正常出现', async () => {
     const u = await makeUser();
     await makeBlog({ authorId: u.id, title: '未分类文', categoryId: null });
-    const r = await listBlogs({});
+    const r = await listBlogs({ viewerRole: 'owner',});
     expect(r.blogs.map((b) => b.title)).toEqual(['未分类文']);
   });
 });
@@ -843,7 +843,7 @@ describe('listBlogs / 搜索与精选', () => {
     const u = await makeUser();
     await makeBlog({ authorId: u.id, title: 'Rust 入门' });
     await makeBlog({ authorId: u.id, title: 'Go 入门' });
-    const r = await listBlogs({ search: 'Rust' });
+    const r = await listBlogs({ viewerRole: 'owner', search: 'Rust' });
     expect(r.blogs.map((b) => b.title)).toEqual(['Rust 入门']);
   });
 
@@ -851,7 +851,7 @@ describe('listBlogs / 搜索与精选', () => {
     const u = await makeUser();
     await makeBlog({ authorId: u.id, title: 'A', description: '讲的是编译器' });
     await makeBlog({ authorId: u.id, title: 'B', description: '讲的是猫' });
-    const r = await listBlogs({ search: '编译器' });
+    const r = await listBlogs({ viewerRole: 'owner', search: '编译器' });
     expect(r.blogs.map((b) => b.title)).toEqual(['A']);
   });
 
@@ -860,15 +860,15 @@ describe('listBlogs / 搜索与精选', () => {
     const bob = await makeUser({ username: 'bob' });
     await makeBlog({ authorId: alice.id, title: 'Alice 的文章' });
     await makeBlog({ authorId: bob.id, title: 'Bob 的文章' });
-    const r = await listBlogs({ search: 'alice' });
+    const r = await listBlogs({ viewerRole: 'owner', search: 'alice' });
     expect(r.blogs.map((b) => b.title)).toEqual(['Alice 的文章']);
   });
 
   it('search 为空串/纯空白 → 视为不过滤', async () => {
     const u = await makeUser();
     await makeBlog({ authorId: u.id, title: 'A' });
-    expect((await listBlogs({ search: '' })).total).toBe(1);
-    expect((await listBlogs({ search: '   ' })).total, '纯空白不应过滤掉所有文章').toBe(1);
+    expect((await listBlogs({ viewerRole: 'owner', search: '' })).total).toBe(1);
+    expect((await listBlogs({ viewerRole: 'owner', search: '   ' })).total, '纯空白不应过滤掉所有文章').toBe(1);
   });
 
   // ── 按字段搜（searchFields）──────────────────────────────────────────────
@@ -879,8 +879,8 @@ describe('listBlogs / 搜索与精选', () => {
   it('searchFields 缺省不搜正文；显式含 content 才搜得到', async () => {
     const u = await makeUser();
     await makeBlog({ authorId: u.id, title: '标题无关', content: '正文里有恐龙化石' });
-    expect((await listBlogs({ search: '恐龙化石' })).total, '默认不该搜正文').toBe(0);
-    const r = await listBlogs({ search: '恐龙化石', searchFields: ALL_SEARCH_FIELDS });
+    expect((await listBlogs({ viewerRole: 'owner', search: '恐龙化石' })).total, '默认不该搜正文').toBe(0);
+    const r = await listBlogs({ viewerRole: 'owner', search: '恐龙化石', searchFields: ALL_SEARCH_FIELDS });
     expect(r.blogs.map((b) => b.title)).toEqual(['标题无关']);
   });
 
@@ -893,10 +893,10 @@ describe('listBlogs / 搜索与精选', () => {
       content: '正文里有恐龙化石',
     });
     // 钉住「按字段逐条 push」没写反 —— 只给 title 时，另外两个字段的命中都必须消失。
-    expect((await listBlogs({ search: '蜻蜓', searchFields: ['title'] })).total).toBe(0);
-    expect((await listBlogs({ search: '恐龙化石', searchFields: ['title'] })).total).toBe(0);
+    expect((await listBlogs({ viewerRole: 'owner', search: '蜻蜓', searchFields: ['title'] })).total).toBe(0);
+    expect((await listBlogs({ viewerRole: 'owner', search: '恐龙化石', searchFields: ['title'] })).total).toBe(0);
     // 对照：同一批数据，带上对应字段就搜得到（证明上面不是碰巧全空）
-    expect((await listBlogs({ search: '蜻蜓', searchFields: ['title', 'description'] })).total).toBe(1);
+    expect((await listBlogs({ viewerRole: 'owner', search: '蜻蜓', searchFields: ['title', 'description'] })).total).toBe(1);
   });
 
   it('searchFields 传空数组：回退默认字段集，不能变成「不过滤」', async () => {
@@ -905,7 +905,7 @@ describe('listBlogs / 搜索与精选', () => {
     await makeBlog({ authorId: u.id, title: '乙' });
     // Prisma 里 `OR: []` 等价于不过滤 → 会静默返回全站文章，看着像功能正常。
     // 回退默认后，「搜不到的词」仍然该是 0 条。
-    expect((await listBlogs({ search: '绝不存在的词zzz', searchFields: [] })).total).toBe(0);
+    expect((await listBlogs({ viewerRole: 'owner', search: '绝不存在的词zzz', searchFields: [] })).total).toBe(0);
   });
 
   it('searchFields 含 content：命中处给出正文片段，两侧带省略号且远短于全文', async () => {
@@ -915,7 +915,7 @@ describe('listBlogs / 搜索与精选', () => {
       title: 'T',
       content: `${'头'.repeat(200)}独特词${'尾'.repeat(200)}`,
     });
-    const r = await listBlogs({ search: '独特词', searchFields: ALL_SEARCH_FIELDS });
+    const r = await listBlogs({ viewerRole: 'owner', search: '独特词', searchFields: ALL_SEARCH_FIELDS });
     const snippet = r.blogs[0].snippet;
     expect(snippet).toBeTruthy();
     expect(snippet).toContain('独特词');
@@ -926,7 +926,7 @@ describe('listBlogs / 搜索与精选', () => {
   it('searchFields 含 content：大小写不敏感，且片段取得回来', async () => {
     const u = await makeUser();
     await makeBlog({ authorId: u.id, title: 'T', content: '讲了 Rust 所有权' });
-    const r = await listBlogs({ search: 'rust', searchFields: ALL_SEARCH_FIELDS });
+    const r = await listBlogs({ viewerRole: 'owner', search: 'rust', searchFields: ALL_SEARCH_FIELDS });
     expect(r.blogs).toHaveLength(1);
     // SQLite 的 LIKE 对 ASCII 不区分大小写 —— 若片段那边按原样找，就会「命中了
     // 但片段是 null」，而且不报错。这条钉住两侧口径一致。
@@ -936,7 +936,7 @@ describe('listBlogs / 搜索与精选', () => {
   it('searchFields 含 content：只命中标题/简介的文章不给正文片段', async () => {
     const u = await makeUser();
     await makeBlog({ authorId: u.id, title: '量子纠缠导论', content: '与关键词无关的正文' });
-    const r = await listBlogs({ search: '量子纠缠', searchFields: ALL_SEARCH_FIELDS });
+    const r = await listBlogs({ viewerRole: 'owner', search: '量子纠缠', searchFields: ALL_SEARCH_FIELDS });
     expect(r.blogs.map((b) => b.title)).toEqual(['量子纠缠导论']);
     // 给 null 而不是「正文开头 N 字」—— 后者看着完全合理，却与命中点无关。
     expect(r.blogs[0].snippet, '标题命中不该顶出一段无关的正文开头').toBeNull();
@@ -948,7 +948,7 @@ describe('listBlogs / 搜索与精选', () => {
     // '%' 进了 Prisma 的 contains 就是 LIKE '%%%'，命中一切；但正文里并没有这个
     // 字符。此时必须给 null —— 拿「正文开头 N 字」冒充命中片段是这里最阴的错：
     // 不报错、没人会当 bug 报，所以只能靠这条断言钉住。
-    const r = await listBlogs({ search: '%', searchFields: ALL_SEARCH_FIELDS });
+    const r = await listBlogs({ viewerRole: 'owner', search: '%', searchFields: ALL_SEARCH_FIELDS });
     expect(r.blogs.length).toBeGreaterThan(0);
     expect(r.blogs.every((b) => b.snippet === null)).toBe(true);
   });
@@ -961,7 +961,7 @@ describe('listBlogs / 搜索与精选', () => {
     await prisma.blog.update({ where: { id: a.id }, data: { isFeatured: true } });
     await makeBlog({ authorId: u.id, title: '普通文', createdAt: new Date(2026, 0, 1) });
 
-    const r = await listBlogs({ featured: false });
+    const r = await listBlogs({ viewerRole: 'owner', featured: false });
     expect(r.blogs.map((b) => b.title), 'featured=false 退化成了不过滤').toEqual(['普通文']);
   });
 
@@ -971,8 +971,8 @@ describe('listBlogs / 搜索与精选', () => {
     await prisma.blog.update({ where: { id: a.id }, data: { isFeatured: true } });
     await makeBlog({ authorId: u.id, title: '普通文', createdAt: new Date(2026, 0, 1) });
 
-    expect((await listBlogs({ featured: true })).blogs.map((b) => b.title)).toEqual(['精选文']);
-    expect((await listBlogs({})).blogs.map((b) => b.title)).toEqual(['精选文', '普通文']);
+    expect((await listBlogs({ viewerRole: 'owner', featured: true })).blogs.map((b) => b.title)).toEqual(['精选文']);
+    expect((await listBlogs({ viewerRole: 'owner',})).blogs.map((b) => b.title)).toEqual(['精选文', '普通文']);
   });
 });
 
@@ -1340,7 +1340,7 @@ describe('listBlogs / 专注屏蔽过滤', () => {
 
   it('传入展开后的根 + 子 id：两者文章全滤，其余保留', async () => {
     const { bRoot, bChild, bNormal, bUncat, hiddenIds } = await seedFocusFixture();
-    const r = await listBlogs({ focusHiddenCategoryIds: hiddenIds });
+    const r = await listBlogs({ viewerRole: 'owner', focusHiddenCategoryIds: hiddenIds });
     const ids = r.blogs.map((b) => b.id);
     expect(ids).not.toContain(bRoot.id);
     expect(ids).not.toContain(bChild.id);
@@ -1351,9 +1351,9 @@ describe('listBlogs / 专注屏蔽过滤', () => {
 
   it('缺省 / null / []：行为与旧版完全一致（回归护栏）', async () => {
     const { bRoot, bChild, bNormal, bUncat } = await seedFocusFixture();
-    const def = await listBlogs({});
-    const nullIds = await listBlogs({ focusHiddenCategoryIds: null });
-    const empty = await listBlogs({ focusHiddenCategoryIds: [] });
+    const def = await listBlogs({ viewerRole: 'owner',});
+    const nullIds = await listBlogs({ viewerRole: 'owner', focusHiddenCategoryIds: null });
+    const empty = await listBlogs({ viewerRole: 'owner', focusHiddenCategoryIds: [] });
     for (const r of [def, nullIds, empty]) {
       expect(r.total).toBe(4);
       for (const b of [bRoot, bChild, bNormal, bUncat]) {
@@ -1364,7 +1364,7 @@ describe('listBlogs / 专注屏蔽过滤', () => {
 
   it('★ 用户自选覆盖站长默认：传入正常栏目 id 时，站长标记的栏目反而照常列出', async () => {
     const { waterRoot, bRoot, normal, bNormal } = await seedFocusFixture();
-    const r = await listBlogs({ focusHiddenCategoryIds: [normal.id] });
+    const r = await listBlogs({ viewerRole: 'owner', focusHiddenCategoryIds: [normal.id] });
     const ids = r.blogs.map((b) => b.id);
     expect(ids, '屏蔽集合只认传入的 ids，不再自动套用 focusHidden 标记').not.toContain(bNormal.id);
     expect(ids).toContain(bRoot.id);
@@ -1373,12 +1373,12 @@ describe('listBlogs / 专注屏蔽过滤', () => {
 
   it('categorySlug 指向被屏蔽的根/子栏目 → 空列表；指向正常栏目不受影响', async () => {
     const { waterRoot, normal, bNormal, bRoot, hiddenIds } = await seedFocusFixture();
-    const rRoot = await listBlogs({ categorySlug: waterRoot.slug, focusHiddenCategoryIds: hiddenIds });
+    const rRoot = await listBlogs({ viewerRole: 'owner', categorySlug: waterRoot.slug, focusHiddenCategoryIds: hiddenIds });
     expect(rRoot.total).toBe(0);
-    const rNormal = await listBlogs({ categorySlug: normal.slug, focusHiddenCategoryIds: hiddenIds });
+    const rNormal = await listBlogs({ viewerRole: 'owner', categorySlug: normal.slug, focusHiddenCategoryIds: hiddenIds });
     expect(rNormal.blogs.map((b) => b.id)).toEqual([bNormal.id]);
     // 对照：不传屏蔽集合时水根栏目照常可见
-    const rOff = await listBlogs({ categorySlug: waterRoot.slug });
+    const rOff = await listBlogs({ viewerRole: 'owner', categorySlug: waterRoot.slug });
     expect(rOff.blogs.map((b) => b.id)).toContain(bRoot.id);
   });
 
@@ -1388,7 +1388,7 @@ describe('listBlogs / 专注屏蔽过滤', () => {
     const bFlag = await makeBlog({ title: '水贴精选', categoryId: flagged.id });
     await prisma.blog.update({ where: { id: bNormal.id }, data: { isFeatured: true } });
     await prisma.blog.update({ where: { id: bFlag.id }, data: { isFeatured: true } });
-    const r = await listBlogs({ featured: true, focusHiddenCategoryIds: [flagged.id] });
+    const r = await listBlogs({ viewerRole: 'owner', featured: true, focusHiddenCategoryIds: [flagged.id] });
     expect(r.blogs.map((b) => b.id)).toEqual([bNormal.id]);
     void normal;
   });
@@ -1397,7 +1397,7 @@ describe('listBlogs / 专注屏蔽过滤', () => {
     const { bChild, hiddenIds } = await seedFocusFixture();
     const normal2 = await makeCategory();
     const bHit = await makeBlog({ title: '水贴研究', categoryId: normal2.id });
-    const r = await listBlogs({ search: '水贴', focusHiddenCategoryIds: hiddenIds });
+    const r = await listBlogs({ viewerRole: 'owner', search: '水贴', focusHiddenCategoryIds: hiddenIds });
     const ids = r.blogs.map((b) => b.id);
     expect(ids).toContain(bHit.id);
     expect(ids).not.toContain(bChild.id);
@@ -1408,7 +1408,7 @@ describe('listBlogs / 专注屏蔽过滤', () => {
     const b = await makeBlog({ title: '停用水贴', categoryId: offRoot.id });
     const normal = await makeCategory();
     const bNormal = await makeBlog({ title: '正常', categoryId: normal.id });
-    const r = await listBlogs({ focusHiddenCategoryIds: [offRoot.id] });
+    const r = await listBlogs({ viewerRole: 'owner', focusHiddenCategoryIds: [offRoot.id] });
     expect(r.blogs.map((x) => x.id)).not.toContain(b.id);
     expect(r.blogs.map((x) => x.id)).toContain(bNormal.id);
   });
@@ -1418,7 +1418,7 @@ describe('listBlogs / 专注屏蔽过滤', () => {
     const both = await makeCategory({ excludeFromAll: true, focusHidden: true });
     await makeBlog({ title: '双重水贴', categoryId: both.id });
     const bUncat = await makeBlog({ title: '未分类' });
-    const r = await listBlogs({ focusHiddenCategoryIds: [both.id] });
+    const r = await listBlogs({ viewerRole: 'owner', focusHiddenCategoryIds: [both.id] });
     expect(r.blogs.map((x) => x.id)).toEqual([bUncat.id]);
     expect(r.total).toBe(1);
   });
@@ -1450,19 +1450,21 @@ describe('banActionMessage —— 剩余时间与库内时钟同口径', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('可见性 / 常量与解析', () => {
-  it('三个白名单数组钉死（加第四档时这三条会一起红，那正是要的）', () => {
-    expect([...BLOG_VISIBILITIES]).toEqual(['internal', 'link', 'public']);
+  it('白名单数组钉死（加减档时这几条会一起红，那正是要的）', () => {
+    // 本站是**角色维度三档 + link**（迁移 48 把 internal/link 改写成 core；
+    // 2026-11 又把 link 作为「凭链接可读」加回来，见 src/lib/visibility.ts）。
+    expect([...BLOG_VISIBILITIES]).toEqual(['link', 'volunteer', 'core', 'public']);
     expect(
       [...EXTERNAL_VISIBILITIES],
-      'link 也读得到 —— 它与 public 的差别在列举与索引'
-    ).toEqual(['link', 'public']);
+      '只有 public 对外可见 —— 「core 以上」要登录，link 不进任何索引'
+    ).toEqual(['public']);
     expect([...INDEXABLE_VISIBILITIES], '只有 public 进 sitemap').toEqual(['public']);
   });
 
   it('parseVisibility：缺省 internal —— 旧客户端不带这个字段时不得改变对外状态', () => {
-    expect(parseVisibility(undefined)).toBe('internal');
-    expect(parseVisibility(null)).toBe('internal');
-    expect(parseVisibility('')).toBe('internal');
+    expect(parseVisibility(undefined)).toBe('core');
+    expect(parseVisibility(null)).toBe('core');
+    expect(parseVisibility('')).toBe('core');
   });
 
   it('parseVisibility：白名单内的原样返回', () => {
@@ -1483,8 +1485,8 @@ describe('可见性 / 常量与解析', () => {
     // 且错误信息里列着三个合法值（见 PATCH 路由的 `可选：…` 文案）。
     expect(parseVisibility('private'), '旧值必须落进「非白名单」那一支').toBeNull();
     // 顺带确认它**没有**被缺省规则吞掉：缺省只认 undefined / null / 空串
-    expect(parseVisibility(undefined)).toBe('internal');
-    expect(parseVisibility('')).toBe('internal');
+    expect(parseVisibility(undefined)).toBe('core');
+    expect(parseVisibility('')).toBe('core');
   });
 });
 
@@ -1501,26 +1503,42 @@ async function seedThreeVisibilities() {
 }
 
 describe('可见性 / getBlogDetail 的查看者矩阵', () => {
-  it('游客（viewer=null）：只有 link / public 读得到，internal 是 null', async () => {
+  // 本站的三档是**角色维度**（迁移 48）：volunteer / core / public。
+  // 与 raricy 的「core+ 全读」不同 —— 核心用户读不到「仅志愿者及以上」。
+  const asViewer = (role: string) => ({ id: `u-${role}`, isCore: role !== 'user', role });
+
+  it('游客（viewer=null）：只有 public 读得到，volunteer / core 都是 null', async () => {
     const { ids } = await seedThreeVisibilities();
-    expect(await getBlogDetail(ids.internal, null)).toBeNull();
-    expect((await getBlogDetail(ids.link, null))?.id).toBe(ids.link);
+    expect(await getBlogDetail(ids.volunteer, null)).toBeNull();
+    expect(await getBlogDetail(ids.core, null)).toBeNull();
     expect((await getBlogDetail(ids.public, null))?.id).toBe(ids.public);
   });
 
-  it('已登录但非 core：与游客**完全一致**（不该出现「匿名 200、登录的 role=user 403」）', async () => {
+  it('已登录但非 core（role=user）：与游客完全一致', async () => {
     const { ids } = await seedThreeVisibilities();
-    const plain = { id: 'u-plain', isCore: false };
-    expect(await getBlogDetail(ids.internal, plain)).toBeNull();
-    expect((await getBlogDetail(ids.link, plain))?.id).toBe(ids.link);
+    const plain = asViewer('user');
+    expect(await getBlogDetail(ids.volunteer, plain)).toBeNull();
+    expect(await getBlogDetail(ids.core, plain)).toBeNull();
     expect((await getBlogDetail(ids.public, plain))?.id).toBe(ids.public);
   });
 
-  it('core+：三档全读得到 —— 这一列对 core 不生效', async () => {
+  it('核心用户：core 与 public 读得到，volunteer 读不到（这一档是他的上级）', async () => {
     const { ids } = await seedThreeVisibilities();
-    const core = { id: 'u-core', isCore: true };
-    for (const v of BLOG_VISIBILITIES) {
-      expect((await getBlogDetail(ids[v], core))?.id, `${v} 档 core 必须读得到`).toBe(ids[v]);
+    const core = asViewer('core');
+    expect(await getBlogDetail(ids.volunteer, core), 'volunteer 档核心用户必须读不到').toBeNull();
+    expect((await getBlogDetail(ids.core, core))?.id).toBe(ids.core);
+    expect((await getBlogDetail(ids.public, core))?.id).toBe(ids.public);
+  });
+
+  it('志愿者及以上：三档全读得到', async () => {
+    const { ids } = await seedThreeVisibilities();
+    for (const role of ['volunteer', 'admin', 'owner']) {
+      for (const v of BLOG_VISIBILITIES) {
+        expect(
+          (await getBlogDetail(ids[v], asViewer(role)))?.id,
+          `${role} 应读得到 ${v} 档`
+        ).toBe(ids[v]);
+      }
     }
   });
 
@@ -1528,48 +1546,48 @@ describe('可见性 / getBlogDetail 的查看者矩阵', () => {
     const { ids } = await seedThreeVisibilities();
     await prisma.blog.update({ where: { id: ids.public }, data: { ignore: true } });
     expect(await getBlogDetail(ids.public, null)).toBeNull();
-    expect(await getBlogDetail(ids.public, { id: 'u-core', isCore: true })).toBeNull();
+    expect(await getBlogDetail(ids.public, asViewer('owner'))).toBeNull();
   });
 });
 
 describe('可见性 / 对外出口', () => {
-  it('getExternallyVisibleBlog：link / public 拿得到；internal / 不存在 / 软删都是 null（三者同形）', async () => {
+  it('getExternallyVisibleBlog：只有 public 拿得到；volunteer / core / 不存在 / 软删都是 null（同形）', async () => {
     const author = await makeUser({ role: 'core' });
     const mk = async (v: string) => {
       const b = await makeBlog({ authorId: author.id });
       await prisma.blog.update({ where: { id: b.id }, data: { visibility: v } });
       return b.id;
     };
-    const priv = await mk('internal');
-    const link = await mk('link');
+    const coreTier = await mk('core');
+    const volunteerTier = await mk('volunteer');
     const pub = await mk('public');
     const gone = await mk('public');
     await prisma.blog.update({ where: { id: gone }, data: { ignore: true } });
 
-    expect(await getExternallyVisibleBlog(priv)).toBeNull();
+    expect(await getExternallyVisibleBlog(coreTier)).toBeNull();
+    expect(await getExternallyVisibleBlog(volunteerTier)).toBeNull();
     expect(await getExternallyVisibleBlog('no-such-id')).toBeNull();
     expect(await getExternallyVisibleBlog(gone)).toBeNull();
-    expect((await getExternallyVisibleBlog(link))?.id).toBe(link);
     expect((await getExternallyVisibleBlog(pub))?.id).toBe(pub);
   });
 
-  it('listIndexableBlogs：**只**出 public —— link 读得到但不许被列举', async () => {
+  it('listIndexableBlogs：**只**出 public —— 角色档一律不许被列举', async () => {
     const author = await makeUser({ role: 'core' });
     const mk = async (v: string, ignore = false) => {
       const b = await makeBlog({ authorId: author.id });
       await prisma.blog.update({ where: { id: b.id }, data: { visibility: v, ignore } });
       return b.id;
     };
-    const priv = await mk('internal');
-    const link = await mk('link');
+    const coreTier = await mk('core');
+    const volunteerTier = await mk('volunteer');
     const pub = await mk('public');
     const deleted = await mk('public', true);
 
     const rows = await listIndexableBlogs();
     const ids = rows.map((r) => r.id);
     expect(ids).toContain(pub);
-    expect(ids, 'link 不该被列举').not.toContain(link);
-    expect(ids, 'internal 不该被列举').not.toContain(priv);
+    expect(ids, 'volunteer 不该被列举').not.toContain(volunteerTier);
+    expect(ids, 'core 不该被列举').not.toContain(coreTier);
     expect(ids, '软删的不该被列举').not.toContain(deleted);
     // lastModified 取正文的 updatedAt（没有正文行时回落 createdAt）
     expect(rows.find((r) => r.id === pub)?.updatedAt).toBeInstanceOf(Date);
@@ -1589,8 +1607,8 @@ describe('可见性 / listPublicBlogs —— 对外列表的唯一出口', () =>
 
   it('只出 public：link 与 internal 都不出现（link 读得到，但不许被列举）', async () => {
     const author = await makeUser({ role: 'core' });
-    const priv = await mkBlog('internal', { authorId: author.id, title: '甲的私密' });
-    const link = await mkBlog('link', { authorId: author.id, title: '甲的持链' });
+    const priv = await mkBlog('core', { authorId: author.id, title: '甲的私密' });
+    const link = await mkBlog('volunteer', { authorId: author.id, title: '甲的持链' });
     const pub = await mkBlog('public', { authorId: author.id, title: '甲的公开' });
 
     const ids = (await listPublicBlogs({ perPage: 50 })).blogs.map((b) => b.id);
@@ -1615,8 +1633,8 @@ describe('可见性 / listPublicBlogs —— 对外列表的唯一出口', () =>
     const noisy = await makeCategory({ excludeFromAll: true });
     const hidden = await makeCategory({ focusHidden: true });
 
-    await mkBlog('internal', { authorId: author.id, categoryId: plain.id });
-    await mkBlog('link', { authorId: author.id, categoryId: plain.id });
+    await mkBlog('core', { authorId: author.id, categoryId: plain.id });
+    await mkBlog('volunteer', { authorId: author.id, categoryId: plain.id });
     await mkBlog('public', { authorId: author.id, categoryId: plain.id });
     await mkBlog('public', { authorId: author.id, categoryId: null });
     await mkBlog('public', { authorId: author.id, categoryId: noisy.id });
@@ -1733,7 +1751,7 @@ describe('可见性 / listPublicCategoryFacets —— 侧栏剪枝的数据源',
     const used = await makeCategory();
     const onlyPrivate = await makeCategory();
     await mkBlog('public', { authorId: author.id, categoryId: used.id });
-    await mkBlog('internal', { authorId: author.id, categoryId: onlyPrivate.id });
+    await mkBlog('core', { authorId: author.id, categoryId: onlyPrivate.id });
 
     const facets = await listPublicCategoryFacets();
     expect(facets.has(used.id)).toBe(true);
@@ -1784,7 +1802,7 @@ describe('可见性 / 写路径落库与变更明细', () => {
       description: 'D',
       content: 'C',
       categoryId: null,
-      visibility: 'internal',
+      visibility: 'core',
     }, b.authorId);
     expect(r.hasChanges).toBe(false);
     expect(r.changesDetail).toEqual([]);
@@ -1801,14 +1819,14 @@ describe('可见性 / 变更记账（blog_visibility_logs）', () => {
 
     const logs = await prisma.blogVisibilityLog.findMany({ where: { blogId: b.id } });
     expect(logs, '一次变更一行').toHaveLength(1);
-    expect(logs[0]).toMatchObject({ fromValue: 'internal', toValue: 'public', actorId: u.id });
+    expect(logs[0]).toMatchObject({ fromValue: 'core', toValue: 'public', actorId: u.id });
     expect(logs[0].createdAt).toBeInstanceOf(Date);
   });
 
   it('档位没变 → **不记账**（幂等调用不该留噪音）', async () => {
     const u = await makeUser({ role: 'core' });
     const b = await makeBlog({ authorId: u.id });
-    await setBlogVisibility(b.id, 'internal', u.id); // 本来就是 internal
+    await setBlogVisibility(b.id, 'core', u.id); // 本来就是 internal
     expect(await prisma.blogVisibilityLog.count({ where: { blogId: b.id } })).toBe(0);
   });
 
@@ -1817,30 +1835,31 @@ describe('可见性 / 变更记账（blog_visibility_logs）', () => {
     const b = await makeBlog({ authorId: u.id });
     const data = { title: 'T', description: 'D', content: 'C', categoryId: null };
 
-    await updateBlog(b.id, { ...data, visibility: 'internal' }, u.id); // 没变
+    await updateBlog(b.id, { ...data, visibility: 'core' }, u.id); // 没变
     expect(
       await prisma.blogVisibilityLog.count({ where: { blogId: b.id } }),
       '只改标题不该记账'
     ).toBe(0);
 
-    await updateBlog(b.id, { ...data, visibility: 'link' }, u.id);
+    await updateBlog(b.id, { ...data, visibility: 'volunteer' }, u.id);
     const logs = await prisma.blogVisibilityLog.findMany({ where: { blogId: b.id } });
     expect(logs).toHaveLength(1);
-    expect(logs[0]).toMatchObject({ fromValue: 'internal', toValue: 'link', actorId: u.id });
+    expect(logs[0]).toMatchObject({ fromValue: 'core', toValue: 'volunteer', actorId: u.id });
   });
 
   it('来回改三次 → 三行；listBlogVisibilityLogs **最新在前**', async () => {
     const u = await makeUser({ role: 'core' });
     const b = await makeBlog({ authorId: u.id });
-    await setBlogVisibility(b.id, 'link', u.id);
+    await setBlogVisibility(b.id, 'volunteer', u.id);
     await setBlogVisibility(b.id, 'public', u.id);
-    await setBlogVisibility(b.id, 'internal', u.id);
+    await setBlogVisibility(b.id, 'core', u.id);
 
     const logs = await listBlogVisibilityLogs(b.id);
+    // 起点是列默认档 core（本站角色维度三档），三次改动依次 volunteer → public → core。
     expect(logs.map((l) => `${l.from}->${l.to}`)).toEqual([
-      'public->internal',
-      'link->public',
-      'internal->link',
+      'public->core',
+      'volunteer->public',
+      'core->volunteer',
     ]);
     expect(logs[0].actor, 'actor 回人话（用户名），不是 uuid').toBe(u.username);
   });
@@ -1850,7 +1869,7 @@ describe('可见性 / 变更记账（blog_visibility_logs）', () => {
     const a = await makeBlog({ authorId: u.id });
     const other = await makeBlog({ authorId: u.id });
     await setBlogVisibility(a.id, 'public', u.id);
-    await setBlogVisibility(other.id, 'link', u.id);
+    await setBlogVisibility(other.id, 'volunteer', u.id);
 
     expect((await listBlogVisibilityLogs(a.id)).map((l) => l.to)).toEqual(['public']);
   });
@@ -1870,7 +1889,7 @@ describe('可见性 / 变更记账（blog_visibility_logs）', () => {
       where: { id: b.id },
       select: { visibility: true },
     });
-    expect(after?.visibility, '记账失败 ⇒ 档位必须原样回滚').toBe('internal');
+    expect(after?.visibility, '记账失败 ⇒ 档位必须原样回滚').toBe('core');
     expect(await prisma.blogVisibilityLog.count({ where: { blogId: b.id } })).toBe(0);
   });
 });
@@ -1879,7 +1898,7 @@ describe('可见性 / 管理端是结构性豁免，不需要 if (isAdmin)', () 
   it('listAdminBlogs 必须能列出 internal 文章', async () => {
     const u = await makeUser({ role: 'core' });
     const b = await makeBlog({ authorId: u.id, title: '站内文章' });
-    await prisma.blog.update({ where: { id: b.id }, data: { visibility: 'internal' } });
+    await prisma.blog.update({ where: { id: b.id }, data: { visibility: 'core' } });
 
     // 管理后台从不调用被可见性过滤的出口，所以「管理员能看见全部」是**结构性**的
     // —— 服务层里没有、也不该有 `if (isAdmin)` 分支。
@@ -1928,7 +1947,7 @@ describe('匿名评论开关：解析与落库', () => {
     const u = await makeUser({ role: 'core' });
     const id = await createBlog(u.id, {
       title: 'T', description: 'D', content: 'C',
-      categoryId: null, visibility: 'internal', allowAnonymousComments: false,
+      categoryId: null, visibility: 'core', allowAnonymousComments: false,
     });
     const row = await prisma.blog.findUnique({
       where: { id }, select: { allowAnonymousComments: true },
@@ -1940,7 +1959,7 @@ describe('匿名评论开关：解析与落库', () => {
     const u = await makeUser({ role: 'core' });
     const id = await createBlog(u.id, {
       title: 'T', description: 'D', content: 'C',
-      categoryId: null, visibility: 'internal',
+      categoryId: null, visibility: 'core',
     });
     const row = await prisma.blog.findUnique({
       where: { id }, select: { allowAnonymousComments: true },
@@ -1954,7 +1973,7 @@ describe('匿名评论开关：解析与落库', () => {
 
     const res = await updateBlog(blog.id, {
       title: blog.title, description: blog.description, content: '# hello',
-      categoryId: null, visibility: 'internal', allowAnonymousComments: false,
+      categoryId: null, visibility: 'core', allowAnonymousComments: false,
     }, u.id);
 
     expect(res.hasChanges).toBe(true);

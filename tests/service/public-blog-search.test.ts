@@ -8,8 +8,8 @@ beforeEach(resetDb);
 describe('公开正文索引', () => {
   it('中文单字、双字、短语与英文可检索，并提供上下文；只出 public', async () => {
     const pub = await makeBlog({ visibility:'public', content:'# 标题\n\n山间有风，Autumn sunshine。\n\n\x60\x60\x60js\nconst visibleCode = 3;\n\x60\x60\x60' });
-    await makeBlog({ visibility:'link', content:'山间有风 Autumn' });
-    await makeBlog({ visibility:'internal', content:'山间有风 Autumn' });
+    await makeBlog({ visibility:'volunteer', content:'山间有风 Autumn' });
+    await makeBlog({ visibility:'core', content:'山间有风 Autumn' });
     await makeBlog({ visibility:'public', ignore:true, content:'山间有风 Autumn' });
     for (const q of ['山','山间','山间有风','autumn','visibleCode']) {
       const r = await listPublicBlogs({ search:q });
@@ -44,7 +44,7 @@ describe('公开正文索引', () => {
     await updateBlog(id,{...data,content:'新的正文海风'},u.id);
     expect((await listPublicBlogs({search:'旧正文山风'})).total).toBe(0);
     expect((await listPublicBlogs({search:'新的正文海风'})).total).toBe(1);
-    for(const visibility of ['internal','link'] as const) {
+    for(const visibility of ['core','volunteer'] as const) {
       await setBlogVisibility(id,visibility,u.id);
       expect((await listPublicBlogs({search:'新的正文海风'})).total).toBe(0);
       await setBlogVisibility(id,'public',u.id);

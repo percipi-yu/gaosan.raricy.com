@@ -694,8 +694,8 @@ export async function createComment(input: CreateCommentInput): Promise<CreateCo
           objectType: 'blog',
           objectId: blogId,
           detail: pseudonym
-            ? `${who}评论了你的文章《${blogTitle}》`
-            : `你的文章《${blogTitle}》收到了新评论`,
+            ? `${who}评论了你的提问《${blogTitle}》`
+            : `你的提问《${blogTitle}》收到了新评论`,
         });
         notified.add(blogAuthorId);
       }

@@ -1,8 +1,12 @@
-import { toggleLike } from '@/lib/blog-service';
+import { blogViewerOf, canReadBlog, toggleLike } from '@/lib/blog-service';
 import { getCurrentUser, isCoreUser } from '@/lib/auth';
 import { apiErr } from '@/lib/format';
 
 // POST /api/blogs/:id/like — 点赞切换（需登录，内存限频）
+//
+// 【档位之外还要过可见性】给一篇自己读不到的文章点赞，等于给作者推一条「有人赞了你」的
+// 通知、并让自己的 id 出现在「点赞者」名单里 —— 那条缝同时泄露文章存在性与互动关系。
+// 判据复用 canReadBlog（读不到一律 404，与详情口同形）。
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return apiErr(401, '请先登录');
@@ -11,6 +15,8 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   if (!isCoreUser(user)) return apiErr(403, '需要核心用户权限');
 
   const { id } = await ctx.params;
+  if (!(await canReadBlog(id, blogViewerOf(user)))) return apiErr(404, '文章不存在');
+
   const res = await toggleLike(id, user.id);
 
   if ('rateLimited' in res) return apiErr(429, '操作过于频繁，请稍后再试');

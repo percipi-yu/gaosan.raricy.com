@@ -10,6 +10,7 @@ import {
   parseVisibility,
   listBlogVisibilityLogs,
   VISIBILITY_LABEL,
+  visibilityLabelOf,
 } from '@/lib/blog-service';
 import { ymd } from '@/lib/format';
 import { prisma } from '@/lib/db';
@@ -51,20 +52,25 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const user = await getCurrentUser();
-  const blog = await getBlogDetail(id, user ? { id: user.id, isCore: isCoreUser(user) } : null);
-  if (!blog) return { title: '文章 - Raricy.com' };
+  const blog = await getBlogDetail(
+    id,
+    user ? { id: user.id, isCore: isCoreUser(user), role: user.role } : null
+  );
+  if (!blog) return { title: '文章 - 高三：？' };
 
   const visibility = blog.visibility as string;
   const external = (EXTERNAL_VISIBILITIES as readonly string[]).includes(visibility);
   const indexable = (INDEXABLE_VISIBILITIES as readonly string[]).includes(visibility);
 
   return {
-    title: `${blog.title} - 聪明山`,
+    title: `${blog.title} - 高三：？`,
     description: blog.description || undefined,
-    // internal（只有 core+ 看得到）也发 noindex：成员视图同样不该被索引。
+    // 非 public 档（含 core / volunteer / link）一律 noindex：成员视图与「凭链接」
+    // 都不该被索引；只有 public 进 sitemap 与结构化数据。
     robots: indexable ? { index: true, follow: true } : { index: false, follow: false },
-    // 分享卡片只给**对外可见**的文章挂：internal 文章连 OG 图路由都是 404，
-    // 挂上去只会让抓取器白跑一趟。link 与 public 都挂 —— 差别在索引，不在能不能分享。
+    // 分享卡片只给**对外可见**的文章挂（EXTERNAL_VISIBILITIES，只有 public）：
+    // 其余档位连 OG 图路由都是 404，挂上去只会让抓取器白跑一趟；link 档更不能挂 ——
+    // 它的承诺是「不进任何索引」，而 OG 图是会被 CDN 与社交平台缓存的。
     ...(external
       ? {
           openGraph: {
@@ -72,7 +78,7 @@ export async function generateMetadata({
             title: blog.title,
             description: blog.description || undefined,
             url: `/blog/${blog.id}`,
-            siteName: '聪明山',
+            siteName: '高三：？',
             // 尺寸必须与 /api/og/blog/:id 的**实际字节**一致：逻辑 1200×630 按
             // density=144（2×）光栅化 → 2400×1260。声明 1200 却给 2400 的字节
             // 就是那种静默不一致。
@@ -97,15 +103,16 @@ export async function generateMetadata({
 // 视图。若按 visibility 分叉，「作者把文章设为公开」会顺手夺走他自己和全站的互动能力
 // —— 那会让人不敢用这个功能。对外视图是**访客的**视图，不是「公开文章的」视图。
 //
-// 【访客读不到时为什么不返回 404】internal 的语义是「仅站内 core+ 可见」（本站一直
-// 以来的样子），不是「不存在」。所以访客拿到登录页 —— 这对转型也是对的：告诉他
-// 「这是站内内容，登录可看」，而不是一个冷冰冰的 404。已登录但非 core 才 403。
+// 【访客读不到时为什么不返回 404】「仅核心用户及以上」「仅志愿者及以上」的语义是
+// 「档位够的站内成员可见」，不是「不存在」。所以访客拿到登录页 —— 这对转型也是对的：
+// 告诉他「这是站内内容，登录可看」，而不是一个冷冰冰的 404。已登录但档位不够才 403。
+// （「凭链接可读」不在这条路上：拿到链接的访客本来就能读，见 blog-service 的 readScopeWhere。）
 export default async function BlogDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await getCurrentUser();
   const isCore = isCoreUser(user);
 
-  const blog = await getBlogDetail(id, user ? { id: user.id, isCore } : null);
+  const blog = await getBlogDetail(id, user ? { id: user.id, isCore, role: user.role } : null);
   if (!blog) {
     // 不存在 / 已软删 / 档位不够 —— 三者对外同形，不区分（不确认存在性）。
     // ⚠️ 显式传 next：从站外直接点进来的访客没有同源 referer，不传的话
@@ -119,8 +126,8 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
   const isAuthor = !!user && user.id === blog.authorId;
 
   // 结构化数据只给 public 档 —— 与 generateMetadata 的 robots 同一个判据。
-  // link / internal 的页面本来就 noindex，挂 JSON-LD 没有意义（搜索引擎不会读它），
-  // 反而多一处要把可见性判对的地方。
+  // 其余档位（link / volunteer / core）的页面本来就 noindex，挂 JSON-LD 没有意义
+  // （搜索引擎不会读它），反而多一处要把可见性判对的地方。
   const indexable = (INDEXABLE_VISIBILITIES as readonly string[]).includes(blog.visibility);
 
   // 成员视图的查看者：与 `isCore` 同真值，但**是非空的 user** ——
@@ -158,7 +165,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
 
   // 剪贴板仅供成员读取；external 不取数，也不下发引用元数据。
 
-  // 「管理文章 → 设置可见性」里那句「上次变更」。只给**能改的人**取（作者 / 管理员）——
+  // 「管理提问 → 设置可见性」里那句「上次变更」。只给**能改的人**取（作者 / 管理员）——
   // 其余人白花一次查询。公开是不可逆的，所以这条信息的价值在「我什么时候放的」，
   // 而问这个问题的人只可能是要再动它的人。
   //
@@ -166,7 +173,9 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
   // 撞上全站禁用的 toLocale* / 本地 getter（见 db-time.ts 与 db-time-guard）。
   const visLog = isAdmin || isAuthor ? (await listBlogVisibilityLogs(blog.id, 1))[0] : undefined;
   const lastVisibilityChange = visLog
-    ? `${ymd(visLog.at) ?? ''} 由「${VISIBILITY_LABEL[visLog.from]}」改为「${VISIBILITY_LABEL[visLog.to]}」`
+    // 用 visibilityLabelOf 而不是直接查表：历史记录里躺着改名前的 internal / link，
+    // 直接 `VISIBILITY_LABEL[from]` 会渲染成 undefined。
+    ? `${ymd(visLog.at) ?? ''} 由「${visibilityLabelOf(visLog.from)}」改为「${visibilityLabelOf(visLog.to)}」`
     : null;
 
   // `.blog-content-container-container > .blog-content-container #userContentContainer`
@@ -228,7 +237,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
               author: blog.author?.username
                 ? { '@type': 'Person', name: blog.author.username }
                 : undefined,
-              publisher: { '@type': 'Organization', name: '聪明山' },
+              publisher: { '@type': 'Organization', name: '高三：？' },
               mainEntityOfPage: { '@type': 'WebPage', '@id': `${siteBaseUrl()}/blog/${blog.id}` },
               // 复用已有的分享卡片，不再为结构化数据单独渲染一张图（那是第二条出图管线）
               image: [`${siteBaseUrl()}/api/og/blog/${blog.id}`],
@@ -261,6 +270,15 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
               </div>
             </header>
 
+            {/* 「凭链接可读」的提示，只给作者：这一档**不进任何列表**，作者唯一的传播方式
+                就是复制地址栏里的链接 —— 不点明的话，他会以为文章没发出去。 */}
+            {isAuthor && blog.visibility === 'link' && (
+              <p className="blog-link-hint" role="note">
+                凭链接可读：把当前地址发给要看的人，只有拿到它的人能打开。它不会出现在
+                任何列表、搜索或管理后台里。
+              </p>
+            )}
+
             {/* 渲染路径由服务端 read-render 决定（reactive / unavailable），
                 data-content-renderer 是观测钩子。reactive 是唯一正文渲染路径。 */}
             {contentNode}
@@ -275,6 +293,9 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
             initialFishCount={blog.fishCount ?? 0}
             isAuth
             isCore
+            // 本站（高三：？）没有鱼干体系：不挂「投喂」与「投喂者名单」入口，
+            // 只留点赞 / 收藏 / 管理。写路径与名单组件仍保留（死代码）。
+            showFeed={false}
             initialLiked={!!likeRow && !likeRow.deleted}
             initialLikes={blog.likesCount ?? 0}
             canManage={isAdmin || isAuthor}
@@ -282,7 +303,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
             isAdminDelete={isAdmin && !isAuthor}
             // 列是 TEXT、没有 CHECK 约束，所以归一化到白名单再下发 —— 脏值不该让弹窗
             // 里三个选项一个都不选中。
-            initialVisibility={parseVisibility(blog.visibility) ?? 'internal'}
+            initialVisibility={parseVisibility(blog.visibility) ?? 'core'}
             lastVisibilityChange={lastVisibilityChange}
             initialFavorited={favorited}
           />
@@ -290,7 +311,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
 
         {member && (
           <CommentSection
-            blogId={blog.id}
+            target={{ kind: 'blog', id: blog.id }}
             currentUserId={member.id}
             isAdmin={isAdmin}
             canComment
@@ -312,7 +333,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
         {!member && (
           <div className="mt-3">
             <Link href="/explore" className="read-btn">
-              更多文章 →
+              更多提问 →
             </Link>
           </div>
         )}

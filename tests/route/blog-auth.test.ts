@@ -220,7 +220,7 @@ describe('博客 / 评论 / 表情的档位（15 个 core+ handler）', () => {
 // 这也正是 OG 路由**刻意不放在** `/api/blogs/[id]/og/` 的原因。
 //
 // 【它的判据与别处不同】没有会话档位，只有 **per-object 可见性**：任何人可请求，
-// 但只对 link / public 的文章返回 200。而「不存在」「已软删」「internal」三者
+// 但只对 public 的文章返回 200。而「不存在」「已软删」「core / volunteer」四者
 // **必须完全同形**（404 且响应体逐字相同）—— 差一个字就是个存在性探针：
 // 拿一批 id 挨个试，能筛出哪些是真实文章。
 
@@ -253,27 +253,31 @@ describe('对外读口：GET /api/og/blog/:id（分享卡片）', () => {
     expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(1000);
   });
 
-  it('link：匿名 200，但 X-Robots-Tag 为 noindex（读得到 ≠ 该被索引）', async () => {
-    const id = await seedBlogWith('link');
+  it('public：匿名 200，且**不加** noindex（可读且可被索引）', async () => {
+    // 本站只有 public 对外可读（旧 raricy 的 link 档「读得到但不许索引」已随迁移 48 退役），
+    // 所以「读得到 ≠ 该被索引」这个分叉在新词表里不存在 —— 档位与可索引性绑定在一起。
+    const id = await seedBlogWith('public');
     const res = await blogOgImage(url('/x'), ctx(id));
     expect(res.status).toBe(200);
-    expect(res.headers.get('x-robots-tag'), 'link 档的卡片不许被索引').toBe('noindex');
+    expect(res.headers.get('x-robots-tag'), 'public 档不该被加 noindex').not.toBe('noindex');
   });
 
-  it('internal / 软删 / 不存在：三者 404 且响应体**逐字相同**（不确认存在性）', async () => {
-    const priv = await seedBlogWith('internal');
+  it('core / volunteer / 软删 / 不存在：四者 404 且响应体**逐字相同**（不确认存在性）', async () => {
+    const coreTier = await seedBlogWith('core');
+    const volunteerTier = await seedBlogWith('volunteer');
     const gone = await seedBlogWith('public', true);
 
     const res = await Promise.all(
-      [priv, gone, 'no-such-blog-id'].map((id) => blogOgImage(url('/x'), ctx(id)))
+      [coreTier, volunteerTier, gone, 'no-such-blog-id'].map((id) => blogOgImage(url('/x'), ctx(id)))
     );
     for (const r of res) {
       expect(r.status).toBe(404);
       expect(r.headers.get('cache-control'), '404 不该被缓存').toBe('no-store');
     }
     const bodies = await Promise.all(res.map((r) => r.text()));
-    expect(bodies[1], '「已软删」与「不存在」必须同形').toBe(bodies[2]);
-    expect(bodies[0], '「internal」与「不存在」必须同形').toBe(bodies[2]);
+    expect(bodies[1], '「volunteer 档」与「不存在」必须同形').toBe(bodies[3]);
+    expect(bodies[2], '「已软删」与「不存在」必须同形').toBe(bodies[3]);
+    expect(bodies[0], '「core 档」与「不存在」必须同形').toBe(bodies[3]);
     expect(bodies[0], '不确认存在性：响应里不该带标题').not.toContain('OG 卡片标题');
   });
 
@@ -283,7 +287,7 @@ describe('对外读口：GET /api/og/blog/:id（分享卡片）', () => {
     for (const v of BLOG_VISIBILITIES) {
       const id = await seedBlogWith(v);
       const res = await blogOgImage(url('/x'), ctx(id));
-      const shouldRead = v === 'link' || v === 'public';
+      const shouldRead = v === 'public';
       expect(res.status, `${v} 档应${shouldRead ? '' : '不'}可读`).toBe(shouldRead ? 200 : 404);
     }
   });
@@ -319,7 +323,7 @@ describe('PATCH /api/blogs/:id —— 可见性只能由**作者本人**改', ()
       where: { id: b.id },
       select: { visibility: true },
     });
-    expect(row?.visibility, '403 之后库里不许有任何变化').toBe('internal');
+    expect(row?.visibility, '403 之后库里不许有任何变化').toBe('core');
   });
 
   it('作者本人可以改，回显新档位与 changed', async () => {
@@ -336,20 +340,20 @@ describe('PATCH /api/blogs/:id —— 可见性只能由**作者本人**改', ()
 
   it('本来就那一档 → changed=false（幂等不是错误）', async () => {
     const author = await makeUser({ role: 'core' });
-    const b = await makeBlog({ authorId: author.id }); // 默认 internal
+    const b = await makeBlog({ authorId: author.id }); // 默认 core
     await login(author.id);
-    const res = await patchVis(b.id, 'internal');
+    const res = await patchVis(b.id, 'core');
     expect(res.status).toBe(200);
     expect(((await res.json()) as { changed: boolean }).changed).toBe(false);
   });
 
-  it('非法档位 → 400，且**库里不变**（尤其不能被静默打回 internal）', async () => {
-    // 把 link 先立在那儿，再看这四次非法请求会不会把它冲掉 —— 若实现走了
-    // parseVisibility 的「空串/缺省 → internal」那条路，`''` 这一发就会让一篇
-    // 凭链接可读的文章从站外消失。
+  it('非法档位 → 400，且**库里不变**（尤其不能被静默打回 core）', async () => {
+    // 先把 public 立在那儿，再看这些非法请求会不会把它冲掉 —— 若实现走了
+    // parseVisibility 的「空串/缺省 → core」那条路，`''` 这一发就会让一篇
+    // 公开文章从站外消失。
     const author = await makeUser({ role: 'core' });
     const b = await makeBlog({ authorId: author.id });
-    await prisma.blog.update({ where: { id: b.id }, data: { visibility: 'link' } });
+    await prisma.blog.update({ where: { id: b.id }, data: { visibility: 'public' } });
     await login(author.id);
 
     for (const bad of ['pulbic', '', 'PUBLIC', 3, null]) {
@@ -361,7 +365,7 @@ describe('PATCH /api/blogs/:id —— 可见性只能由**作者本人**改', ()
       where: { id: b.id },
       select: { visibility: true },
     });
-    expect(row?.visibility, '五次非法请求要全部落空').toBe('link');
+    expect(row?.visibility, '五次非法请求要全部落空').toBe('public');
   });
 
   it('键集封闭：多传别的字段 → 400，且那个字段一个字都不生效', async () => {
@@ -380,7 +384,7 @@ describe('PATCH /api/blogs/:id —— 可见性只能由**作者本人**改', ()
       where: { id: b.id },
       select: { title: true, visibility: true },
     });
-    expect(row?.visibility).toBe('internal');
+    expect(row?.visibility).toBe('core');
     expect(row?.title, '多传的键不许生效').toBe('原标题');
   });
 

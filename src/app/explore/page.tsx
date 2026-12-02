@@ -89,10 +89,10 @@ export async function generateMetadata({
     // 而且搜索结果本来就 noindex，拼了也没用。
     //
     // 【标题与描述：刻意不提「公开」】见 h1 处的注释 —— 这一页对站外读者**就是**本站的
-    // 博客，不是「博客的公开切片」。写「公开文章」等于在标题栏里告诉每个访客
+    // 提问列表，不是「提问的公开切片」。写「公开文章」等于在标题栏里告诉每个访客
     // 「你看到的是个子集」。描述也自足，不写「作者选择公开的」那类对比句。
-    title: '博客 - 聪明山',
-    description: '聪明山的原创文章与思考分享。',
+    title: '提问 - 高三：？',
+    description: '高三：？的提问与答疑。',
     alternates: { canonical: self },
     robots: { index: indexable, follow: true },
   };
@@ -184,17 +184,17 @@ export default async function ExplorePage({
       <ScrollSnap mode="list" />
       <section className="blogs-hero">
         <div className="container">
-          {/* 【为什么这一页自称「博客」，而不是「公开文章」】
-              这一页对站外读者**就是本站的博客** —— h1 与副标题与站内 `/blog` 逐字相同
-              （那边是「博客 / 分享思考与见解」）。写「公开文章」等于在页面最显眼处告诉
+          {/* 【为什么这一页自称「提问」，而不是「公开提问」】
+              这一页对站外读者**就是本站的提问列表** —— h1 与副标题与站内 `/blog` 逐字相同
+              （那边也是「提问 / 尝试提出一个问题？」）。写「公开提问」等于在页面最显眼处告诉
               每个访客「你看到的是个子集，还有一半没给你看」：那既没有信息量，也不是
-              我们想让他关心的事。访客点顶栏「博客」进来看到「博客」，这条链是自洽的。
+              我们想让他关心的事。访客点顶栏「提问」进来看到「提问」，这条链是自洽的。
 
-              ⚠️ 别在这里加「（仅显示公开文章）」之类的补充说明，也别在空态里写
-              「还没有公开的文章」。要区分的是**这一页自己的两种空**（有没有搜索词），
+              ⚠️ 别在这里加「（仅显示公开提问）」之类的补充说明，也别在空态里写
+              「还没有公开的提问」。要区分的是**这一页自己的两种空**（有没有搜索词），
               不是「公开 / 非公开」——见下面 ExploreListSection 的空态分支。 */}
-          <h1>博客</h1>
-          <p>分享思考与见解</p>
+          <h1>提问</h1>
+          <p>尝试提出一个问题？</p>
         </div>
       </section>
 
@@ -205,7 +205,7 @@ export default async function ExplorePage({
               /explore 本身不实现 scope 参数，指到本页会变成点不动的死链。 */}
           <BlogPersonalSidebar
             user={viewer ? { id: viewer.id, username: viewer.username, frameUrl: frameUrlFor(viewer) } : null}
-            summary={viewer ? await getBlogDirectorySummary(viewer.id, focusHiddenCategoryIds) : null}
+            summary={viewer ? await getBlogDirectorySummary(viewer.id, focusHiddenCategoryIds, viewer.role) : null}
             basePath="/blog"
             showRanges={viewerCanOpenDirectory}
             showCreate={viewerCanOpenDirectory}
@@ -271,7 +271,7 @@ async function ExploreListSection({
   try { result = await pending; } catch { return <div className="no-blogs"><p role="alert">搜索暂时不可用，请稍后重试。</p></div>; }
   const notice = result.searchAvailability === 'metadata-only'
     ? '正文索引暂不可用，当前仅搜索标题、简介和作者。'
-    : result.searchAvailability === 'partial' ? '部分文章的正文暂不可检索。' : null;
+    : result.searchAvailability === 'partial' ? '部分提问的正文暂不可检索。' : null;
 
   if (result.blogs.length === 0) {
     return (
@@ -280,11 +280,11 @@ async function ExploreListSection({
         {/* 空态只说「这一页现在没有内容」，**不说**「没有**公开的**文章」—— 后者等于
             把「本站还有一半没给你看」明说出来（见 h1 处的注释）。
 
-            两种空要分开说：搜索无结果写成「这里还没有文章」，搜的人会以为自己搜错了
+            两种空要分开说：搜索无结果写成「这里还没有提问」，搜的人会以为自己搜错了
             地方。这与「限频提示不能写成没有结果」是同一条纪律的另一面 —— 文案必须
             指向真实原因。 */}
         {notice && <p role="status">{notice}</p>}
-        <p>{searching ? '没有找到匹配的文章' : '这里还没有文章'}</p>
+        <p>{searching ? '没有找到匹配的提问' : '这里还没有提问'}</p>
       </div>
     );
   }
@@ -334,7 +334,7 @@ async function ExploreListSection({
 /**
  * 搜索被限频时的提示。
  *
- * 【文案必须与「没有结果」可区分】写成空态那句「这里还没有文章」就是在说谎 —— 访客会
+ * 【文案必须与「没有结果」可区分】写成空态那句「这里还没有提问」就是在说谎 —— 访客会
  * 得出「没有搜到」的结论，而实际是请求压根没发出去。这种静默失效正是本仓库红线紧盯
  * 的那类错，所以宁可多一句解释。
  *

@@ -92,7 +92,7 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
   // 栏目改成**受控**：ariaLabel 由当前选中值派生，非受控时改选后视觉变了、读屏仍读旧栏目。
   // 提交仍走隐藏 input（name="category"），readFields 取的是它与渲染值一致的那一个。
   const [categoryValue, setCategoryValue] = useState(String(blog?.categoryId ?? ''));
-  const [visibilityValue, setVisibilityValue] = useState<BlogVisibility>(blog?.visibility ?? 'internal');
+  const [visibilityValue, setVisibilityValue] = useState<BlogVisibility>(blog?.visibility ?? 'core');
   const [previewAsVisitor, setPreviewAsVisitor] = useState(true);
   // 编辑态从**库里的**格式起步；新建态默认 markdown。显式写回请求体 ——
   // 省略 format 在 PUT 上是「这一列不动」而不是「打回默认档」，回写才与界面一致。
@@ -138,7 +138,7 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
     '选择栏目';
   const visibilityLabel =
     visibilityGroups[0].options.find((option) => option.value === visibilityValue)?.label ??
-    VISIBILITY_LABEL.internal;
+    VISIBILITY_LABEL.core;
 
 
   const editorRef = useRef<MarkdownEditorHandle>(null);
@@ -190,7 +190,7 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
    * 传的又是同一个字符串。集合里于是有两个匹配项 —— 规范规定这时 `namedItem`
    * 返回的是 RadioNodeList（不是元素），而它的 `.value` **恒为空串**。
    *
-   * 后果全是静默的：可见范围提交成 `''`（`parseVisibility('')` → `'internal'`），
+   * 后果全是静默的：可见范围提交成 `''`（`parseVisibility('')` → `'core'`），
    * 栏目同样成 `''`（服务端当未分类）。页面回 200、toast「保存成功」，作者以为
    * 改好了 —— 而一篇 public 文章只要从编辑页保存一次，就会被**悄悄收回站内**。
    * 2026-10 把这两格从原生 `<select>` 换成 ExpandSelect 时就是这么丢的
@@ -378,7 +378,7 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
         return;
       }
 
-      toast(isEdit ? '保存成功，正在返回...' : '上传成功！即将跳转到文章页面...', 'success');
+      toast(isEdit ? '保存成功，正在返回...' : '发布成功！即将跳转到提问页面...', 'success');
 
       // 延迟跳转：给用户一点时间看到提示。**这一段时间里还能继续改**，所以跳之前
       // 再核对一次 —— 否则「看着提示、顺手改了一个字」的那一段会随跳转一起消失。
@@ -431,7 +431,7 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
           role="alert"
         >
           <strong>
-            您已被禁言，无法{isEdit ? '编辑' : '发布新'}文章
+            您已被禁言，无法{isEdit ? '编辑' : '发起'}提问
           </strong>
           <p style={{ margin: '8px 0 4px' }}>
             <strong>原因：</strong>
@@ -520,7 +520,7 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
           />
           <span className="form-hint text-muted">{VISIBILITY_DESCRIPTION[visibilityValue]}</span>
           {visibilityValue === 'public' && <span className="form-hint text-muted">公开后可能被第三方保存，改回站内不会收回已有副本。</span>}
-          {visibilityValue !== 'internal' && <>
+          {visibilityValue === 'public' && <>
             <label className="form-check-label"><input type="checkbox" checked={previewAsVisitor} onChange={event => setPreviewAsVisitor(event.target.checked)} />访客视角预览</label>
             {previewAsVisitor && <span className="form-hint text-muted">访客不会展开剪贴板、投票和收藏夹引用；需要公开的文字请写入正文。</span>}
           </>}
@@ -567,7 +567,7 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
               initialSyntaxVersion={blog?.syntaxVersion ?? null}
               draftKey={isEdit ? undefined : DRAFT_KEY}
               format={format}
-              referenceMode={visibilityValue !== 'internal' && previewAsVisitor ? 'external' : 'expand'}
+              referenceMode={visibilityValue === 'public' && previewAsVisitor ? 'external' : 'expand'}
               onDraftFormatRestored={setFormat}
               // 导出件的文件名与 `<title>` 读的是**此刻**的标题（不是进页面那一刻的）
               title={title}

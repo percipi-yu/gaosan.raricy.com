@@ -5,7 +5,7 @@ import { GuideShell, loadGuideHtml } from '@/app/components/MarkdownGuide';
 //
 // ⚠️ docs/guide/ 下的**文件名是接口** —— 改名会让下面这行静默兜底成一句
 //    「指南文档暂时无法加载。」且照样 200。守卫：tests/unit/guide-docs.test.ts。
-export const metadata = { title: '收藏夹使用指南 · 聪明山' };
+export const metadata = { title: '收藏夹使用指南 · 高三：？' };
 
 export default function FavoriteGuidePage() {
   const html = loadGuideHtml('收藏夹使用指南.md');

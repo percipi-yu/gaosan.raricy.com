@@ -9,10 +9,12 @@ import BlogForm, { type BlogFormBanInfo } from '@/app/components/BlogForm';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Raricy.com - 发布文章',
+  title: '发起提问 - 高三：？',
 };
 
-// 发布文章 — 表单为共用的 BlogForm，页头为 upload-hero
+// 发起提问 — 表单为共用的 BlogForm，页头为 upload-hero。
+// 文案统一用「提问」：顶栏、目录页、《提问使用指南》用的都是这个词，
+// 这里再写「文章」等于同一个东西在四页上有三个名字。
 export default async function UploadBlogPage() {
   const user = await requireCoreUser();
 
@@ -35,8 +37,8 @@ export default async function UploadBlogPage() {
        自己没有横向内边距）也整张卡片顶着屏幕两条边。 */
     <div className="container">
       <header className="upload-hero">
-        <h1>发布新文章</h1>
-        <p>使用 Markdown 编辑器撰写并发布你的内容。</p>
+        <h1>发起提问</h1>
+        <p>用 Markdown 编辑器写下你的问题，发布时选择可见范围。</p>
       </header>
       <BlogForm categories={categories} banInfo={banInfo} />
     </div>

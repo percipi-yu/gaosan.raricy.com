@@ -2,7 +2,7 @@
 
 // BlogManageMenu — 文章详情页「作者/管理员写路径」的入口目录。
 //
-// 它只负责「管理文章」这颗齿轮 + 目录本身（点赞者 / 投喂者 / 编辑 / 可见性 / 删除），
+// 它只负责「管理提问」这颗齿轮 + 目录本身（点赞者 / 投喂者 / 编辑 / 可见性 / 删除），
 // 不持有任何事实状态：
 //   · 可见性 PATCH 在 BlogManageDialogs.BlogVisibilityDialog；
 //   · 删除 DELETE 在 BlogManageDialogs.BlogDeleteDialog；
@@ -19,6 +19,8 @@ interface Props {
   open: boolean;
   /** 是否作者本人（编辑与可见性只对作者出现）。 */
   canEdit: boolean;
+  /** 是否挂「投喂者名单」入口（默认 true）。本站没有鱼干体系，传 false。 */
+  showFeeders?: boolean;
   onToggle: () => void;
   /** 焦点离开整颗管理控件时收起目录。 */
   onClose: () => void;
@@ -31,6 +33,7 @@ export default function BlogManageMenu({
   blogId,
   open,
   canEdit,
+  showFeeders = true,
   onToggle,
   onClose,
   onOpenView,
@@ -50,21 +53,23 @@ export default function BlogManageMenu({
         id="admin-manage-btn"
         className="manage-control__toggle"
         onClick={onToggle}
-        aria-label="管理文章"
-        title="管理文章"
+        aria-label="管理提问"
+        title="管理提问"
         aria-expanded={open}
         aria-controls="blog-manage-menu"
       >
         <span className="icon icon-gear-fill" aria-hidden="true" />
       </button>
       <div className="manage-control__panel" inert={!open} aria-hidden={!open}>
-        <div className="manage-menu" id="blog-manage-menu" role="group" aria-label="文章管理操作">
+        <div className="manage-menu" id="blog-manage-menu" role="group" aria-label="提问管理操作">
           <button type="button" className="manage-menu__item" onClick={() => onOpenView('likers')} aria-label="点赞者" title="点赞者">
             <span className="icon icon-person-heart-fill" aria-hidden="true" /><span>点赞者</span>
           </button>
-          <button type="button" className="manage-menu__item" onClick={() => onOpenView('feeders')} aria-label="投喂者" title="投喂者">
-            <span className="icon icon-person-fish-fill" aria-hidden="true" /><span>投喂者</span>
-          </button>
+          {showFeeders && (
+            <button type="button" className="manage-menu__item" onClick={() => onOpenView('feeders')} aria-label="投喂者" title="投喂者">
+              <span className="icon icon-person-fish-fill" aria-hidden="true" /><span>投喂者</span>
+            </button>
+          )}
           {canEdit && (
             <a href={`/blog/${blogId}/edit`} className="manage-menu__item" aria-label="编辑" title="编辑">
               <span className="icon icon-pencil-fill" aria-hidden="true" /><span>编辑</span>

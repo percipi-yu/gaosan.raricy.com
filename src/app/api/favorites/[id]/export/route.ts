@@ -34,7 +34,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if ('denied' in auth) return auth.denied;
 
   const { id } = await ctx.params;
-  const res = await exportFavorite(id, auth.user.id);
+  const res = await exportFavorite(id, auth.user.id, auth.user.role);
   if (!res.ok) return favoriteFail(res.reason);
 
   const origin = siteOrigin();

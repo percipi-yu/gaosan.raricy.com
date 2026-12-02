@@ -37,22 +37,22 @@ interface Props {
   initialLiked: boolean;
   /** 点赞总数。 */
   initialLikes: number;
-  /** 是否显示「管理文章」入口（管理员 或 作者本人）。 */
+  /** 是否显示「管理提问」入口（管理员 或 作者本人）。 */
   canManage: boolean;
   /** 是否作者本人（管理弹窗内显示编辑入口）。 */
   canEdit: boolean;
   /** 管理员删除他人文章（删除需填写原因）。 */
   isAdminDelete: boolean;
   /**
-   * 本文当前的可见性档位（作者在「管理文章」里能改它）。
+   * 本文当前的可见性档位（作者在「管理提问」里能改它）。
    *
-   * **必传，没有默认值** —— 给个 `'internal'` 的兜底会让「调用方忘了传」表现为
-   * 「弹窗里显示的档位是错的」：作者看到「仅站内可见」就去点确认，而文章其实早就是
-   * 对外公开的。这种「默认值是谎话」的参数正是本仓库反复防的那类静默错。
+   * **必传，没有默认值** —— 给个 `'core'` 的兜底会让「调用方忘了传」表现为
+   * 「弹窗里显示的档位是错的」：作者看到「仅核心用户及以上」就去点确认，而文章其实
+   * 早就是公开的。这种「默认值是谎话」的参数正是本仓库反复防的那类静默错。
    */
   initialVisibility: BlogVisibility;
   /**
-   * 上次可见性变更，形如「2026-09-19 由「仅站内可见」改为「对外公开」」。从没改过则 null。
+   * 上次可见性变更，形如「2026-09-19 由「仅核心用户及以上」改为「公开」」。从没改过则 null。
    *
    * **由服务端格式化好的整句**（含日期）：客户端组件里做日期格式化会撞上全站禁用的
    * `toLocale*` / 本地 getter（见 `db-time.ts` 与 `db-time-guard`），所以日期留在服务端切。
@@ -60,6 +60,13 @@ interface Props {
   lastVisibilityChange?: string | null;
   /** 当前用户的任一收藏夹是否含本文 —— 星标按钮的初始态（未登录传 false）。 */
   initialFavorited?: boolean;
+  /**
+   * 是否挂「投喂小鱼干」与「投喂者名单」入口（默认 true）。
+   *
+   * 本站（高三：？）没有鱼干体系 → 调用方传 false。投喂的写路径、只读名单组件都还在
+   * （保留死代码），只是详情页与「管理提问」目录里不再出现这两个入口。
+   */
+  showFeed?: boolean;
 }
 
 export default function FeedButton({
@@ -77,6 +84,7 @@ export default function FeedButton({
   initialVisibility,
   lastVisibilityChange = null,
   initialFavorited = false,
+  showFeed = true,
 }: Props) {
   const router = useRouter();
 
@@ -119,7 +127,7 @@ export default function FeedButton({
     return () => document.removeEventListener('keydown', onKey);
   }, [overlay]);
 
-  // 管理弹窗的「取消」：回到「管理文章」目录而非直接关闭，并把焦点还给齿轮。
+  // 管理弹窗的「取消」：回到「管理提问」目录而非直接关闭，并把焦点还给齿轮。
   function returnToManage() {
     setOverlay('menu');
     requestAnimationFrame(() => manageToggleRef.current?.focus());
@@ -153,6 +161,7 @@ export default function FeedButton({
               initialFed={initialFed}
               initialFishCount={initialFishCount}
               initialFavorited={initialFavorited}
+              showFeed={showFeed}
               feedOpen={overlay === 'feed'}
               onOpenFeed={() => setOverlay('feed')}
               onCloseFeed={() => setOverlay(null)}
@@ -164,6 +173,7 @@ export default function FeedButton({
               blogId={blogId}
               open={overlay === 'menu'}
               canEdit={canEdit}
+              showFeeders={showFeed}
               onToggle={() => setOverlay(overlay === 'menu' ? null : 'menu')}
               onClose={() => setOverlay(null)}
               onOpenView={(view) => setOverlay(view)}
@@ -177,7 +187,7 @@ export default function FeedButton({
       {canManage && (
         <BlogLikersDialog blogId={blogId} open={overlay === 'likers'} onClose={() => setOverlay(null)} />
       )}
-      {canManage && (
+      {canManage && showFeed && (
         <BlogFeedersDialog blogId={blogId} open={overlay === 'feeders'} onClose={() => setOverlay(null)} />
       )}
       {canEdit && (

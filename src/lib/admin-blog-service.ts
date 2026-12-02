@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { prisma } from './db';
+import { ROLE_VISIBILITIES } from './blog-visibility';
 import { refreshPublicBlogSearch } from './public-blog-search';
 import type { Prisma } from '@prisma/client';
 import type { ServiceResult } from './admin-category-service';
@@ -40,6 +41,13 @@ export async function listAdminBlogs(params: AdminListParams) {
   const perPage = parsePerPage(params.perPage, DEFAULT_PER_PAGE, 100);
 
   const where: Prisma.BlogWhereInput = {};
+
+  // 「凭链接可读」的文章**不进后台列表**（也不进搜索命中，包括按 id 精确搜）：那一档的
+  // 承诺是「除了拿到链接的人，谁都看不到」，管理员不该从列表里捡到标题。
+  // 管理动作（软删 / 精选）仍可按 id 直达 —— 那等同于他手里有那条链接。
+  // ⚠️ 用白名单（ROLE_VISIBILITIES）而不是 `{ not: 'link' }`：后者在加第五档时会静默
+  // 把新档放进后台，而「后台能看到」是这条承诺的反面。
+  where.visibility = { in: [...ROLE_VISIBILITIES] };
 
   if (params.status === 'active') where.ignore = false;
   else if (params.status === 'deleted') where.ignore = true;
@@ -178,7 +186,7 @@ export async function deleteBlogForAdmin(
         actorId: actor.id,
         objectType: 'blog',
         objectId: blogId,
-        detail: `你的文章《${blog.title}》已被管理员删除。理由：${trimmed}`,
+        detail: `你的提问《${blog.title}》已被管理员删除。理由：${trimmed}`,
       });
     } catch {
       /* 通知失败不影响删除结果 */

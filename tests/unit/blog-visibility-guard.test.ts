@@ -54,36 +54,45 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const SRC = path.join(ROOT, 'src');
 
 /**
- * 第一组：当前档位名（`internal`）的「不等于最不可见那一档」三种写法。
+ * 第一组：当前最窄档位名（本站是 `volunteer`）的「不等于最不可见那一档」三种写法。
  *
  * ⚠️ 这三种都是 `visibility` 与档位字面量 **同一行**才命中 —— 见文件头的判据讨论。
+ * 档位改名时（raricy 的 internal → 本站 volunteer/core 体系），这一组必须跟着改：
+ * 守着旧档名的正则只会「永远不命中」，守卫静默空转。
  */
 const BANNED_CURRENT = [
-  /visibility\s*!==?\s*['"]internal['"]/,
-  /visibility\s*:\s*\{\s*not\s*:\s*['"]internal['"]/,
-  /visibility\s*:\s*['"]internal['"]\s*\?\s*undefined\s*:\s*\{\s*not/,
+  /visibility\s*!==?\s*['"]volunteer['"]/,
+  /visibility\s*:\s*\{\s*not\s*:\s*['"]volunteer['"]/,
+  /visibility\s*:\s*['"]volunteer['"]\s*\?\s*undefined\s*:\s*\{\s*not/,
 ];
 
 /**
- * 第二组：**旧档位名**（`private`）出现在 `visibility` 旁边 —— 一律禁，任何形状。
+ * 第二组：**已退役的档位名**出现在「不等于 / 取反」判据里 —— 一律禁。
  *
- * 比第一组更宽是有意的：改名之后 `'private'` 在博客可见性里**没有任何合法用途**了。
- * 而上面那三种「不等于」的写法一旦是旧名，就从「加新档会漏」升级成「**每一行都漏**」
- * （没有行再是 'private'），所以旧拼写不是「历史遗留」而是「现役的全量公开漏洞」。
+ * 本站退役了两个旧名：
+ *   · `private`（→ internal，迁移 17）
+ *   · `internal`（→ core，迁移 48：受众维度改成角色维度）
+ * 它们在任何一行上都不再成立，于是 `visibility !== '<旧名>'` 从「加新档会漏」升级成
+ * 「**每一行都漏**」—— 一发静默的全量公开。
  *
- * 顺手也接住 `visibility === 'private'` 这种**死分支**（永不匹配，静默失效）——
- * 它不危险，但它会让人以为自己还在读一份有效的判定。
+ * ⚠️ `link` 也在这组里，但**理由不同**：它是 2026-11 重新上线的现行档位（凭链接可读），
+ * 不是旧名。把它一起禁，是因为「不等于 link」同样是开区间写法 —— 加第五档时会静默把
+ * 新档当成对外可见 / 可进后台。要放行 link 的读口请显式调 `isLinkVisibility`
+ * （见 src/lib/visibility.ts），那样每处放行都能被 grep 出来。
+ *
+ * ⚠️ 只禁「不等于 / 取反」这三种形状，**不禁相等比较与赋值**：
+ * `AdminActionLog.visibility` 用的是 'public' / 'internal'（本文件头列出的同名字段），
+ * `audit-service` 里就有 `visibility === 'internal'` 与 `{ not: 'public' }`——
+ * 那是**另一个域**的合法判据。放宽会把它一起打红，而那条守卫一旦天天误报就会被关掉。
+ * 旧值出现在相等/赋值里由 **tsc** 兜（BlogVisibility 已不含它们，实测当场报错）。
  */
 const BANNED_LEGACY = [
-  // 与第一组同形的三种（这三种才是「加第四档会漏」的那个坑）
-  /visibility\s*!==?\s*['"]private['"]/,
-  /visibility\s*:\s*\{\s*not\s*:\s*['"]private['"]/,
-  /visibility\s*:\s*['"]private['"]\s*\?\s*undefined\s*:\s*\{\s*not/,
-  // 另外两种：赋值（`where.visibility = 'private'`）与相等比较（`=== 'private'`）。
-  // 它们不会「漏出去」，是**死值 / 死分支** —— 但一个永不匹配的判定会让人以为
-  // 自己还在读一份有效的代码，所以一并禁掉。
-  /visibility\s*[:=]\s*['"]private['"]/,
+  /visibility\s*!==?\s*['"](?:private|internal|link)['"]/,
+  /visibility\s*:\s*\{\s*not\s*:\s*['"](?:private|internal|link)['"]/,
+  /visibility\s*:\s*['"](?:private|internal|link)['"]\s*\?\s*undefined\s*:\s*\{\s*not/,
+  // `private` 额外禁相等与赋值：它在**任何**域里都已退役（审计域用的是 internal）。
   /visibility\s*===?\s*['"]private['"]/,
+  /\.visibility\s*=\s*['"]private['"]/,
 ];
 
 const BANNED = [...BANNED_CURRENT, ...BANNED_LEGACY];

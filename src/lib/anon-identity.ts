@@ -142,3 +142,35 @@ export async function resolvePseudonymSeqTx(
   });
   return seq;
 }
+
+/**
+ * 取（或分配）某人在**某条知识**下的化名序号。与 `resolvePseudonymSeqTx` 逐字同构，
+ * 只是目标表换成 kb_anon_identities / kb_entries —— 知识库的评论与博客评论是两张表，
+ * 发号器也就各是各的（否则同一个人在两处会拿到同一个号，跨内容关联）。
+ *
+ * ⚠️ 必须与评论写入在**同一个事务**里调（理由同上：号跟着评论一起回滚，不留空洞）。
+ * 调用方是 src/lib/kb-comment-service.ts。
+ */
+export async function resolveKbPseudonymSeqTx(
+  tx: Prisma.TransactionClient,
+  entryId: string,
+  userId: string
+): Promise<number> {
+  const existing = await tx.kbAnonIdentity.findUnique({
+    where: { uq_kb_anon_identity_entry_user: { entryId, userId } },
+    select: { seq: true },
+  });
+  if (existing) return existing.seq;
+
+  const entry = await tx.kbEntry.update({
+    where: { id: entryId },
+    data: { anonIdentityCount: { increment: 1 } },
+    select: { anonIdentityCount: true },
+  });
+  const seq = entry.anonIdentityCount;
+
+  await tx.kbAnonIdentity.create({
+    data: { entryId, userId, seq, createdAt: nowForDb() },
+  });
+  return seq;
+}

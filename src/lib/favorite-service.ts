@@ -41,6 +41,7 @@
 import { prisma } from './db';
 import { nowForDb } from './db-time';
 import { rateLimit, RULES } from './rate-limit';
+import { readableVisibilities } from './blog-visibility';
 import { FAVORITE_ID_LEN, isFavoriteId, FAVORITE_TITLE_MAX } from './favorite-refs';
 
 // 标题上限住在 favorite-refs（零依赖），这里只再导出 —— 客户端组件要 import 它，
@@ -62,6 +63,25 @@ export const FAVORITE_ITEMS_MAX = 1000;
 
 /** 公开收藏夹的查询条件 —— 对外读取只允许用这个（不变量 2）。 */
 export const PUBLIC_FAVORITE_WHERE = { isPublic: true, deleted: false } as const;
+
+/**
+ * 收藏夹条目必须过**当前查看者**的文章可见性。
+ *
+ * 【为什么】收藏夹是一份可分享的引用列表（公开夹有 6 位句柄 / 二维码 / 导出 JSON），
+ * 所以它是一条**对外出口**。只按 `ignore` 过滤的话，核心用户能把「仅志愿者及以上」的
+ * 文章收进公开夹，之后所有 core+ 拿句柄就读得到标题 —— 而那条链接点进去是 404。
+ *
+ * 【为什么缺省是 core】这个域的每条入口都是 core+ 闸门（requireCoreUser / spider 的
+ * core+ 校验），core 是保守下界；缺省值不是「放行」，是不给更高的档。
+ *
+ * 判据复用 readableVisibilities（唯一一份），别在这里写 `visibility !== 'volunteer'`。
+ */
+function readableItemWhere(viewerRole?: string | null) {
+  return {
+    ignore: false,
+    visibility: { in: readableVisibilities(viewerRole ?? 'core') },
+  };
+}
 
 export type FavoriteFailReason =
   | 'notfound' // 不存在 / 无权看 / 私密（三者对外同形，不变量 5）
@@ -255,10 +275,15 @@ export interface FavoriteDetail {
   items: FavoriteItemView[];
 }
 
-/** 取条目（跳过软删的条目与软删的博客 —— 软删即从列表消失）。 */
-async function loadItems(favoriteId: string): Promise<FavoriteItemView[]> {
+/**
+ * 取条目（跳过软删的条目与软删的博客 —— 软删即从列表消失）。
+ *
+ * `viewerRole` 过**当前查看者**的文章可见性（见 readableItemWhere）：公开收藏夹是一条
+ * 对外出口，它列出的每一篇都得是看的人点得开的。
+ */
+async function loadItems(favoriteId: string, viewerRole?: string | null): Promise<FavoriteItemView[]> {
   const rows = await prisma.favoriteItem.findMany({
-    where: { favoriteId, deleted: false, blog: { ignore: false } },
+    where: { favoriteId, deleted: false, blog: readableItemWhere(viewerRole) },
     orderBy: { createdAt: 'desc' },
     select: { blogId: true, blog: { select: { title: true } } },
   });
@@ -271,7 +296,9 @@ async function loadItems(favoriteId: string): Promise<FavoriteItemView[]> {
  */
 export async function getOwnFavorite(
   id: string,
-  userId: string
+  userId: string,
+  /** 查看者的角色档位（所有者自己）。只用于过条目可见性；缺省按 core。 */
+  viewerRole?: string | null
 ): Promise<FavoriteResult<{ favorite: FavoriteDetail }>> {
   const row = await prisma.favorite.findFirst({
     where: { id, userId, deleted: false },
@@ -294,7 +321,7 @@ export async function getOwnFavorite(
       isPublic: row.isPublic,
       createdAt: row.createdAt,
       authorName: row.user.username,
-      items: await loadItems(row.id),
+      items: await loadItems(row.id, viewerRole),
     },
   };
 }
@@ -305,7 +332,9 @@ export async function getOwnFavorite(
  * 判不了「这个收藏夹是不是你的」，少一个条件就是私密收藏夹对全体 core+ 裸奔。
  */
 export async function getPublicFavorite(
-  publicId: string
+  publicId: string,
+  /** 查看者的角色档位 —— 公开夹只列**看的人点得开**的条目（见 readableItemWhere）。 */
+  viewerRole?: string | null
 ): Promise<FavoriteResult<{ favorite: FavoriteDetail }>> {
   // 形态先挡一道：非 6 位数字直接 notfound，不去查库
   if (!isFavoriteId(publicId)) return { ok: false, reason: 'notfound' };
@@ -330,7 +359,7 @@ export async function getPublicFavorite(
       isPublic: row.isPublic,
       createdAt: row.createdAt,
       authorName: row.user.username,
-      items: await loadItems(row.id),
+      items: await loadItems(row.id, viewerRole),
     },
   };
 }
@@ -436,11 +465,18 @@ async function attachItems(favoriteId: string, blogIds: string[]): Promise<void>
   );
 }
 
-/** 把一篇博客加入收藏夹。 */
+/**
+ * 把一篇博客加入收藏夹。
+ *
+ * `viewerRole` 是**加入者**的角色：加进来就代表「这份列表将来会被别人看到」，
+ * 所以只能收自己读得到的文章（见 readableItemWhere）。读不到与不存在同形（badinput）——
+ * 区分了就等于给一个「这篇是否存在」的探针。
+ */
 export async function addItem(
   id: string,
   userId: string,
-  blogId: unknown
+  blogId: unknown,
+  viewerRole?: string | null
 ): Promise<FavoriteResult<{ itemCount: number }>> {
   const gateH = rateLimit(`fav:item:h:${userId}`, RULES.likeHourly);
   const gateD = rateLimit(`fav:item:d:${userId}`, RULES.likeDaily);
@@ -451,9 +487,10 @@ export async function addItem(
   }
   if (!(await assertOwned(id, userId))) return { ok: false, reason: 'notfound' };
 
-  // 文章必须存在且未软删（与点赞的「先查存在再限频」同向：对被删的文章不该新增引用）
+  // 文章必须存在、未软删，**且加入者读得到**（与点赞的「先查存在再限频」同向：
+  // 对被删的文章不该新增引用；对自己读不到的文章不该替别人建立引用）。
   const blog = await prisma.blog.findFirst({
-    where: { id: blogId, ignore: false },
+    where: { id: blogId, ...readableItemWhere(viewerRole) },
     select: { id: true },
   });
   if (!blog) return { ok: false, reason: 'badinput' };
@@ -528,7 +565,9 @@ async function resolveCopySource(id: string, viewerId: string) {
 export async function copyFavorite(
   id: string,
   viewerId: string,
-  isPublic: boolean
+  isPublic: boolean,
+  /** 复制者的角色档位 —— 只复制造得出来的条目（见 readableItemWhere）。 */
+  viewerRole?: string | null
 ): Promise<FavoriteResult<{ favorite: FavoriteRow; itemCount: number }>> {
   const gate = rateLimit(`fav:create:${viewerId}`, RULES.favoriteCreateHourly);
   if (!gate.allowed) return { ok: false, reason: 'rateLimited' };
@@ -546,9 +585,11 @@ export async function copyFavorite(
     if (!publicId) return { ok: false, reason: 'nogenerate' };
   }
 
+  // 复制也是「再发布一次」：源里那些复制者自己读不到的条目不能跟着搬进新夹
+  //（否则「复制一份公开夹」就成了把私有文章标题洗进另一个公开夹的通道）。
   const blogIds = (
     await prisma.favoriteItem.findMany({
-      where: { favoriteId: source.id, deleted: false, blog: { ignore: false } },
+      where: { favoriteId: source.id, deleted: false, blog: readableItemWhere(viewerRole) },
       select: { blogId: true },
     })
   ).map((r) => r.blogId);
@@ -586,9 +627,10 @@ export interface FavoriteExport {
  */
 export async function exportFavorite(
   id: string,
-  userId: string
+  userId: string,
+  viewerRole?: string | null
 ): Promise<FavoriteResult<{ data: FavoriteExport }>> {
-  const own = await getOwnFavorite(id, userId);
+  const own = await getOwnFavorite(id, userId, viewerRole);
   if (!own.ok) return { ok: false, reason: own.reason };
   return {
     ok: true,

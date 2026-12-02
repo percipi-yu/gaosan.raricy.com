@@ -4,11 +4,11 @@
 // 「缺键」这一种输入在两条路径上的正确语义**不同**，而它们共用同一个
 // `validateBlogData`（它对缺键一律回 `'internal'` 这个默认档）：
 //
-//   · **创建**（`POST /api/blogs`）—— 缺键 = 默认档 internal。正确：新文章本来就该
-//     fail-closed（`docs/agent-domain-rules.md` §2.19 的表里 internal 就是「默认」）。
+//   · **创建**（`POST /api/blogs`）—— 缺键 = 默认档 core。正确：新文章本来就该
+//     fail-closed（`docs/agent-domain-rules.md` §2.19 的表里 core 就是「默认」）。
 //   · **编辑**（`PUT /api/blogs/:id`）—— 缺键 = **不改动这一列**。默认档在这里是错的：
 //     一个只认识旧那 4 个键的调用方（`parseVisibility` 的注释点名要保护的
-//     「不带这个字段的 bot」）改一次标题就会把 link/public 的文章静默改回私密 ——
+//     「不带这个字段的 bot」）改一次标题就会把 volunteer/public 的文章静默改回默认档 ——
 //     对外消失、退出 sitemap，而已被抓走的副本收不回来。
 //
 // 这条差异只存在于**路由层**（service 分不出调用方是建还是改），所以守卫必须钉在这里：
@@ -90,7 +90,7 @@ describe('文章读口的发布时间与更新时间', () => {
 });
 
 describe('PUT /api/blogs/:id —— 缺 visibility = 不改动这一列', () => {
-  for (const tier of ['link', 'public'] as const) {
+  for (const tier of ['volunteer', 'public'] as const) {
     it(`★ 只传旧那 4 个键改标题，${tier} 的文章必须仍是 ${tier}`, async () => {
       const author = await makeUser({ role: 'core' });
       const blog = await makeBlog({ authorId: author.id, title: '旧标题' });
@@ -112,29 +112,29 @@ describe('PUT /api/blogs/:id —— 缺 visibility = 不改动这一列', () => 
     });
   }
 
-  it('显式传 internal 仍然照改（明确意图与「没提这件事」不是一回事）', async () => {
+  it('显式传 core 仍然照改（明确意图与「没提这件事」不是一回事）', async () => {
     const author = await makeUser({ role: 'core' });
     const blog = await makeBlog({ authorId: author.id, title: 'T' });
     await prisma.blog.update({ where: { id: blog.id }, data: { visibility: 'public' } });
     await login(author.id);
 
-    const res = await updateBlog(put({ ...base, visibility: 'internal' }), ctx(blog.id));
+    const res = await updateBlog(put({ ...base, visibility: 'core' }), ctx(blog.id));
     expect(res.status).toBe(200);
-    expect(await visibilityOf(blog.id)).toBe('internal');
+    expect(await visibilityOf(blog.id)).toBe('core');
   });
 
   it('显式传非法值 → 400，且库里不变（回填不得把校验短路掉）', async () => {
     const author = await makeUser({ role: 'core' });
     const blog = await makeBlog({ authorId: author.id, title: 'T' });
-    await prisma.blog.update({ where: { id: blog.id }, data: { visibility: 'link' } });
+    await prisma.blog.update({ where: { id: blog.id }, data: { visibility: 'volunteer' } });
     await login(author.id);
 
     const res = await updateBlog(put({ ...base, visibility: 'pulbic' }), ctx(blog.id));
     expect(res.status).toBe(400);
     expect(((await res.json()) as { message: string }).message).toBe(
-      '可见性取值不合法，可选：internal / link / public'
+      '可见性取值不合法，可选：link / volunteer / core / public'
     );
-    expect(await visibilityOf(blog.id)).toBe('link');
+    expect(await visibilityOf(blog.id)).toBe('volunteer');
   });
 });
 
@@ -156,14 +156,14 @@ describe('PUT /api/blogs/:id —— 缺 allow_anonymous_comments = 不改动这�
       select: { allowAnonymousComments: true, title: true },
     });
     // 缺键被 validateBlogData 回成默认 true 的话，一个只认识旧键的调用方改一次标题
-    // 就静默重开了匿名评论（与缺 visibility 打回 internal 是同一类事故）。
+    // 就静默重开了匿名评论（与缺 visibility 打回默认档 core 是同一类事故）。
     expect(row?.allowAnonymousComments, '缺键被当成 true —— 匿名开关被静默重开').toBe(false);
     expect(row?.title, '标题照常改').toBe('新标题');
   });
 });
 
-describe('POST /api/blogs —— 缺 visibility = 默认档 internal（与 PUT 相反，别一起改）', () => {
-  it('不传 visibility 建出来的文章是 internal', async () => {
+describe('POST /api/blogs —— 缺 visibility = 默认档 core（与 PUT 相反，别一起改）', () => {
+  it('不传 visibility 建出来的文章是 core', async () => {
     const author = await makeUser({ role: 'core' });
     await login(author.id);
 
@@ -173,8 +173,8 @@ describe('POST /api/blogs —— 缺 visibility = 默认档 internal（与 PUT �
 
     expect(
       await visibilityOf(blog_id),
-      '创建路径的缺省必须是 fail-closed 的 internal —— 回填逻辑不许蔓延到这里'
-    ).toBe('internal');
+      '创建路径的缺省必须是 fail-closed 的 core —— 回填逻辑不许蔓延到这里'
+    ).toBe('core');
   });
 
   it('传 visibility: public 建出来就是 public', async () => {

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { cookies } from 'next/headers';
+import type { Metadata } from 'next';
 import { requireCoreUser } from '@/lib/guard';
 import { rateLimit, RULES } from '@/lib/rate-limit';
 import Avatar from '@/app/components/Avatar';
@@ -24,6 +25,13 @@ import BlogSort from './BlogSort';
 import SitePager from '@/app/components/SitePager';
 
 export const dynamic = 'force-dynamic'; // 依赖查询参数，禁用静态化
+
+// 标签页标题跟着顶栏那个词走（「提问」）。此前没有 metadata，标签页显示的是根标题
+// 「高三：？」—— 与 /explore 的「提问 - 高三：？」也不一致。
+export const metadata: Metadata = {
+  title: '提问 - 高三：？',
+  description: '高三：？的提问与答疑。',
+};
 
 interface SearchParams {
   page?: string;
@@ -66,7 +74,7 @@ export default async function BlogListPage({
   // 别在这里直接读 categories.focusHidden。
   const focusOn = !!viewer.focusMode;
   const focusHiddenCategoryIds = await resolveFocusHiddenCategoryIds(viewer);
-  const summary = getBlogDirectorySummary(viewer.id, focusHiddenCategoryIds);
+  const summary = getBlogDirectorySummary(viewer.id, focusHiddenCategoryIds, viewer.role);
 
   // ── 正文搜索限频 ──────────────────────────────────────────────────────────
   // 只对**真的会扫正文**的请求计数（search 非空）。不能写成无条件计数 —— 那样光是
@@ -88,6 +96,8 @@ export default async function BlogListPage({
   const result = searchLimited
     ? null
     : listBlogs({
+        // 可见性是角色维度：志愿者档的文章不进核心用户的列表（服务端 where 收口）。
+        viewerRole: viewer.role,
         page: parseInt(sp.page || '1', 10) || 1,
         perPage: 50, // 目录每页 50 篇（服务默认 200 是 /api/blogs 的契约，不动）
         categorySlug: sp.category ?? null,
@@ -169,8 +179,10 @@ export default async function BlogListPage({
     <>
       <section className="blogs-hero">
         <div className="container">
-          <h1>博客</h1>
-          <p>分享思考与见解</p>
+          {/* 页头与顶栏同一个词（「提问」）—— 导航写着提问、页内写着博客，是最没必要的
+              一次自我翻译；对外列表 /explore 的页头与这里逐字相同，理由见那边的注释。 */}
+          <h1>提问</h1>
+          <p>尝试提出一个问题？</p>
         </div>
       </section>
 
@@ -270,10 +282,6 @@ async function BlogListSection({
                     <span className="icon icon-chat-dots_new" aria-hidden="true"></span>
                     <span className="numeric">{b.commentsCount ?? 0}</span>
                   </span>
-                  <span className="blog-fish" title="小鱼干">
-                    <span className="icon icon-fish" aria-hidden="true"></span>
-                    <span className="numeric">{b.fishCount ?? 0}</span>
-                  </span>
                 </div>
               </div>
               {/* 正文命中的片段优先于简介 —— 它回答「这篇为什么被搜出来」。
@@ -298,19 +306,15 @@ async function BlogListSection({
                   {b.category && (
                     <span className="blog-category-tag">{categoryFullPath(b.category)}</span>
                   )}
-                  {/* 对外可见性标记 —— 给作者看「哪几篇已经对外了」。站内数千篇默认全是
-                      private，作者要挑文章对外时没有这个标记就只能逐篇点进去看。
+                  {/* 可见性标记 —— 给作者看「哪几篇收得更紧 / 放出去了」。站内绝大多数是
+                      默认档 core，标记它等于满屏噪音，反而把另外两档淹没掉。
 
-                      private 刻意**不标**：它是默认档，标记它等于满屏噪音，反而把
-                      link/public 那两个淹没掉。
-
-                      代价是加第四档时这里不会自动长出来 —— VISIBILITY_BADGE 的完整性
-                      由 tests/unit/blog-visibility-tag.test.ts 的一条枚举用例盯着，
-                      新增档位却忘了渲染只能靠页面检查发现。
-                      文案取自 VISIBILITY_BADGE（零依赖模块），不在 JSX 里写死。 */}
-                  {b.visibility === 'link' && (
-                    <span className="blog-visibility-tag blog-visibility-tag--link">
-                      {VISIBILITY_BADGE.link}
+                      只标**非默认档**：volunteer（仅志愿者及以上）与 public（公开）。
+                      加新档时这里不会自动长出来 —— 由 tests/unit/blog-visibility-tag.test.ts
+                      的一条枚举用例盯着。文案取自 VISIBILITY_BADGE（零依赖模块）。 */}
+                  {b.visibility === 'volunteer' && (
+                    <span className="blog-visibility-tag blog-visibility-tag--volunteer">
+                      {VISIBILITY_BADGE.volunteer}
                     </span>
                   )}
                   {b.visibility === 'public' && (
@@ -329,7 +333,7 @@ async function BlogListSection({
       {result.blogs.length === 0 && (
         <div className="no-blogs">
           <i className="icon icon-journal-text" aria-hidden="true"></i>
-          <p>「{scopeLabel}」中没有匹配的文章</p>
+          <p>「{scopeLabel}」中没有匹配的提问</p>
           <Link href={resetFiltersHref} className="button-primary">清掉筛选</Link>
         </div>
       )}
@@ -342,7 +346,7 @@ async function BlogListSection({
 /**
  * 正文搜索被限频时的提示（见 page 组件里的 blogSearchMinute 闸）。
  *
- * 【为什么文案必须与空结果可区分】写成「暂无博客文章」就是在说谎 —— 用户会得出
+ * 【为什么文案必须与空结果可区分】写成「暂无提问」就是在说谎 —— 用户会得出
  * 「没有搜到」的结论，而实际是请求压根没发出去。这种静默失效正是本仓库红线紧盯的
  * 那类错，所以宁可多一句解释。
  *

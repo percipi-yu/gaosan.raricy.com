@@ -13,12 +13,13 @@ export interface BlogPersonalSummary {
   counts: Record<BlogScope, number>;
   likesReceived: number;
   commentsReceived: number;
+  /** 本站（高三：？）没有鱼干体系：服务端仍算这个数（死代码），界面不再渲染。 */
   fishReceived: number;
 }
 
 /**
  * 目录页左侧的信息侧栏。两个列表共用这一副外壳，内容按登录状态分两种：
- *   · 登录用户 —— 头像、昵称、获得统计、五个文章范围、创建入口
+ *   · 登录用户 —— 头像、昵称、获得统计、文章范围、创建入口
  *   · 访客（`user` 为 null）—— 头像位换成通用图标，身份写「未登录」，
  *     正文一句登录后可见的范围说明；统计、个人范围与创建入口都没有，
  *     卡片里也不放按钮（登录入口在顶栏）
@@ -197,11 +198,12 @@ export default function BlogPersonalSidebar({ user, summary = null, scope = 'all
                 <dl className="blog-personal__stats">
                   <div className="blog-likes" title="获赞"><dt><span className="icon icon-heart-fill" aria-hidden="true" /><span className="visually-hidden">获赞</span></dt><dd className="numeric">+{summary?.likesReceived ?? 0}</dd></div>
                   <div className="blog-comments" title="收到评论"><dt><span className="icon icon-chat-dots_new" aria-hidden="true" /><span className="visually-hidden">收到评论</span></dt><dd className="numeric">+{summary?.commentsReceived ?? 0}</dd></div>
-                  <div className="blog-fish" title="收获鱼干"><dt><span className="icon icon-fish" aria-hidden="true" /><span className="visually-hidden">收获鱼干</span></dt><dd className="numeric">+{summary?.fishReceived ?? 0}</dd></div>
                 </dl>
                 {showRanges && (
                 <nav className="blog-personal__ranges" aria-label="文章范围">
-                  {BLOG_SCOPES.map((item) => (
+                  {/* 本站（高三：？）没有鱼干体系，不提供「我投喂过的」；
+                      `BLOG_SCOPES` 与 blog-service 的 fed 分支留作死代码（?scope=fed 直连仍可用）。 */}
+                  {BLOG_SCOPES.filter((item) => item.value !== 'fed').map((item) => (
                     <Link
                       key={item.value}
                       href={scopeHref(item.value)}

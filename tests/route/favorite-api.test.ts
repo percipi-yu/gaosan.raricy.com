@@ -26,7 +26,7 @@ vi.mock('next/headers', () => ({
   }),
 }));
 
-import { resetDb, makeUser, makeBlog } from '../helpers/db';
+import { resetDb, makeUser, makeBlog, prisma } from '../helpers/db';
 import { createSessionToken } from '@/lib/session';
 import { __resetRateLimitStore, rateLimit, RULES } from '@/lib/rate-limit';
 import { GET as listApi, POST as createApi } from '@/app/api/favorites/route';
@@ -100,6 +100,61 @@ describe('创建', () => {
     const res = await createApi(jsonReq('/api/favorites', 'POST', { title: '夹' }));
     expect(res.status).toBe(400);
     expect((await res.json()).message).toContain('isPublic');
+  });
+});
+
+// ── 可见性：收藏夹是对外出口 ──────────────────────────────────────────────────
+
+describe('收藏夹条目必须过文章可见性', () => {
+  it('★ 核心用户不能把「仅志愿者及以上」的文章收进自己的夹', async () => {
+    const core = await makeUser({ role: 'core' });
+    const author = await makeUser({ role: 'volunteer' });
+    const secret = await makeBlog({ authorId: author.id, visibility: 'volunteer', title: '只给志愿者' });
+    await login(core.id);
+    const fav = (await (
+      await createApi(jsonReq('/api/favorites', 'POST', { title: '夹', isPublic: true }))
+    ).json()).favorite;
+
+    const res = await addItemApi(
+      jsonReq(`/api/favorites/${fav.id}/items`, 'POST', { blogId: secret.id }),
+      ctx({ id: fav.id })
+    );
+    // 读不到与不存在同形（不给「这篇是否存在」的探针）
+    expect(res.status).toBe(400);
+    expect(await prisma.favoriteItem.count({ where: { favoriteId: fav.id } })).toBe(0);
+  });
+
+  it('★ 公开夹里已有的私有条目，核心查看者看不到、志愿者看得到', async () => {
+    const owner = await makeUser({ role: 'volunteer' });
+    const publicBlog = await makeBlog({ authorId: owner.id, title: '公开可读' });
+    const secret = await makeBlog({ authorId: owner.id, visibility: 'volunteer', title: '只给志愿者' });
+    const fav = await prisma.favorite.create({
+      data: {
+        id: crypto.randomUUID(),
+        publicId: '123456',
+        userId: owner.id,
+        title: '公开夹',
+        isPublic: true,
+        createdAt: new Date(),
+      },
+    });
+    await prisma.favoriteItem.createMany({
+      data: [
+        { favoriteId: fav.id, blogId: publicBlog.id, createdAt: new Date() },
+        { favoriteId: fav.id, blogId: secret.id, createdAt: new Date() },
+      ],
+    });
+
+    const core = await makeUser({ role: 'core' });
+    await login(core.id);
+    const asCore = await spiderApi(jsonReq('/api/spider/favorites/123456', 'GET'), ctx({ id: '123456' }));
+    expect(asCore.status).toBe(200);
+    expect((await asCore.json()).blogs.map((b: { title: string }) => b.title)).toEqual(['公开可读']);
+
+    const volunteer = await makeUser({ role: 'volunteer' });
+    await login(volunteer.id);
+    const asVolunteer = await spiderApi(jsonReq('/api/spider/favorites/123456', 'GET'), ctx({ id: '123456' }));
+    expect((await asVolunteer.json()).blogs).toHaveLength(2);
   });
 });
 

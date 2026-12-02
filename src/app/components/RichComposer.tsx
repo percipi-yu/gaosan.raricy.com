@@ -114,7 +114,11 @@ export default function RichComposer({
   onPickImage: (file: File) => void;
   /** 「从图床选择」选中一张已有的图（与上传落在同一条待发附件状态上）。 */
   onPickFromLibrary: (image: PendingImage) => void;
-  onOpenQuote: () => void;
+  /**
+   * 「引用博客」入口。**可选**：知识库评论区没有 quote_blog_id 这一列，传 undefined
+   * 时整颗按钮不渲染（留一个点了无处落的按钮只是噪音）。
+   */
+  onOpenQuote?: () => void;
   /** 点回复条上的叉。**只有传了 replyChip 才需要**（评论区不再用回复条，所以不传）。 */
   onClearReply?: () => void;
   onClearBlogQuote: () => void;
@@ -230,15 +234,17 @@ export default function RichComposer({
 
       <div className={`${className}__panel`}>
         <div className={`${className}__toolbar`}>
-          <button
-            type="button"
-            className={`${className}__icon-btn`}
-            onClick={onOpenQuote}
-            title="引用博客"
-            aria-label="引用博客"
-          >
-            <BookOpenText aria-hidden="true" />
-          </button>
+          {onOpenQuote && (
+            <button
+              type="button"
+              className={`${className}__icon-btn`}
+              onClick={onOpenQuote}
+              title="引用博客"
+              aria-label="引用博客"
+            >
+              <BookOpenText aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             className={`${className}__icon-btn`}
@@ -367,7 +373,8 @@ export default function RichComposer({
                别把它换成伪装成按钮的 <button> —— 那会丢掉 checked 语义。 */
             <label
               className={`${className}__anon${anonToggle.checked ? ' is-checked' : ''}`}
-              title="勾选后以化名发表；同一篇文章里你的化名固定不变"
+              // 文案不写「文章」：同一个输入区也服务知识库评论区，那里挂的是知识条目。
+              title="勾选后以化名发表；同一篇内容里你的化名固定不变"
             >
               <span className={`${className}__anon-box`}>
                 <input

@@ -29,7 +29,7 @@ describe('博客目录个人范围', () => {
       { userId: other.id, blogId: own.id, amount: fishToUnits(1) },
     ] });
     for (const [kind, expected] of [['mine', own], ['liked', liked], ['fed', fed]] as const) {
-      const result = await listBlogs({ personalScope: { kind, userId: me.id } });
+      const result = await listBlogs({ viewerRole: 'owner', personalScope: { kind, userId: me.id } });
       expect(result.blogs.map((blog) => blog.id)).toEqual([expected.id]);
       expect(result.total).toBe(1);
     }
@@ -45,7 +45,7 @@ describe('博客目录个人范围', () => {
     await prisma.blog.updateMany({ where: { id: { in: [first.id, second.id] } }, data: { isFeatured: true } });
     await makeBlog({ authorId: me.id, categoryId: child.id, title: '目录命中但非精选' });
     await makeBlog({ categoryId: child.id, title: '目录命中但不是本人' });
-    const result = await listBlogs({
+    const result = await listBlogs({ viewerRole: 'owner',
       personalScope: { kind: 'mine', userId: me.id }, categorySlug: parent.slug,
       search: '目录命中', featured: true, sort: 'updated', perPage: 1, page: 2,
     });
@@ -65,12 +65,12 @@ describe('博客目录个人范围', () => {
     await prisma.blogLike.create({ data: { blogId: own.id, userId: me.id } });
     await prisma.blogFeed.create({ data: { blogId: own.id, userId: me.id, amount: fishToUnits(1) } });
     await prisma.blogComment.create({ data: { id: 'focus-comment', blogId: own.id, authorId: me.id, content: '评论' } });
-    const summary = await getBlogDirectorySummary(me.id, [hidden.id]);
+    const summary = await getBlogDirectorySummary(me.id, [hidden.id], 'owner');
     expect(summary).toEqual({ counts: { all: 0, mine: 1, liked: 1, commented: 1, fed: 1 }, likesReceived: 7, commentsReceived: 9, fishReceived: 3 });
     for (const kind of ['mine', 'liked', 'commented', 'fed'] as const) {
-      expect((await listBlogs({ focusHiddenCategoryIds: [hidden.id], personalScope: { kind, userId: me.id } })).total).toBe(summary.counts[kind]);
+      expect((await listBlogs({ viewerRole: 'owner', focusHiddenCategoryIds: [hidden.id], personalScope: { kind, userId: me.id } })).total).toBe(summary.counts[kind]);
     }
-    expect((await listBlogs({ focusHiddenCategoryIds: [hidden.id] })).total).toBe(summary.counts.all);
+    expect((await listBlogs({ viewerRole: 'owner', focusHiddenCategoryIds: [hidden.id] })).total).toBe(summary.counts.all);
   });
 
   it('评论范围按文章去重，包含本人匿名评论，排除删除、未通过及他人评论，并支持筛选和分页', async () => {
@@ -88,13 +88,13 @@ describe('博客目录个人范围', () => {
       { id: 'c6', blogId: blogs[4].id, authorId: other.id, content: '他人' },
       { id: 'c7', blogId: blogs[5].id, authorId: me.id, content: '文章已删' },
     ] });
-    const params = { personalScope: { kind: 'commented' as const, userId: me.id }, categorySlug: category.slug, search: '评论范围', sort: 'created' as const };
+    const params = { viewerRole: 'owner' as const, personalScope: { kind: 'commented' as const, userId: me.id }, categorySlug: category.slug, search: '评论范围', sort: 'created' as const };
     const result = await listBlogs(params);
     expect(new Set(result.blogs.map((b) => b.id))).toEqual(new Set([blogs[0].id, blogs[1].id]));
     const second = await listBlogs({ ...params, perPage: 1, page: 2 });
     expect(second).toMatchObject({ total: 2, pages: 2, page: 2 });
     expect(second.blogs[0].id).toBe(result.blogs[1].id);
-    expect((await getBlogDirectorySummary(me.id, null)).counts.commented).toBe(2);
+    expect((await getBlogDirectorySummary(me.id, null, 'owner')).counts.commented).toBe(2);
   });
 
   it('没有有效评论时个人列表与侧栏均为空，不会退回全部文章', async () => {
@@ -107,9 +107,9 @@ describe('博客目录个人范围', () => {
       { id: 'empty-pending', blogId: blog.id, authorId: me.id, content: '待审核', status: 'pending' },
     ] });
 
-    const result = await listBlogs({ personalScope: { kind: 'commented', userId: me.id } });
+    const result = await listBlogs({ viewerRole: 'owner', personalScope: { kind: 'commented', userId: me.id } });
     expect(result).toMatchObject({ blogs: [], total: 0, pages: 1 });
-    expect((await getBlogDirectorySummary(me.id, null)).counts.commented).toBe(0);
+    expect((await getBlogDirectorySummary(me.id, null, 'owner')).counts.commented).toBe(0);
   });
 
   it('评论范围超过 SQLite 单批参数数目时，仍按筛选后的全集排序、计数和分页', async () => {
@@ -133,7 +133,7 @@ describe('博客目录个人范围', () => {
       ['created', [14, 16, 18, 20, 22, 24, 26]],
       ['updated', [922, 268, 714, 60, 506, 952, 298]],
     ] as const) {
-      const result = await listBlogs({
+      const result = await listBlogs({ viewerRole: 'owner',
         personalScope: { kind: 'commented', userId: me.id },
         categorySlug: category.slug, search: '批量评论', featured: true,
         sort, page: 2, perPage: 7,
@@ -141,7 +141,7 @@ describe('博客目录个人范围', () => {
       expect(result).toMatchObject({ total: 550, pages: 79, page: 2, hasPrev: true, hasNext: true });
       expect(result.blogs.map((blog) => blog.id)).toEqual(expected.map((i) => ids[i]));
     }
-    expect((await getBlogDirectorySummary(me.id, null)).counts.commented).toBe(ids.length);
+    expect((await getBlogDirectorySummary(me.id, null, 'owner')).counts.commented).toBe(ids.length);
   });
 
   it('评论范围排除归档作者的文章，专注屏蔽同时过滤列表与侧栏计数', async () => {
@@ -160,10 +160,10 @@ describe('博客目录个人范围', () => {
 
     for (const hiddenIds of [null, [hidden.id]] as (number[] | null)[]) {
       const expected = hiddenIds ? [visible.id] : [visible.id, focused.id];
-      const result = await listBlogs({ focusHiddenCategoryIds: hiddenIds, personalScope: { kind: 'commented', userId: me.id } });
+      const result = await listBlogs({ viewerRole: 'owner', focusHiddenCategoryIds: hiddenIds, personalScope: { kind: 'commented', userId: me.id } });
       expect(new Set(result.blogs.map((blog) => blog.id))).toEqual(new Set(expected));
       expect(result.total).toBe(expected.length);
-      expect((await getBlogDirectorySummary(me.id, hiddenIds)).counts.commented).toBe(expected.length);
+      expect((await getBlogDirectorySummary(me.id, hiddenIds, 'owner')).counts.commented).toBe(expected.length);
     }
   });
 });

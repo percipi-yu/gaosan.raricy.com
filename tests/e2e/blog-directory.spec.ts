@@ -43,11 +43,10 @@ test('个人面板展开后显示统计胶囊与创建入口', async ({ page, is
   }
   const stats = page.locator('.blog-personal__stats');
   await expect(stats).toContainText('获赞');
-  await expect(stats).toContainText('收获鱼干');
+  // 本站没有鱼干体系：统计胶囊只剩获赞 / 收到评论。
   const pillTexts = await stats.locator('dd').evaluateAll((els) => els.map((el) => el.textContent));
-  expect(pillTexts).toEqual(['+0', '+1', '+0']);
+  expect(pillTexts).toEqual(['+0', '+1']);
   await expect(stats.locator('.blog-likes')).toBeVisible();
-  await expect(stats.locator('.blog-fish')).toBeVisible();
   await expect(stats.locator('.blog-comments')).toBeVisible();
   await expect(page.locator('.blog-personal').getByRole('link', { name: '创建', exact: true })).toBeVisible();
 });
@@ -154,12 +153,12 @@ test('手机端面板：点外部不穿透进文章页，展开时锁住页面�
   await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('');
 });
 
-test('五个范围使用同一列表，空状态清掉筛选后保留当前范围', async ({ page, isMobile }) => {
+test('四个范围使用同一列表，空状态清掉筛选后保留当前范围', async ({ page, isMobile }) => {
   await page.goto(`/blog?scope=mine&search=${DIRECTORY_SEED.titlePrefix}&category=${DIRECTORY_SEED.child.slug}&sort=updated&page=2`);
   await openPersonal(page);
   await expect(page.getByRole('link', { name: '我发布的 51', exact: true })).toBeVisible();
   await page.getByRole('link', { name: '我赞过的 1', exact: true }).click();
-  await expect(page.locator('.no-blogs')).toContainText('「我赞过的」中没有匹配的文章');
+  await expect(page.locator('.no-blogs')).toContainText('「我赞过的」中没有匹配的提问');
   expect(new URL(page.url()).searchParams.has('page')).toBe(false);
   await page.getByRole('link', { name: '清掉筛选', exact: true }).click();
   await expect(page.locator(`#id${DIRECTORY_SEED.likedId}`)).toBeVisible();
@@ -167,10 +166,7 @@ test('五个范围使用同一列表，空状态清掉筛选后保留当前范�
   expect(new URL(page.url()).searchParams.get('scope')).toBe('liked');
   expect(new URL(page.url()).searchParams.has('search')).toBe(false);
   expect(new URL(page.url()).searchParams.has('category')).toBe(false);
-  await openPersonal(page);
-  await page.getByRole('link', { name: '我投喂过的 1', exact: true }).click();
-  await expect(page.locator(`#id${DIRECTORY_SEED.fedId}`)).toBeVisible();
-  await expect(page.locator('.blog-item')).toHaveCount(1);
+  // 「我投喂过的」不再出现在范围导航里（本站没有鱼干体系），故跳过 fed 一档。
   await openPersonal(page);
   await page.getByRole('link', { name: '我评论过的 1', exact: true }).click();
   await expect(page.locator(`#id${DIRECTORY_SEED.likedId}`)).toBeVisible();

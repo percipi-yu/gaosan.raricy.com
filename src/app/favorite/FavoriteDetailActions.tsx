@@ -151,7 +151,7 @@ export default function FavoriteDetailActions({
               </>
             }
             src={`/api/poster/favorite/${publicId}`}
-            downloadName={`聪明山-收藏夹-${title}.png`}
+            downloadName={`高三：？-收藏夹-${title}.png`}
             title="收藏夹分享二维码"
             hint="扫码后需以成员账号登录。"
             triggerClassName="read-btn"

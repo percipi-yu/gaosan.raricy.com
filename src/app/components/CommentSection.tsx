@@ -1,7 +1,15 @@
 'use client';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// CommentSection.tsx — 博客评论区（楼中楼 + 软删除 + 附件）
+// CommentSection.tsx — 评论区（楼中楼 + 软删除 + 附件）
+//
+// 【同时服务博客与知识库】两个域的评论表是分开的（blog_comments / kb_comments），
+// 但**界面与交互只有这一份** —— 差别全部收敛到 `target.kind`：
+//   · 接口前缀：/api/blogs/<id>/comments ↔ /api/kb/<id>/comments
+//   · 提及作用域：kind=comment ↔ kind=kb
+//   · 匿名与「引用博客」两件能力：博客有，知识库没有（见下面两个可选 prop）
+// 加第三个域时照这个形状加，不要再复制一份组件 —— 复制出来的那份迟早与这份分叉，
+// 而分叉的症状是「同样的评论在两个页面表现不同」，且没有任何报错。
 //
 // 【输入区与讨论同源】正文支持 Markdown、可传图床图片、可引用博客 —— 全部复用
 // src/app/components/RichComposer（与讨论同一份组件，样式前缀换成 comment-composer），
@@ -66,7 +74,6 @@ interface CommentAttachmentBlog {
 
 interface CommentNode {
   id: string;
-  blog_id: string;
   // 手抄服务端 CommentBaseDTO.author 的形状（见 FeedButton 里那段说明）
   author: {
     id: string | null;
@@ -82,8 +89,9 @@ interface CommentNode {
   content_html: string;
   image: CommentAttachmentImage | null;
   image_missing: boolean;
-  blog: CommentAttachmentBlog | null;
-  blog_missing: boolean;
+  /** 引用的博客。知识库评论没有这个能力，服务端不下发 → undefined。 */
+  blog?: CommentAttachmentBlog | null;
+  blog_missing?: boolean;
   status: string | null;
   is_deleted: boolean;
   likes_count: number;
@@ -94,8 +102,8 @@ interface CommentNode {
    * **不能再拿 `currentUserId === node.author.id` 去比**：匿名评论的 author.id 是 null。
    */
   is_mine: boolean;
-  /** 是否匿名评论（author.username 是化名）。 */
-  anonymous: boolean;
+  /** 是否匿名评论（author.username 是化名）。知识库评论恒 false / 不下发。 */
+  anonymous?: boolean;
   created_at: string | null;
   updated_at: string | null;
   children: CommentNode[];
@@ -136,8 +144,17 @@ const COMMENT_CARD_BG = [
   'var(--color-background-content)',
 ] as const;
 
+/**
+ * 评论挂在什么东西上。`kind` 决定接口前缀与提及作用域，是唯一的分叉判据 ——
+ * 组件内部**不允许**再出现 `if (blog)` 之类的旁路判断。
+ */
+export interface CommentTarget {
+  kind: 'blog' | 'kb';
+  id: string;
+}
+
 interface Props {
-  blogId: string;
+  target: CommentTarget;
   /** 当前登录用户 id；未登录传 null。用于显示删除入口。 */
   currentUserId?: string | null;
   /** 当前用户是否有管理员权限（可删他人评论）。 */
@@ -148,8 +165,14 @@ interface Props {
    * 这篇文章允不允许匿名评论（作者可关，默认允许）。
    * 不传 = 允许。关掉时**整段不渲染那个勾选项** —— 它是作者设的规则，读者改不了，
    * 留一个点了会 403 的灰控件只是噪音（同专注模式那条判据，见 CLAUDE.md）。
+   * 知识库传 false：那里不提供匿名发表（署名是「这答案是谁攒的」的一部分）。
    */
   allowAnonymousComments?: boolean;
+  /**
+   * 能否「引用博客」。默认能（博客评论区）；知识库传 false ——
+   * 它的评论表没有 quote_blog_id 这一列，按钮给了也没有地方落。
+   */
+  allowQuoteBlog?: boolean;
 }
 
 /** 正在回复的目标（就地表单挂到它下面，并作为 parent_id 提交）。 */
@@ -179,12 +202,24 @@ async function api(url: string, init?: RequestInit): Promise<{ code: number; mes
 }
 
 export default function CommentSection({
-  blogId,
+  target,
   currentUserId = null,
   isAdmin = false,
   canComment: canCommentProp,
   allowAnonymousComments = true,
+  allowQuoteBlog = true,
 }: Props) {
+  // 接口与提及作用域都由 target 派生 —— 这是组件里**唯一**按域分叉的地方。
+  const commentsUrl =
+    target.kind === 'blog' ? `/api/blogs/${target.id}/comments` : `/api/kb/${target.id}/comments`;
+  const singleCommentUrl = (id: string) =>
+    target.kind === 'blog' ? `/api/comments/${id}` : `/api/kb/comments/${id}`;
+  const commentLikeUrl = (id: string) =>
+    target.kind === 'blog' ? `/api/comments/${id}/like` : `/api/kb/comments/${id}/like`;
+  const mentionScope = {
+    kind: target.kind === 'blog' ? ('comment' as const) : ('kb' as const),
+    id: target.id,
+  };
   const [comments, setComments] = useState<CommentNode[]>([]);
   const [loading, setLoading] = useState(true);
   /** 加载失败的原因；null = 没失败。失败不能落进「还没有评论」的空态。 */
@@ -233,7 +268,7 @@ export default function CommentSection({
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await api(`/api/blogs/${blogId}/comments`);
+      const data = await api(commentsUrl);
       if (data.code === 200 && Array.isArray(data.comments)) {
         setComments(data.comments as CommentNode[]);
       } else {
@@ -242,7 +277,7 @@ export default function CommentSection({
     } finally {
       setLoading(false);
     }
-  }, [blogId]);
+  }, [commentsUrl]);
 
   useEffect(() => {
     void load();
@@ -274,7 +309,7 @@ export default function CommentSection({
       return;
     }
     setSubmitting(true);
-    const data = await api(`/api/blogs/${blogId}/comments`, {
+    const data = await api(commentsUrl, {
       method: 'POST',
       body: JSON.stringify({
         content,
@@ -301,7 +336,7 @@ export default function CommentSection({
     text,
     replyTo,
     submitting,
-    blogId,
+    commentsUrl,
     load,
     pendingImage,
     blogQuote,
@@ -341,7 +376,7 @@ export default function CommentSection({
 
     likeBusyRef.current.add(node.id);
     try {
-      const data = await api(`/api/comments/${node.id}/like`, { method: 'POST' });
+      const data = await api(commentLikeUrl(node.id), { method: 'POST' });
       if (data.code === 200) {
         // 以服务端为准：并发下计数可能已被别人改过
         setComments((prev) =>
@@ -384,7 +419,7 @@ export default function CommentSection({
       body = JSON.stringify({ reason });
     }
     setDeleteBusy(true);
-    const data = await api(`/api/comments/${deleteTarget}`, { method: 'DELETE', body });
+    const data = await api(singleCommentUrl(deleteTarget), { method: 'DELETE', body });
     if (data.code === 200) {
       toast('评论已删除', 'success');
       setDeleteTarget(null);
@@ -404,7 +439,7 @@ export default function CommentSection({
     <div className={`comment-form${replyTo ? ' is-inline' : ''}`} id="comment-form">
       <RichComposer
         className="comment-composer"
-        mentionScope={{ kind: 'comment', id: blogId }}
+        mentionScope={mentionScope}
         text={text}
         sending={submitting}
         sendLabel="发表评论"
@@ -433,7 +468,7 @@ export default function CommentSection({
         stickerPickClosesPanel={false}
         onPickImage={(f) => void pickImage(f)}
         onPickFromLibrary={pickFromLibrary}
-        onOpenQuote={() => setQuoteOpen(true)}
+        onOpenQuote={allowQuoteBlog ? () => setQuoteOpen(true) : undefined}
         // 顶部主输入区常驻、不可关（不传 dismiss）；就地回复那块是浮出来的，右上角一颗叉
         // 把它收掉。这里也不传 onClearReply —— 讨论区的回复条才需要它。
         dismiss={replyTo ? { label: '取消回复', onClick: () => setReplyTo(null) } : null}
@@ -539,7 +574,7 @@ export default function CommentSection({
         )}
       </section>
 
-      {quoteOpen && (
+      {allowQuoteBlog && quoteOpen && (
         <QuoteBlogModal
           onClose={() => setQuoteOpen(false)}
           onPick={(b) => {

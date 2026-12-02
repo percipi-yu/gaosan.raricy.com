@@ -68,6 +68,9 @@ export async function GET(req: Request) {
   }
 
   const result = await listBlogs({
+    // 可见性是角色维度（仅志愿者 / 仅核心 / 公开）：核心用户不该在列表里看到
+    // 「仅志愿者及以上」的文章。角色从会话取，不能来自查询参数。
+    viewerRole: user.role,
     page: parseInt(url.searchParams.get('page') || '1', 10),
     perPage:
       perPageRaw != null && Number.isFinite(parsedPerPage)

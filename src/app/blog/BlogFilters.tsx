@@ -2,8 +2,21 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
-/** 筛选条位于右栏，蒙版仍以视口两边为边界，包含滚动条宽度的变化。 */
-export default function BlogFilters({ children }: { children: ReactNode }) {
+/** 筛选条位于内容列顶部，蒙版仍以视口两边为边界，包含滚动条宽度的变化。 */
+export default function BlogFilters({
+  children,
+  label = '文章筛选',
+  className = '',
+}: {
+  children: ReactNode;
+  /** 读屏用的分组名。知识库复用本组件，传「知识库筛选」。 */
+  label?: string;
+  /**
+   * 追加的类名。知识库用它挂 `.kb-filters`：那边的排序有**三档**（博客两档），
+   * 窄屏下要多让出一点宽度给栏目下拉 —— 那条 @media 只该作用于知识库目录。
+   */
+  className?: string;
+}) {
   const host = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -35,5 +48,14 @@ export default function BlogFilters({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <div ref={host} className="blog-filters" role="group" aria-label="文章筛选">{children}</div>;
+  return (
+    <div
+      ref={host}
+      className={`blog-filters${className ? ` ${className}` : ''}`}
+      role="group"
+      aria-label={label}
+    >
+      {children}
+    </div>
+  );
 }
