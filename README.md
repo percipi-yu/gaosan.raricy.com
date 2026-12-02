@@ -1,133 +1,132 @@
-# 聪明山 · raricy.com
+# 高三：？
 
-个人网站（博客 / 故事 / 玩具 / 工具集 / 剪贴板 / 图床 / 投票）。
+面向高三同学的答疑交流平台：**高三学生提问、大一志愿者答疑，沉淀下来的答案进入共享知识库。**
 
-Next.js 15 + Prisma + SQLite 主站，自有 `instance/` 数据目录；实时游戏服务随主站共同启停。
+- 开源仓库：<https://github.com/percipi-yu/gaosan.raricy.com>
+- 联系方式：wangyaozheng0917@gmail.com ｜ 站长：羽众
+- 标语：纷兮繁兮，众生如羽
 
-> 2026-07 由上一版实现重写为当前 Next.js 实现并已运行。
-> 迁移手册详见 git 历史与切换期提交的 commit message。
+技术上是 [raricy.com](https://github.com/percipi-yu/raricy.com)（聪明山）那套 Next.js 实现的
+分叉：**框架与内容渲染沿用上游，产品面砍掉鱼干与玩具区，换成「知识库 / 提问 / 私聊」三块。**
+
+## 主要功能
+
+| 模块 | 说明 |
+| --- | --- |
+| **知识库** `/kb` | 经过审核的答疑沉淀。核心用户及以上可投稿，志愿者审核通过后才进目录；条目只有「仅核心用户及以上 / 公开」两档可见性；支持栏目、搜索、三种排序、点赞与评论 |
+| **提问** `/blog` | 本站的核心交互。发布即生效（无审核），可见范围四档：凭链接可读 / 仅志愿者及以上 / 仅核心用户及以上 / 公开；评论区支持匿名化名、楼中楼、点赞，可收藏到收藏夹 |
+| **私聊** `/chat` | 一对一交流。未读在顶栏「私聊」上提示、不进铃铛；支持保存消息、静音、会话内搜索；私聊里的 @ 提及才进通知 |
+| **工具箱** `/tool` | 云剪贴板、图床、音频床、投票箱、格式转换器（本地处理）、几何计算器、开发者工具合集 |
+| **账号与权限** | `user < core < volunteer < admin < owner` 五档；注册必须邀请码，邀请码分「核心用户 / 志愿者」两档；禁言、审计日志与申诉流程 |
+| **文档** `/docs` | 站点文档：往 `content/site-docs/` 丢一个 `.md` 就出现在索引里，文件名序号只决定顺序、不进 URL |
+
+面向读者的说明见站内 `/docs`（《致高三同学的一封信》与三份使用指南）；
+面向开发者的文档全在 `docs/`。
 
 ## 技术栈
 
 - **框架**：Next.js 15 App Router + React 19 + TypeScript
-- **ORM**：Prisma 6，SQLite —— 开发库 `instance/database/dev.db`（见 `.env`），
-  生产库 `db.db`（见 `.env.production.example`）。**两者是不同的文件**，别按文档去改错那个
+- **ORM / 数据库**：Prisma 6 + SQLite。开发库 `instance/database/dev.db`，生产库按部署环境配置，**两者不是同一个文件**
 - **Node**：`>=22.12`（`package.json` 的 `engines`；`reactive-md` 要求）
 - **会话**：JWT（`jose`）+ `session_version` 失效机制
-- **认证**：密码哈希与历史 werkzeug **互通**，用户**无需重置密码**
-- **服务边界**：主站业务与鱼干账目保持单进程自洽。同仓 `services/realtime/` 是共同启动的
-  独立实时进程，承载「测试」合集中的 Wand demo；主站签发一次性票据并复核账号权限。
-  共用主站 `.env*`，内部凭据自动生成；`npm run dev` / `npm start` 同时管理两个进程。
-  ATÅMAS 不依赖它。部署反代见 `docs/realtime.md`。
-- **内容渲染**：博客与云剪贴板共用 ReactiveMD，服务端生成首屏，浏览器接管交互；讨论使用同一编译器的受限浏览器管线。评论走 marked 与 DOMPurify，故事由服务端渲染。场景边界见 `docs/content-rendering.md`。
-
-ReactiveMD 直接编译作者源码。站内引用在编译后按当前读者权限展开。
-
-组件与子系统的关系见 `docs/architecture.md`。
+- **密码**：加盐哈希（新密码 scrypt，兼容历史哈希）
+- **内容渲染**：提问与云剪贴板共用 ReactiveMD（服务端首屏 + 浏览器接管）；评论走 marked + DOMPurify；
+  站内引用在编译后按当前读者权限展开
+- **实时服务**：`services/realtime/` 是随主站共同启停的独立进程（`npm run dev` / `npm start` 一起管）。
+  它原本服务于玩具区的联机游戏，本站已不挂玩具区入口，保留代码但站内没有可达路径
+- **CSRF**：`src/middleware.ts` 做 Origin / Referer 同源校验（反代下读 `X-Forwarded-Host`）
 
 ## 目录
 
 | 目录 | 说明 |
-|------|------|
-| `src/app/`     | App Router 页面与 API 路由 |
-| `src/lib/`     | 业务逻辑层 |
-| `src/games/`   | ATÅMAS、Wand、公共空间与圈地运动客户端 |
-| `services/realtime/` | 独立 WebSocket 服务，开发 / 构建 / 启动见 `docs/realtime.md` |
-| `shared/` | 主站、浏览器与实时服务共用的零依赖传输契约、Wand 地图与移动计算 |
-| `src/middleware.ts` | CSRF 同源校验（反代下读 `X-Forwarded-Host`） |
-| `prisma/`      | schema.prisma + migrations/（手写 SQL，见 `docs/deploy.md` §4） |
-| `scripts/`     | 自检 / 运维 / 数据补偿脚本（详见下方「工具脚本」） |
-| `tests/`       | vitest 单测 + Playwright e2e |
-| `docs/`        | 全部文档 —— `docs/guide/` 给玩家与创作者、`docs/bot/` 给站外机器人开发者，其余给开发运维。见 `docs/README.md` |
-| `reports/`     | 本地过程材料（gitignored）：`research/` 放调研与评审，`announcements/` 放公告草稿 |
-| `.cache/typescript/` | TypeScript 增量缓存（gitignored）；开发、生产构建与源码检查分别使用独立文件 |
-| `instance/`    | 运行时数据（gitignored）：avatars / database / images / audio / stories / stickers / blogs（与 `scripts/check-instance.mjs` 的 `SUBDIRS` 同一份清单） |
-| `public/`      | 静态资源（图标 / CSS / favicon）；`static/{emoji,converter}/` 是**生成的**（`npm ci` 的 postinstall 拷，见下方「工具脚本」） |
-
-根目录保留项目入口、工具配置与环境模板；一次性报告和公告草稿归入 `reports/`。
-临时日志、截图和探针仍写系统临时目录。
+| --- | --- |
+| `src/app/` | App Router 页面与 API 路由 |
+| `src/lib/` | 业务逻辑层（根目录索引见 `docs/src-lib-index.md`，由 `npm run lib:index` 生成） |
+| `src/styles-scss/` | 样式源码，`main.scss` 是唯一入口，由 Next 直接编译 |
+| `src/games/`、`shared/` | 玩具区的客户端与共享契约（**保留但无站内入口**，属死代码） |
+| `services/realtime/` | 独立 WebSocket 服务，见 `docs/realtime.md` |
+| `content/site-docs/` | **站点文档**（面向读者）：`/docs` 的正文来源 |
+| `prisma/` | `schema.prisma` + `migrations/`（手写 SQL，见 `docs/deploy.md`） |
+| `scripts/` | 自检 / 运维 / 数据补偿脚本 |
+| `tests/` | vitest 单测 + Playwright e2e |
+| `docs/` | 开发者文档；索引见 `docs/README.md` |
+| `instance/` | 运行时数据（gitignored）：avatars / database / images / audio / stories / stickers |
+| `public/` | 静态资源；`static/{emoji,converter}/` 是 `npm ci` 时生成并拷贝的 |
 
 ## 快速开始
 
 ```bash
-node scripts/check-instance.mjs         # 首次创建 instance/{avatars,database,images,audio,stories,stickers,blogs}
-npm ci                                   # 严格按 lockfile 装（不要 npm install）
-cp .env.example .env                     # 填 SECRET_KEY / FISH_ENCRYPTION_KEY（接管既有库的额外一步见 docs/deploy.md）
-npm run prisma:generate                  # 生成 Prisma Client
-npm run dev                              # http://localhost:3000
+node scripts/check-instance.mjs   # 首次创建 instance/{avatars,database,images,audio,stories,stickers}
+npm ci                            # 严格按 lockfile 安装（不要 npm install）
+cp .env.example .env              # 至少填 SECRET_KEY（会话签名密钥）
+npm run prisma:generate           # 生成 Prisma Client
+npm run migrate -- up             # 应用手写 SQL 迁移（建表 + 种子栏目）
+npm run dev                       # http://localhost:3000
 ```
 
-> ⚠️ **仓库指引是「两份名字、一份内容」**：`AGENTS.md` 是指向 `CLAUDE.md` 的软链接
-> （Codex 等只认 `AGENTS.md` 的工具读同一份，改一处即可）。**Windows 上必须让 git 打开软链接** ——
-> Git for Windows 的 `core.symlinks` 默认 `false`，检出时链接会被展开成一个 9 字节的普通文本
-> 文件（内容就是 `CLAUDE.md`），而 `git status` 依旧干净。症状只打在「只读 `AGENTS.md`」的
-> agent 上：它拿到的仓库指引只有一个词，不报任何错。修复：
+空库没有站长账号时，先建一个（幂等，已有站长会直接跳过）：
+
+```powershell
+$env:BOOTSTRAP_PASSWORD = "至少8位"
+npx tsx scripts/bootstrap-owner.mts   # 默认用户名「羽众」、默认站长邮箱，可用 BOOTSTRAP_USERNAME / BOOTSTRAP_EMAIL 覆盖
+```
+
+之后发邀请码：`npm run cli -- invite generate -r core|volunteer -n 1`。
+
+> ⚠️ `AGENTS.md` 是指向 `CLAUDE.md` 的软链接（「两份名字、一份内容」）。Git for Windows 默认
+> `core.symlinks=false`，检出时会被展开成一个 9 字节的普通文本文件，而 `git status` 依旧干净 ——
+> 症状只打在「只读 `AGENTS.md`」的 agent 上。修复：
 >
 > ```bash
-> git config --global core.symlinks true      # 只对本仓生效就去掉 --global
-> rm AGENTS.md && git checkout -- AGENTS.md   # Windows PowerShell: Remove-Item AGENTS.md
+> git config --global core.symlinks true
+> rm AGENTS.md && git checkout -- AGENTS.md
 > ```
 >
-> `tests/unit/agent-instructions.test.ts` 会把这个退化状态判红（失败信息里带修复命令）。
-> **别把它改成两份真文件** —— 复制品会重新引入 drift，正是这条链接要消灭的东西。
+> `tests/unit/agent-instructions.test.ts` 会把这个退化状态判红。别把它改成两份真文件。
 
-## 工具脚本
+`.env.example` 里还留着上游的鱼干 / 行情变量（`FISH_*`、`MARKET_*`）：本站没有对应功能，
+留空即可，不影响启动。
 
-**数据库只保存正文源码与必要元数据。** 博客和云剪贴板通过 ReactiveMD 按需编译、
-输出静态首屏并由浏览器接管交互；编译结果复用内存缓存，不写数据库快照。
-
-发布时安装依赖并生成 Prisma Client，再执行 `npm run migrate -- up`（只处理手写 SQL），
-然后构建并按原方式重启。旧 RMD 源码升级与公开索引修复使用独立命令，不阻塞 SQL 迁移。
-停写与备份仍见 `docs/deploy.md`。
+## 常用命令
 
 | 命令 | 作用 |
-|------|------|
+| --- | --- |
 | `npm run dev` / `start` | 本地开发 / 生产启动，主站与实时服务共同启停 |
-| `npm run build` | 生产构建。**会先删 `.next/types`** 再 build —— 陈旧的路由类型会让类型检查报幻影错误，而「跑一次 build」这个解药正好就是它本身（见 `scripts/build.mjs` 头部） |
-| `npm run typecheck` | 只查源码类型（`tsconfig.typecheck.json`，**不读 `.next/types`**）。想确认自己改的代码对不对时用这个，别用 `npx tsc --noEmit` —— 后者会读构建产物、对已删路由报错 |
-| `npm test` | vitest 单测（日常门禁：行为测试全量；不含静态守卫 / 迁移验收 / 慢车道） |
-| `npm run test:fast` | 精选风险面快层（钱 / 鉴权 / 可见性 / 迁移 / 限流 / 时间语义 / 净化 / 对外契约），改一次代码后的日常门禁，目标 ≤90s |
-| `npm run guards` | 静态守卫：扫源码 / 文档 / 素材与台账；改文档、schema、约定或素材后跑 |
-| `npm run test:migrations` | 空库全量 SQL 迁移验收（300s 级）；改 `prisma/schema.prisma` 或 `prisma/migrations/` 后跑 |
-| `npm run test:slow` | 启动生命周期 / 子进程慢车道；CI 或发布前跑 |
-| `npm run test:related` | 只跑与改动文件相关的用例（`vitest related --run`）。改一个功能时用它，全量留给提交前 |
-| `npm run e2e` | 端到端（直接跑 Playwright，**不**自动 build —— 见下方警告） |
-| `npm run e2e:ci` | 同上，但先 build（CI / 全新环境用） |
-| `npm run probe:page -- /路径` | **看一眼**某个页面（起真浏览器 → 打开 → 可选等选择器 / 截图 / 打印 HTML / 打印 console 报错）。要登录加 `--as core`。**不做断言、不算测试** —— 要断言就写进 `tests/e2e/*.spec.ts` |
-| `npm run migrate -- up` | 只应用 pending 手写 SQL；不编译正文、不回填快照或重建索引 |
-| `npm run migrate -- status` / `verify` | 只读查看 pending / 校验 checksum，不建跟踪表 |
-| `npm run reactive:migrate-v07` | 独立旧语法预检 / 迁移（默认只读，`--apply` 写原文与完成标记，不写快照） |
-| `npm run search:rebuild` | 诊断 / 修复用：强制重建公开正文索引（正常 up 只在必要时重建） |
-| `npm run reactive:corpus` | 只读语料扫描；`--compile` 用生产编译选项实际编译 |
-| `npm run reactive:measure` | 逐场景 / 逐预算实测，带子进程超时 |
-| `npm run smoke` | 只读冒烟（登录态/列表/详情/图床/**音频床指南页**/CSRF/指南页等，**不含签到** —— 打的是生产站，不做任何写操作。条数不写死在这儿：加到脚本里的检查会自动出现在输出里） |
-| `npm run diagnose` | 部署自检（版本 / .env / 库 / 密钥）；报红就别往下走 |
-| `npm run check:secrets` | 密钥与生产数据是否进过版本库 |
-| `npm run check:links` | 站内断链静态扫描 |
-| `npm run prisma:pull` | 把库反向同步到 schema.prisma（手改 SQL 后用） |
-| `npm run db:normalize` | 源库复制 + 规整时间戳为 INTEGER 毫秒 |
-| `npm run cli` | 运维台。**不带参数进菜单向导**（引导式，不用背命令）；`npm run cli -- <命令>` 是命令式。覆盖角色 / 用户 / 内容检索与恢复 / 鱼干 / 邀请码 / 审计 / 申诉 / 概览 |
-| `npm run prepare:cutover` | 切换期一次性：备份 → 规整 → diagnose |
-| `npm run instance:check` | 创建 instance/ 子目录 |
-| `npm run prepare:converter` | 生成格式转换器（`/tool/convert`）的引擎资产到 `public/static/converter/`（约 65MB，不入库；postinstall 与 build 都会跑）。`converter:check` 只核对齐不齐 |
+| `npm run build` | 生产构建（先删 `.next/types` 再构建，避免陈旧路由类型引发幻影报错） |
+| `npm run typecheck` | 只查源码类型，不读 `.next/types` |
+| `npm test` | 全量单测（行为测试；不含静态守卫 / 迁移验收 / 慢车道） |
+| `npm run test:fast` | 精选风险面快层，改一次代码后的日常门禁 |
+| `npm run test:related -- <文件>` | 只跑与改动相关的用例 |
+| `npm run guards` | 静态守卫：源码 / 文档 / 素材与台账 |
+| `npm run test:migrations` | 空库全量迁移验收（改了 `schema.prisma` 或 `migrations/` 后跑） |
+| `npm run test:slow` | 启动生命周期与子进程用例 |
+| `npm run e2e` | Playwright（跑**现有** `.next` 构建；改完源码先 `npm run build` 或用 `npm run e2e:ci`） |
+| `npm run probe:page -- /路径` | 开真浏览器看一眼页面（可 `--as core`、`--shot <名>`），不做断言 |
+| `npm run migrate -- up\|status\|verify` | 手写 SQL 迁移的应用 / 查看 / 校验 |
+| `npm run cli` | 运维台：角色、用户、内容检索与恢复、邀请码、审计、申诉、概览 |
+| `npm run lib:index` | 重新生成 `docs/src-lib-index.md`（改过 `src/lib/*.ts` 文件头必跑） |
+| `npm run smoke` / `diagnose` / `check:secrets` | 只读冒烟 / 部署自检 / 密钥是否进过版本库 |
+| `npm run search:rebuild` | 诊断用：强制重建公开正文索引 |
+| `npm run prepare:converter` | 生成格式转换器引擎资产（约 65MB，不入库） |
 
-> ⚠️ `npm run e2e` 跑的是 `.next` 里的**现有构建产物**（`next start`）。改了 `src/`
-> 却没重新 build 的话，测的是旧代码 —— 症状很隐蔽：刚加的日志/探针一行都不打、
-> 刚改的逻辑毫无反应，容易误判成代码没生效而去乱翻别处。改完源码先
-> `npm run build`，或直接用 `npm run e2e:ci`。
+## 数据库与迁移
+
+**不要**跑 `prisma migrate dev` / `db push`：生产库没有 `_prisma_migrations` 表，
+它们会提议 reset 整个库。正常升级与改 schema 都走 `npm run migrate -- up`（只执行手写 SQL），
+步骤见 `docs/deploy.md`。测试库由 `prisma db push` 从 schema 现建，模板按 schema 哈希复用。
 
 ## 部署 / 运行
 
-- 站内反代：`proxy_pass http://127.0.0.1:3000`，**务必**透传 `Host: $http_host` / `X-Forwarded-Host` / `X-Forwarded-Proto`。
-- `instance/` 需在部署机器上是**真实目录**：头像、图床、故事、表情包落盘。
-- 数据库以 Prisma 0_init 为基线；正常升级与改 schema 都用 `npm run migrate -- up`
-  （只执行手写 SQL）。**不要**跑 `prisma migrate dev` / `db push` ——
-  生产库没有 `_prisma_migrations` 表，它们会提议 reset 整个库。详见 `docs/deploy.md`
-  §4「修改 schema 后」与「ReactiveMD 0.7 / 统一渲染的发布顺序」。
+- 站内反代：`proxy_pass http://127.0.0.1:3000`，**务必**透传 `Host` / `X-Forwarded-Host` / `X-Forwarded-Proto`。
+- `instance/` 在部署机器上必须是**真实目录**（头像、图床、音频、数据库都落在这里）。
+- 环境变量：`SECRET_KEY` 必填；`SITE_URL` / `ALLOWED_ORIGINS` 配成对外域名（CSRF 与绝对 URL 都依赖它）。
 
 ## 关键约定
 
-改代码前**先读 `CLAUDE.md`** —— 约束与反直觉决策都在那里（时间戳语义、鱼干写路径、
-iframe 刻意允许嵌入、软删除、讨论与通知的关系等）。其中**「关键约定」与「按任务读取」两节
-每次都要看**，其余各节是指针（展开在源码文件头与 `docs/architecture.md`，用到再看）。
-此处不复述，避免第三份会 drift 的副本。
+改代码前**先读 `CLAUDE.md`** —— 时间戳语义、软删除、iframe 刻意允许嵌入、可见性白名单、
+知识库审核边界等反直觉决策都在那里。此处的 README 不复述，避免第三份会 drift 的副本。
+
+## 许可
+
+代码沿用上游的 MIT 许可（见 `LICENSE`，版权归 raricycms）。第三方素材（字体、表情、图标、
+转换器引擎等）**不自动适用 MIT**，授权与再分发条件见 `NOTICE.md` 与 `docs/assets-licenses.md`。
