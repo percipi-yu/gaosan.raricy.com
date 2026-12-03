@@ -1984,3 +1984,64 @@ describe('匿名评论开关：解析与落库', () => {
     expect(row?.allowAnonymousComments).toBe(false);
   });
 });
+
+// ── 「dumb question」标记（dumb_question）──────────────────────────────────
+//
+// 与匿名开关同构：缺省 false、严格布尔；**没提这件事时 updateBlog 不写这一列**
+// （整体覆盖的 PUT 由路由回填现值，见 tests/route/blog-visibility-write.test.ts）。
+// 它不参与任何可见性判定，所以这里只验解析与落库，不重复档位用例。
+
+describe('「dumb question」标记：解析与落库', () => {
+  it('缺省 → 不挂（缺字段不等于要挂）', async () => {
+    const r = await validateBlogData({ title: 'T', description: 'D', content: 'C' });
+    expect(r.ok).toBe(true);
+    expect((r as { data: { dumbQuestion: boolean } }).data.dumbQuestion).toBe(false);
+  });
+
+  it('显式 true → 落 true', async () => {
+    const r = await validateBlogData({
+      title: 'T', description: 'D', content: 'C', dumb_question: true,
+    });
+    expect(r.ok).toBe(true);
+    expect((r as { data: { dumbQuestion: boolean } }).data.dumbQuestion).toBe(true);
+  });
+
+  it('非布尔值 → 400，绝不静默当成 true（"false" 也是字符串）', async () => {
+    for (const bad of ['false', 0, 1, null]) {
+      const r = await validateBlogData({
+        title: 'T', description: 'D', content: 'C', dumb_question: bad,
+      });
+      expect(r.ok, `dumb_question=${JSON.stringify(bad)} 应被拒`).toBe(false);
+    }
+  });
+
+  it('新建时挂上 → 库里就是 true', async () => {
+    const u = await makeUser({ role: 'core' });
+    const id = await createBlog(u.id, {
+      title: 'T', description: 'D', content: 'C',
+      categoryId: null, visibility: 'core', dumbQuestion: true,
+    });
+    const row = await prisma.blog.findUnique({
+      where: { id }, select: { dumbQuestion: true },
+    });
+    expect(row?.dumbQuestion).toBe(true);
+  });
+
+  it('更新时没提这一项 → 原样留着（不把题主挂的标记摘掉）', async () => {
+    const u = await makeUser({ role: 'core' });
+    const blog = await makeBlog({ authorId: u.id });
+    await prisma.blog.update({ where: { id: blog.id }, data: { dumbQuestion: true } });
+
+    const res = await updateBlog(blog.id, {
+      title: '新标题', description: blog.description, content: '# hello',
+      categoryId: null, visibility: 'core',
+    }, u.id);
+
+    expect(res.hasChanges).toBe(true);
+    const row = await prisma.blog.findUnique({
+      where: { id: blog.id }, select: { dumbQuestion: true, title: true },
+    });
+    expect(row?.dumbQuestion, '没提这一项却把标记摘掉了').toBe(true);
+    expect(row?.title).toBe('新标题');
+  });
+});

@@ -442,6 +442,13 @@ a {
         background: var(--color-accent-amber-soft);
         color: var(--color-accent-amber);
     }
+
+    /* 题主自愿挂的「dumb question」：土黄。与公共档的琥珀同族但更沉 —— 它既不是
+       「对外」也不是「危险」，只是一枚自嘲的标记，所以与可见性徽标并排、同形不同色。 */
+    &--dumb {
+        background: var(--color-accent-ochre-soft);
+        color: var(--color-accent-ochre);
+    }
 }
 
 .no-blogs {

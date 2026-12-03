@@ -57,6 +57,10 @@
     --color-accent-amber-soft: rgba(245, 158, 11, 0.12);
     --color-accent-cyan: #06b6d4;
     --color-accent-cyan-soft: rgba(6, 182, 212, 0.12);
+    /* 土黄（赭黄）：题主自愿挂的「dumb question」徽标。同属分类色 —— 它表达的是
+       「这是我自己贴的标签」，不是状态。文字色压得比 -soft 深，0.75rem 小字仍达 AA。 */
+    --color-accent-ochre: #8a6013;
+    --color-accent-ochre-soft: rgba(184, 134, 11, 0.18);
     --color-accent-violet: #8b5cf6;
     --color-accent-violet-soft: rgba(139, 92, 246, 0.12);
     /* ── 个人主页可选底色（tone）────────────────────────────────────────────
@@ -156,6 +160,9 @@
     --color-accent-amber-soft: rgba(251, 191, 36, 0.16);
     --color-accent-cyan: #22d3ee;
     --color-accent-cyan-soft: rgba(34, 211, 238, 0.16);
+    /* 土黄：深底上提亮，否则淡底与深底糊成一片（与其它分类色同一条处理）。 */
+    --color-accent-ochre: #d9b878;
+    --color-accent-ochre-soft: rgba(201, 164, 92, 0.18);
     --color-accent-violet: #a78bfa;
     --color-accent-violet-soft: rgba(167, 139, 250, 0.16);
     /* 个人主页可选底色：深色主题下各降一档，卡片文字继续用全站 text-primary / secondary

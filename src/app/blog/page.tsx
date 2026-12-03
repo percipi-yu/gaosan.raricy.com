@@ -322,6 +322,15 @@ async function BlogListSection({
                       {VISIBILITY_BADGE.public}
                     </span>
                   )}
+                  {/* 题主自愿挂的「dumb question」徽标。位置固定在可见性标记**右侧**：
+                      两者都是「这篇帖子自己声明的属性」，并排读作一组；没有任何可见性
+                      标记时它单独出现（绝大多数帖子是默认档，那是对的）。
+                      文案按题主要求保留英文小写，别翻译、别加引号。 */}
+                  {b.dumbQuestion && (
+                    <span className="blog-visibility-tag blog-visibility-tag--dumb">
+                      dumb question
+                    </span>
+                  )}
                 </div>
                 <BlogTimestamps createdAt={b.createdAt} updatedAt={b.content?.updatedAt} sort={sort} />
               </div>

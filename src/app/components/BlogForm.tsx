@@ -42,6 +42,8 @@ export interface BlogFormBlog {
   visibility: BlogVisibility;
   /** 是否允许匿名评论（作者可关，默认允许）。 */
   allowAnonymousComments: boolean;
+  /** 题主自愿挂的「dumb question」徽标（默认不挂）。只影响列表卡片上的标记。 */
+  dumbQuestion?: boolean;
   contentMarkdown: string;
   /** 库里的正文格式（null / 缺省 = 认不出；读口不猜 markdown）。 */
   format?: ContentFormat | null;
@@ -72,6 +74,7 @@ interface FormFields {
   categoryId: string;
   visibility: string;
   allowAnonymousComments: boolean;
+  dumbQuestion: boolean;
   format: string;
   content: string;
 }
@@ -83,6 +86,7 @@ const FIELD_LABELS: ReadonlyArray<readonly [keyof FormFields, string]> = [
   ['categoryId', '栏目'],
   ['visibility', '可见范围'],
   ['allowAnonymousComments', '匿名评论开关'],
+  ['dumbQuestion', '「愚蠢问题」标记'],
   ['content', '正文'],
 ];
 
@@ -93,6 +97,9 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
   // 提交仍走隐藏 input（name="category"），readFields 取的是它与渲染值一致的那一个。
   const [categoryValue, setCategoryValue] = useState(String(blog?.categoryId ?? ''));
   const [visibilityValue, setVisibilityValue] = useState<BlogVisibility>(blog?.visibility ?? 'core');
+  // 受控：勾上之后要立刻在下面显示那句「会有一个 dumb question 标签」，所以不能只靠
+  // defaultChecked。编辑态从库里读回来，保存时再原样回写（PUT 是整体覆盖）。
+  const [dumbQuestion, setDumbQuestion] = useState(blog?.dumbQuestion ?? false);
   const [previewAsVisitor, setPreviewAsVisitor] = useState(true);
   // 编辑态从**库里的**格式起步；新建态默认 markdown。显式写回请求体 ——
   // 省略 format 在 PUT 上是「这一列不动」而不是「打回默认档」，回写才与界面一致。
@@ -213,6 +220,8 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
       visibility: formValue(form, 'visibility'),
       allowAnonymousComments:
         form.querySelector<HTMLInputElement>('[name="allowAnonymous"]')?.checked ?? false,
+      dumbQuestion:
+        form.querySelector<HTMLInputElement>('[name="dumbQuestion"]')?.checked ?? false,
       // 格式不再有表单控件：编辑器是唯一知情人（含「插入组件后自动升级」）。
       // 编辑器没起来（回退 textarea）时才读 state —— 那时也没有自动识别的入口。
       format: editorRef.current?.isReady() ? editorRef.current.getFormat() : format,
@@ -283,7 +292,7 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
         snapshot = { ...snapshot, content: prepared.content, format: prepared.format };
       }
 
-      const { title, description, categoryId, visibility, allowAnonymousComments, format, content } =
+      const { title, description, categoryId, visibility, allowAnonymousComments, dumbQuestion, format, content } =
         snapshot;
 
       if (!title || !description || !content) {
@@ -318,6 +327,7 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
           category_id: categoryId,
           visibility,
           allow_anonymous_comments: allowAnonymousComments,
+          dumb_question: dumbQuestion,
           format,
         }),
       });
@@ -529,26 +539,50 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
         {/* 匿名评论开关：作者对**自己的文章**的互动规则设置。
             默认勾上（本站口径：默认允许）。关掉只影响「以后能不能再匿名发」——
             已经发出的匿名评论不受影响（它们的化名序号冻在评论行上）。
-            服务端闸门在 comment-service.createComment，这里只是让作者改得到。 */}
+            服务端闸门在 comment-service.createComment，这里只是让作者改得到。
+
+            「问一个愚蠢的问题」并排放在同一行（.form-check-row）：它和匿名开关一样是
+            作者对这篇帖子自己的设置，勾上只会多一枚展示徽标，不影响可见性与权限。 */}
         <div className="form-group">
           <label className="form-label" htmlFor="allowAnonymous">
             匿名评论
           </label>
-          <div className="form-check">
-            <input
-              type="checkbox"
-              className="form-check-input"
-              id="allowAnonymous"
-              name="allowAnonymous"
-              defaultChecked={blog?.allowAnonymousComments ?? true}
-            />
-            <label className="form-check-label" htmlFor="allowAnonymous">
-              允许读者以化名匿名评论
-            </label>
+          <div className="form-check-row">
+            <div className="form-check">
+              <input
+                type="checkbox"
+                className="form-check-input"
+                id="allowAnonymous"
+                name="allowAnonymous"
+                defaultChecked={blog?.allowAnonymousComments ?? true}
+              />
+              <label className="form-check-label" htmlFor="allowAnonymous">
+                允许读者以化名匿名评论
+              </label>
+              <span className="form-hint text-muted">
+                同一读者在本文下使用固定化名，评论区不展示其账号资料。
+              </span>
+            </div>
+            <div className="form-check">
+              <input
+                type="checkbox"
+                className="form-check-input"
+                id="dumbQuestion"
+                name="dumbQuestion"
+                checked={dumbQuestion}
+                onChange={(event) => setDumbQuestion(event.target.checked)}
+              />
+              <label className="form-check-label" htmlFor="dumbQuestion">
+                问一个愚蠢的问题
+              </label>
+              <span className="form-hint text-muted">担心自己的问题太愚蠢？试试这个👆</span>
+              {dumbQuestion && (
+                <span className="form-hint text-muted">
+                  选择后，您的帖子将会有一个“dumb question”的标签
+                </span>
+              )}
+            </div>
           </div>
-          <span className="form-hint text-muted">
-            同一读者在本文下使用固定化名，评论区不展示其账号资料。
-          </span>
         </div>
 
         {/* 正文格式不再由作者选择：普通 Markdown 直接写，插了组件 / 写了增强语法

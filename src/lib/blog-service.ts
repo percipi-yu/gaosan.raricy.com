@@ -413,6 +413,9 @@ export async function listBlogs(params: ListParams) {
         // 站内列表要把「哪几篇已经对外」标出来给作者看。**加这一列不改变任何过滤
         // 语义** —— 本函数仍然不看 visibility（见上面的 docblock 与钉现状的用例）。
         visibility: true,
+        // 题主自愿挂的「dumb question」徽标。与 visibility 同理：只影响卡片上的一枚
+        // 标记，不改变任何过滤语义（本函数仍然不看档位）。
+        dumbQuestion: true,
         authorId: true,
         // 装备两列只为算头像框，出门前会被换成 frameUrl（见下面的映射）——
         // 原始列**不**下发到页面（tests/unit/frame-guard.test.ts 盯着）
@@ -546,6 +549,8 @@ export async function getBlogDetail(id: string, viewer: BlogViewer | null) {
       rendererOverride: true,
       // 评论区要拿它决定「匿名」勾选项给不给（服务端闸门在 comment-service.createComment）
       allowAnonymousComments: true,
+      // 列表卡片上的「dumb question」徽标与对外 API 回声都要它
+      dumbQuestion: true,
       author: { select: { id: true, username: true, equippedFrameKey: true, equippedFrameExpiresAt: true } },
       category: { select: { name: true, slug: true, parentId: true, parent: { select: { name: true } } } },
       // syntaxVersion 随详情一起出：对外 API 的 format 由它派生，正文渲染只看源码。
@@ -1007,6 +1012,7 @@ export const BLOG_ACCEPTED_KEYS = [
   'category_id',
   'visibility',
   'allow_anonymous_comments',
+  'dumb_question',
   'format',
 ] as const;
 
@@ -1067,6 +1073,14 @@ export interface ValidatedBlogData {
    *  所以走 HTTP 的路径连 validate 的默认档都不会误用。）
    */
   allowAnonymousComments?: boolean;
+  /**
+   * 题主自愿勾的「愚蠢问题」标记（`dumb_question`），**只影响列表卡片上的一枚徽标**。
+   *
+   * 与 allowAnonymousComments 同一套「没提这件事」语义：validateBlogData 缺省给 false，
+   * 而 updateBlog 只在它 `!== undefined` 时写这一列 —— 一个不认识这个字段的旧调用方
+   * 改一次标题，不该把题主挂上的标记悄悄摘掉。
+   */
+  dumbQuestion?: boolean;
 }
 
 export type ValidateBlogResult =
@@ -1140,6 +1154,18 @@ export async function validateBlogData(raw: unknown): Promise<ValidateBlogResult
     allowAnonymousComments = rawAllowAnon;
   }
 
+  // 「愚蠢问题」标记：缺省 false（没提 = 不挂这个徽标）。
+  // 同样**严格布尔** —— `Boolean("false")` 是 true，一个想摘掉标记的调用方会得到
+  // 「还挂着」，而且回 200 看不出异常。
+  const rawDumb = data.dumb_question;
+  let dumbQuestion = false;
+  if (rawDumb !== undefined) {
+    if (typeof rawDumb !== 'boolean') {
+      return { ok: false, message: 'dumb_question 必须是布尔值（true / false）' };
+    }
+    dumbQuestion = rawDumb;
+  }
+
   if (!title) return { ok: false, message: '标题不能为空' };
   if (!description) return { ok: false, message: '描述不能为空' };
   if (!content) return { ok: false, message: '内容不能为空' };
@@ -1173,6 +1199,7 @@ export async function validateBlogData(raw: unknown): Promise<ValidateBlogResult
       categoryId,
       visibility,
       allowAnonymousComments,
+      dumbQuestion,
     },
   };
 }
@@ -1352,6 +1379,7 @@ export async function getBlogForEdit(blogId: string) {
       authorId: true,
       visibility: true,
       allowAnonymousComments: true,
+      dumbQuestion: true,
       rendererOverride: true,
       content: { select: { content: true, syntaxVersion: true } },
     },
@@ -1368,6 +1396,7 @@ export async function getBlogForEdit(blogId: string) {
     // （validateBlogData）已经在白名单上，这里只是兜底。
     visibility: parseVisibility(blog.visibility) ?? 'core',
     allowAnonymousComments: blog.allowAnonymousComments,
+    dumbQuestion: blog.dumbQuestion,
     authorId: blog.authorId,
     // 编辑表单的格式初值：由正文行派生（没有正文行时给 null，交给表单默认档）。
     format: blog.content ? contentFormatFromSyntaxVersion(blog.content.syntaxVersion) : null,
@@ -1405,6 +1434,8 @@ export async function createBlog(authorId: string, data: ValidatedBlogData): Pro
         visibility: data.visibility,
         // 新文章默认允许匿名评论（列默认值也是 true，这里显式写出来是为了不依赖它）
         allowAnonymousComments: data.allowAnonymousComments ?? true,
+        // 没提这个标记 = 不挂（列默认值也是 false，同样显式写出来）
+        dumbQuestion: data.dumbQuestion ?? false,
         createdAt: now,
       },
     }),
@@ -1436,7 +1467,7 @@ export interface UpdateBlogResult {
 /**
  * 更新博客：逐字段比对生成 changesDetail（改了什么就记什么，供「文章已编辑」通知用），
  * 更新元信息并 upsert 正文。文章不存在时返回 hasChanges:false（不抛错，路由已先判过存在性）。
- * 更新时间只记标题、摘要、正文或栏目的实际变化；重复保存与互动/可见性设置不刷新。
+ * 更新时间只记标题、摘要、正文或栏目的实际变化；重复保存与互动 / 可见性 / 标记设置不刷新。
  */
 export async function updateBlog(
   blogId: string,
@@ -1452,6 +1483,7 @@ export async function updateBlog(
       categoryId: true,
       visibility: true,
       allowAnonymousComments: true,
+      dumbQuestion: true,
       category: { select: { name: true } },
       // 正文只读一次：upsert 要复用这份原文，重新编译也只在正文变化时做。
       content: { select: { content: true, syntaxVersion: true } },
@@ -1510,6 +1542,15 @@ export async function updateBlog(
     hasChanges = true;
   }
 
+  // 「dumb question」标记同样属于**别人能看见的展示**，变更要在同一条通知里说得出来。
+  if (data.dumbQuestion !== undefined && blog.dumbQuestion !== data.dumbQuestion) {
+    changesDetail.push(
+      `「dumb question」标记从《${blog.dumbQuestion ? '有' : '无'}》` +
+        `改为《${data.dumbQuestion ? '有' : '无'}》`
+    );
+    hasChanges = true;
+  }
+
   // 栏目变化描述（新旧栏目名，缺省“未分类”）
   const oldCategoryName = blog.category?.name ?? '未分类';
   let newCategoryName = '未分类';
@@ -1552,6 +1593,8 @@ export async function updateBlog(
         ...(data.allowAnonymousComments !== undefined
           ? { allowAnonymousComments: data.allowAnonymousComments }
           : {}),
+        // 同一条「没提 = 原样不动」，见 ValidatedBlogData 的 dumbQuestion 说明
+        ...(data.dumbQuestion !== undefined ? { dumbQuestion: data.dumbQuestion } : {}),
       },
     }),
     prisma.blogContent.upsert({

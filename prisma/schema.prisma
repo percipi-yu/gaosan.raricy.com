@@ -403,6 +403,11 @@ model Blog {
   /// 序号本身存在 blog_anon_identities，这里只是发号器。
   anonIdentityCount      Int     @default(0) @map("anon_identity_count")
 
+  /// 题主自选的「愚蠢问题」标记（发起提问时可勾，默认关）。
+  /// 它**只是展示标签**（列表卡片上那枚 dumb question 徽标），不参与可见性 / 权限 /
+  /// 排序的任何判定 —— 勾上不会让帖子更容易被读到，也不会改变谁能评论。
+  dumbQuestion  Boolean @default(false) @map("dumb_question")
+
   /// 历史接口兼容字段。正文按当前源码统一编译，详见 docs/content-rendering.md。
   rendererOverride String? @map("renderer_override")
 

@@ -68,6 +68,7 @@ export default async function EditBlogPage({ params }: { params: Promise<{ id: s
           // 列是 TEXT、没有 CHECK 约束：归一化到白名单再下发（脏值回落 core）。
           visibility: parseVisibility(blog.visibility) ?? 'core',
           allowAnonymousComments: blog.allowAnonymousComments,
+          dumbQuestion: blog.dumbQuestion,
           contentMarkdown: blog.contentMarkdown,
           // 编辑表单按库里的格式起步并原样回写（null = 认不出，表单回 default）；
           // 语法版本随草稿恢复，提交时由服务端按当前编译器重新确定。

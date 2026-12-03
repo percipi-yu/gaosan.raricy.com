@@ -247,7 +247,7 @@ Content-Type: application/json
 
 ### 7.1 请求字段
 
-**只有这 7 个键。多一个都会被 `400` 顶回来。**
+**只有这 8 个键。多一个都会被 `400` 顶回来。**
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|:----:|------|
@@ -257,6 +257,7 @@ Content-Type: application/json
 | `category_id` | number \| string | 否 | 栏目数字 ID（§6）；不传 = 未分类 |
 | `visibility` | string | 否 | 对外可见性三档（见下）；**不传 = `internal`（仅站内）** |
 | `allow_anonymous_comments` | boolean | 否 | 本文允不允许匿名评论（默认 `true`）。**必须是 JSON 布尔值**，传 `"false"` 会被 400 拒 |
+| `dumb_question` | boolean | 否 | 题主自愿挂的「dumb question」徽标（默认 `false`）。**必须是 JSON 布尔值**，传 `"false"` 会被 400 拒。它只影响列表卡片上的一枚标记，**不改变可见性、权限或排序** |
 | `format` | string | 否 | **已废弃（兼容保留）**：仍接受 `markdown` / `reactive` 并校验白名单（未知值 `400`），但**不影响存储** —— 保存前一律按正文编译校验，识别出增强语法就记 `syntax_version`，纯 Markdown 记 `null`。编译失败返回 `400 ReactiveMD 正文无法编译，已拒绝发布`，不会落半份正文 |
 
 > `syntax_version` 与 `renderer_override` 是**只读**字段，不属于写请求的键集；
@@ -341,10 +342,11 @@ Content-Type: application/json
 | 跨站调用 | `403 跨源请求被拒绝 (CSRF)` |
 | 标题 / 摘要 / 正文为空 | `400 标题不能为空` / `描述不能为空` / `内容不能为空` |
 | 超过长度上限 | `400 标题不能超过30个字符` / `描述不能超过100个字符` / `内容不能超过250000个字符` |
-| **传了不认识的键** | `400 未知字段 "…"，本接口只接受：title / description / content / category_id / visibility / allow_anonymous_comments / format` |
+| **传了不认识的键** | `400 未知字段 "…"，本接口只接受：title / description / content / category_id / visibility / allow_anonymous_comments / dumb_question / format` |
 | `format` 不在白名单 | `400 内容格式取值不合法，可选：markdown / reactive`（该字段已废弃，只校验不落库） |
 | 正文无法编译 | 每次写入都先做编译校验；无法编译时 `400 ReactiveMD 正文无法编译，已拒绝发布`（正文不落库） |
 | `allow_anonymous_comments` 不是布尔 | `400 allow_anonymous_comments 必须是布尔值（true / false）` |
+| `dumb_question` 不是布尔 | `400 dumb_question 必须是布尔值（true / false）` |
 | `category_id` 不是整数 | `400 栏目ID格式错误` |
 | `category_id` 不存在或**已停用** | `400 选择的栏目不存在` |
 | `visibility` 不在三档里 | `400 可见性取值不合法，可选：internal / link / public` |
@@ -367,7 +369,7 @@ Content-Type: application/json
 { "title": "新标题", "description": "新摘要", "content": "新正文", "category_id": null, "visibility": "link" }
 ```
 
-- **请求字段与 §7.1 完全一致**（同样只认那 7 个键，同样那几档长度上限）
+- **请求字段与 §7.1 完全一致**（同样只认那 8 个键，同样那几档长度上限）
 - 是**整体覆盖**，不是局部更新 —— 想把文章改成未分类，就显式传 `category_id: null`
 - 成功：`{ "code": 200, "message": "更新成功", "blog_id": "…", "redirect": "/blog/…" }`
 - 更新时间只在文章实际变化时刷新，口径见 §5；重复保存不会把文章顶到更新时间列表前面。
@@ -379,6 +381,9 @@ Content-Type: application/json
 >
 > ⚠️ 同一豁免也适用于 `allow_anonymous_comments`：**不传 = 不改动**。否则一个不认识
 > 这个键的旧调用方改一次标题，就会把作者刻意关掉的匿名评论**重新打开**。
+>
+> ⚠️ `dumb_question` 同样 **不传 = 不改动**：否则旧调用方改一次标题，就会把题主
+> 自愿挂上的「dumb question」徽标悄悄摘掉。
 >
 > ⚠️ `format` 现在的语义是「**不传也无所谓**」：它已废弃，传不传都不影响存储 ——
 > 正文语言由正文自己在保存时识别（含增强语法 → `syntax_version` 记版本）。旧调用方
@@ -475,7 +480,8 @@ GET /api/blogs?page=1       # 列表
     "syntax_version": null,           // 仅 reactive 有意义（语法版本，用于升级审计）
     "renderer_override": null,        // 历史字段：原样回显；兼容渲染已退役，不参与渲染选择
     "visibility": "internal",         // 对外可见性三档（§7.1）
-    "allow_anonymous_comments": true  // 本文允不允许匿名评论（§7.1）
+    "allow_anonymous_comments": true, // 本文允不允许匿名评论（§7.1）
+    "dumb_question": false            // 题主自愿挂的「dumb question」徽标（§7.1）
 
   }
 }
@@ -561,7 +567,7 @@ GET /api/blogs?page=1       # 列表
 | 现象 | 多半是 |
 |------|--------|
 | `400 未知字段 "category"` | §6.2：栏目字段叫 `category_id`，值是**数字 ID**，不是 slug |
-| `400 未知字段 "tags"` | 键集封闭：只认 `title` / `description` / `content` / `category_id` / `visibility` / `allow_anonymous_comments` / `format` |
+| `400 未知字段 "tags"` | 键集封闭：只认 `title` / `description` / `content` / `category_id` / `visibility` / `allow_anonymous_comments` / `dumb_question` / `format` |
 | `400 内容格式取值不合法…` | `format` 只认 `markdown` / `reactive`，但该字段已废弃：合法值也不会改变存储（§7.1） |
 | 拿到 `format: "reactive"` 的 `content` | 那是 ReactiveMD 源码，**不要按 Markdown 解析**（§9） |
 | `400 可见性取值不合法…` | `visibility` 不在 `internal` / `link` / `public` 三档里 —— 多半是拼错了（§7.1） |

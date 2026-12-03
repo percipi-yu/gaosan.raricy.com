@@ -162,6 +162,27 @@ describe('PUT /api/blogs/:id —— 缺 allow_anonymous_comments = 不改动这�
   });
 });
 
+describe('PUT /api/blogs/:id —— 缺 dumb_question = 不改动这一列', () => {
+  it('★ 挂了 dumb question 后只改标题，标记仍在（删掉回填分支必须变红）', async () => {
+    const author = await makeUser({ role: 'core' });
+    const blog = await makeBlog({ authorId: author.id, title: '旧标题' });
+    await prisma.blog.update({ where: { id: blog.id }, data: { dumbQuestion: true } });
+    await login(author.id);
+
+    const res = await updateBlog(put({ ...base, title: '新标题' }), ctx(blog.id));
+    expect(res.status).toBe(200);
+
+    const row = await prisma.blog.findUnique({
+      where: { id: blog.id },
+      select: { dumbQuestion: true, title: true },
+    });
+    // 缺键被 validateBlogData 回成默认 false 的话，一个只认识旧键的调用方改一次标题
+    // 就把题主挂的徽标静默摘掉了（与缺 anonymous / visibility 是同一类事故）。
+    expect(row?.dumbQuestion, '缺键被当成 false —— 标记被静默摘掉').toBe(true);
+    expect(row?.title, '标题照常改').toBe('新标题');
+  });
+});
+
 describe('POST /api/blogs —— 缺 visibility = 默认档 core（与 PUT 相反，别一起改）', () => {
   it('不传 visibility 建出来的文章是 core', async () => {
     const author = await makeUser({ role: 'core' });

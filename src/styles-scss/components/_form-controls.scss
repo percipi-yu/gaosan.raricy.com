@@ -107,6 +107,21 @@ select.form-control {
 .form-check-input:focus { outline: 0; box-shadow: 0 0 0 3px var(--color-brand-secondary); }
 .form-check-label { color: var(--color-text-primary);cursor: pointer; a { color: var(--color-brand-primary); text-decoration: none; }}
 
+/* 一行并排的勾选项（发起提问页：匿名评论 + 问一个愚蠢的问题）。每个 .form-check
+   自带 1.5rem 缩进与下边距，这里只负责横排与列间距；窄屏换行后自然回到上下堆叠。
+   flex-basis 取 260px 而不是 auto：两格的说明文字长短差得多，auto 会让后一格被
+   长句撑开、两列宽度失衡。 */
+.form-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  > .form-check {
+    flex: 1 1 260px;
+    max-width: 100%;
+    margin-bottom: 0;
+  }
+}
+
 // Dark mode tweaks
 // body.dark-mode {
 //   .form-control { color: #ecf0f1; background-color: #1e1e1e; border-color: #4a5568; }
