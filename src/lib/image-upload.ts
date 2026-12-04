@@ -15,8 +15,8 @@
 //     黑名单：黑名单永远漏。四步：剥非法字符 → 折叠连续点/空格 → 去前导 `.`/`-`/空格
 //     （防隐藏文件与相对路径）→ 截 200 字符。空结果兜底成 'image'，**永不返回空串**
 //     （空串会让调用方拼出目录路径）。
-//  2. QUOTA_LIMITS_MB —— core 50 / admin 50 / owner 100，沿用既有配额，别改。
-//     这三个数字是**有意的**（不是「按角色递增」的直觉值：core 与 admin 同额），
+//  2. QUOTA_LIMITS_MB —— core / volunteer / admin 50 / owner 100，沿用既有配额，别改。
+//     这些数字是**有意的**（不是「按角色递增」的直觉值：core / volunteer / admin 同额），
 //     改动必须是有意的；`tests/service/image-service.test.ts` 钉着边界（<= 而不是 <）。
 //     无权限角色由 getQuotaLimitMb 返回 0 → 路由 403，别绕过它直接索引这个表。
 // ─────────────────────────────────────────────────────────────────────────────
@@ -68,9 +68,10 @@ export const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
  */
 export const MAX_REQUEST_BYTES = 12 * 1024 * 1024;
 
-// 角色存储配额（MB），数值见上（core 与 admin 同额是有意的）
+// 角色存储配额（MB），数值见上（core / volunteer / admin 同额是有意的）
 export const QUOTA_LIMITS_MB: Record<string, number> = {
   core: 50,
+  volunteer: 50,
   admin: 50,
   owner: 100,
 };

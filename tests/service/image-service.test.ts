@@ -337,11 +337,15 @@ describe('generateImageId', () => {
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
-// 四、配额 —— core 50MB / admin 50MB / owner 100MB（QUOTA_LIMITS_MB）
+// 四、配额 —— core / volunteer / admin 50MB / owner 100MB（QUOTA_LIMITS_MB）
 // ═════════════════════════════════════════════════════════════════════════════
 
 describe('getQuotaLimitMb（角色 → 配额）', () => {
-  // 各角色的实际配额（core/admin 同为 50MB、owner 100MB、user 0）由真实路由钉住：
+  it('volunteer 与 core / admin 同额（50MB），不是「无权限」', () => {
+    expect(getQuotaLimitMb('volunteer')).toBe(50);
+  });
+
+  // 各角色的实际配额（core/volunteer/admin 同为 50MB、owner 100MB、user 0）由真实路由钉住：
   // tests/route/image-quota-boundary.test.ts 用真实 POST /api/images 断「恰好满 / 超 1 字节 /
   // 角色闸」。这里只留路由闸门**到不了**的分支。
   it('user 与未知角色 / null / undefined / 空串 → 0（0 是权限闸门，不是「无限」）', () => {

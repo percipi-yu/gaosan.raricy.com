@@ -34,7 +34,12 @@ import { POST as uploadImage } from '@/app/api/images/route';
 
 const MB = 1024 * 1024;
 /** 角色配额（与 src/lib/image-upload.ts 的 QUOTA_LIMITS_MB 同源；断言值本身写死才防漂移）。 */
-const LIMIT: Record<string, number> = { core: 50 * MB, admin: 50 * MB, owner: 100 * MB };
+const LIMIT: Record<string, number> = {
+  core: 50 * MB,
+  volunteer: 50 * MB,
+  admin: 50 * MB,
+  owner: 100 * MB,
+};
 
 /** 1×1 合法 PNG（planImageUpload 按字节判定会接受）。 */
 const TINY_PNG = Buffer.from(
@@ -147,6 +152,15 @@ describe('POST /api/images —— 配额边界的真实闸门', () => {
     await seedUsed(a.id, LIMIT.core);
 
     expect((await uploadImage(uploadReq())).status).toBe(400);
+  });
+
+  it('volunteer：与 core / admin 同为 50MB，可正常上传', async () => {
+    const v = await makeUser({ role: 'volunteer' });
+    auth.user = { id: v.id, role: 'volunteer' };
+
+    expect((await uploadImage(uploadReq())).status).toBe(200);
+    await seedUsed(v.id, LIMIT.volunteer - TINY_PNG.length + 1);
+    expect((await uploadImage(uploadReq())).status, '多 1 字节必须拒绝').toBe(400);
   });
 
   it('user：角色闸 → 403（先于容量判定，空账户也不放行）', async () => {
