@@ -8,16 +8,8 @@ import { ChevronDown } from 'lucide-react';
 
 // 顶栏 — 站点顶部导航（site-* BEM 类 + 图标 mask 着色）
 // base.js 通过 id (#userDropdownToggle, #userDropdownMenu, #themeToggle, #notificationBadge,
-// #checkinBadge, #chatUnreadDot) 与 .open class 操纵此顶栏，故这些 id / class 改不得。
-export default function Navbar({
-  user,
-  frameUrl,
-}: {
-  user: SafeUser | null;
-  /** 当前用户的头像框贴图地址。**由 layout 用 frameUrlFor() 算好传进来** ——
-   *  本组件不碰那两列原始值（判定只有一处，见 frame-service.ts 的「判定唯一出口」）。 */
-  frameUrl: string | null;
-}) {
+// #chatUnreadDot) 与 .open class 操纵此顶栏，故这些 id / class 改不得。
+export default function Navbar({ user }: { user: SafeUser | null }) {
   /**
    * 「博客」指向哪 —— **按档位分流**：core+ 去站内全量 `/blog`，其余去对外公开列表
    * `/explore`。
@@ -56,8 +48,7 @@ export default function Navbar({
 
         <div className="site-navbar-collapse" id="siteNavbar">
           <div className="site-navbar-collapse-inner">
-            {/* 主导航与首页内容区对应。本站（高三：？）没有玩具区与鱼干，故不含那两项；
-                知识库顶替了原来的「故事」入口。 */}
+            {/* 主导航与首页内容区对应；知识库是本站的主入口之一。 */}
             <ul className="site-nav">
               <li>
                 <NavLink className="site-link" href="/kb">
@@ -103,9 +94,6 @@ export default function Navbar({
                     <span className="icon icon-bell-fill" aria-hidden="true"></span>
                     <span className="notification-badge numeric" id="notificationBadge" style={{ display: 'none' }}>0</span>
                   </Link>
-                  {/* 【本站删去了「每日签到」入口】签到是 raricy 的鱼干报酬渠道，
-                      本站没有鱼干体系。`/checkin` 路由保留（死代码），只是不挂入口。
-                      base.js 仍会尝试操作 #checkinBadge —— 找不到节点时它跳过，不报错。 */}
                   <div className="site-user-dropdown">
                     <div className="site-user-dropdown-shell">
                       <button
@@ -127,7 +115,6 @@ export default function Navbar({
                         </span>
                         <Avatar
                           userId={user.id}
-                          frameUrl={frameUrl}
                           alt="avatar"
                           className="site-user-avatar"
                         />

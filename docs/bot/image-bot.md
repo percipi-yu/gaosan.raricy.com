@@ -61,7 +61,7 @@ Content-Type: application/json
 { "username": "mybot", "password": "********" }
 ```
 
-响应会 `Set-Cookie: raricy_session=<JWT>`（`HttpOnly`、`SameSite=Lax`、**30 天**）。
+响应会 `Set-Cookie: gaosan_session=<JWT>`（`HttpOnly`、`SameSite=Lax`、**30 天**）。
 
 > ⚠️ **写请求会校验来源**（上传与删除都是写请求），跨站会被拦成
 > `403 跨源请求被拒绝 (CSRF)`。非浏览器客户端本来就不发 `Origin`/`Referer`，
@@ -75,7 +75,7 @@ Content-Type: application/json
 
 ```http
 POST /api/images
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: multipart/form-data; boundary=...
 
 --boundary
@@ -204,7 +204,7 @@ Content-Type: image/png
 
 ```http
 GET /api/images
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 需 core+ 登录。**只列你自己上传的**（软删的不出现）：
@@ -240,7 +240,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 GET /api/images/quota
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 ```json
@@ -328,7 +328,7 @@ GET /api/images/<10位ID>/raw
 
 ```http
 DELETE /api/images/:id
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 - **作者本人**或**管理员**可删（不是你的 → `403 无权删除此图片`）；
@@ -410,8 +410,8 @@ Cookie: raricy_session=<JWT>
 ## 11. 最小可用流程
 
 ```js
-const BASE = 'https://raricy.com';
-const cookie = 'raricy_session=<JWT>';    // 登录见 chat-bot.md §3
+const BASE = 'https://gaosan.raricy.com';
+const cookie = 'gaosan_session=<JWT>';    // 登录见 chat-bot.md §3
 
 // 1. 上传一张（multipart；Node 18+ 的 FormData/Blob 原生可用）
 const form = new FormData();

@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { appEnvironment, realtimeEnvironment } from '../../scripts/app-env.mjs';
+import { appEnvironment } from '../../scripts/app-env.mjs';
 import { runAppProcesses } from '../../scripts/app-processes.mjs';
-import { realtimeWebSocketUrl } from '@/lib/realtime-url';
 
 const cleanups: (() => unknown | Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -12,43 +11,13 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-describe('共同启动的环境配置', () => {
-  it('生产复用站点域名，生成共享临时凭据，并隔离主站私密变量', () => {
-    const source = { SITE_URL: 'https://example.com/', ALLOWED_ORIGINS: 'www.example.com,http://localhost:3100', SECRET_KEY: 'session-secret', DATABASE_URL: 'file:private.db' };
-    const env = appEnvironment(source, { development: false, port: 3100 });
-    expect(env.REALTIME_SERVICE_TOKEN).toMatch(/^[a-f0-9]{64}$/);
-    expect(env.REALTIME_AUTH_BASE_URL).toBe('http://127.0.0.1:3100');
-    expect(env.REALTIME_ALLOWED_ORIGINS).toBe('https://example.com,https://www.example.com,http://localhost:3100');
-    const realtime = realtimeEnvironment(env);
-    expect(realtime.REALTIME_SERVICE_TOKEN).toBe(env.REALTIME_SERVICE_TOKEN);
-    expect(realtime.SECRET_KEY).toBeUndefined();
-    expect(realtime.DATABASE_URL).toBeUndefined();
-    expect(source).not.toHaveProperty('REALTIME_SERVICE_TOKEN');
-    expect(appEnvironment(source, { development: false, port: 3100 }).REALTIME_SERVICE_TOKEN).not.toBe(env.REALTIME_SERVICE_TOKEN);
-  });
-
-  it('开发允许实际主站端口；显式配置可以覆盖自动值', () => {
-    expect(appEnvironment({}, { development: true, port: 3200 })).toMatchObject({
-      REALTIME_ALLOWED_ORIGINS: 'http://localhost:3200,http://127.0.0.1:3200', REALTIME_PORT: '3033',
-    });
-    const explicit = { REALTIME_SERVICE_TOKEN: 'x'.repeat(32), REALTIME_ALLOWED_ORIGINS: 'https://games.example', REALTIME_AUTH_BASE_URL: 'https://site.example', REALTIME_PORT: '3333' };
-    expect(appEnvironment(explicit, { development: false, port: 3000 })).toMatchObject(explicit);
-    expect(() => appEnvironment({ SITE_URL: 'https://example.com', REALTIME_SERVICE_TOKEN: 'short' }, { development: false, port: 3000 })).toThrow('REALTIME_SERVICE_TOKEN');
-    expect(() => appEnvironment({ REALTIME_PORT: '3000' }, { development: true, port: 3000 })).toThrow('REALTIME_PORT');
-    expect(() => appEnvironment({}, { development: false, port: 3000 })).toThrow('SITE_URL');
-  });
-
-  it('开发连接当前页面，生产连接站点同域，并保留显式分域设置', () => {
-    vi.stubEnv('REALTIME_PUBLIC_ORIGIN', '');
-    vi.stubEnv('REALTIME_PORT', '3333');
-    vi.stubEnv('SITE_URL', 'https://example.com');
-    vi.stubEnv('NODE_ENV', 'development');
-    expect(realtimeWebSocketUrl('http://localhost:3000/api/game/wand/launch', 'wand')).toBe('ws://localhost:3333/realtime/wand');
-    vi.stubEnv('NODE_ENV', 'production');
-    expect(realtimeWebSocketUrl('http://127.0.0.1:3000/api/game/wand/launch', 'wand')).toBe('wss://example.com/realtime/wand');
-    vi.stubEnv('REALTIME_PUBLIC_ORIGIN', 'wss://games.example');
-    expect(realtimeWebSocketUrl('http://localhost:3000', 'wand')).toBe('wss://games.example/realtime/wand');
-    expect(realtimeWebSocketUrl('http://localhost:3000', 'public-space')).toBe('wss://games.example/realtime/public-space');
+describe('主站启动的环境配置', () => {
+  it('按启动模式叠加 NODE_ENV，其余变量原样继承，且不修改源对象', () => {
+    const source = { SITE_URL: 'https://example.com/', SECRET_KEY: 'session-secret', DATABASE_URL: 'file:private.db' };
+    const env = appEnvironment(source, { development: true });
+    expect(env).toMatchObject({ ...source, NODE_ENV: 'development' });
+    expect(appEnvironment(source, { development: false }).NODE_ENV).toBe('production');
+    expect(source).not.toHaveProperty('NODE_ENV');
   });
 });
 

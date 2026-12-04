@@ -8,7 +8,6 @@ import {
   Bell,
   Check,
   CheckCheck,
-  Fish,
   Heart,
   Megaphone,
   MessageCircle,
@@ -38,7 +37,6 @@ type NotificationTone =
   | 'like'
   | 'comment'
   | 'mention'
-  | 'feed'
   | 'appeal'
   | 'warning'
   | 'system'
@@ -60,7 +58,8 @@ function visualForAction(action: string): NotificationVisual {
     case '讨论提及':
       return { icon: AtSign, tone: 'mention' };
     case '文章投喂':
-      return { icon: Fish, tone: 'feed' };
+      // 历史通知：投稿喂鱼已退役，旧行仍可能躺在库里；按中性色渲染，不隐藏。
+      return { icon: Heart, tone: 'default' };
     case '申诉提交':
     case '申诉结果':
       return { icon: Scale, tone: 'appeal' };
@@ -87,7 +86,6 @@ const TONE_CLASS: Record<NotificationTone, string> = {
   like: 'notification-type--like',
   comment: 'notification-type--comment',
   mention: 'notification-type--mention',
-  feed: 'notification-type--feed',
   appeal: 'notification-type--appeal',
   warning: 'notification-type--warning',
   system: 'notification-type--system',
@@ -452,7 +450,6 @@ export default function NotificationItems({
                             <Link href={`/u/${n.actor.id}`} className="notification-actor">
                               <Avatar
                                 userId={n.actor.id}
-                                frameUrl={n.actor.frameUrl}
                                 alt={n.actor.username ?? ''}
                                 className="notification-actor__avatar"
                               />

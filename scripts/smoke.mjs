@@ -17,8 +17,8 @@
 //   唯一的副作用是 users.last_login 会被更新（登录本来就该更新它）。
 //
 // 用法：
-//   npm run smoke -- --url https://raricy.com
-//   npm run smoke -- --url https://raricy.com --user <核心用户名> --pass <密码>
+//   npm run smoke -- --url https://gaosan.raricy.com
+//   npm run smoke -- --url https://gaosan.raricy.com --user <核心用户名> --pass <密码>
 //
 //   不给 --user 就只跑匿名能验的部分（HTTPS / CSRF / 门控 / 静态资源）。
 //   给了才能验「登录态是否粘住」「文章列表有没有内容」这些最要命的。
@@ -101,62 +101,6 @@ if (base.startsWith('https://')) {
   );
 }
 
-// ── 1b. 协议闸（练手盘 / 玩具区）────────────────────────────────────────────
-//
-// 【它防的是哪一种错】闸（src/middleware.ts §A）的判据是 X-Forwarded-Proto。
-// nginx **漏配**它时，Next 会按「nginx→本站」那段**明文**连接把头填成 http ——
-// 于是**连绕 nginx 走 https 的正常用户也被判成明文**、整个练手盘与玩具区变 403。
-// 那不是安全问题而是可用性事故，而且从浏览器上只表现为一页 403，看不出根因。
-// 所以这一条断的是「https 这一路**不许**被闸拦」。
-//
-// 【两个区域都要探】两区共用同一道判据，但 matcher 里是两条独立的路径前缀
-// （`/fish/trade/:path*` 与 `/game/:path*`）—— 只探一个的话，另一条前缀写错
-// 在线上完全看不出来（那一片照常可用，闸静默失效）。
-console.log(bold('\n1b. 协议闸（练手盘 / 玩具区）'));
-for (const [p, name] of [
-  ['/fish/trade', '练手盘'],
-  ['/game', '玩具区'],
-]) {
-  try {
-    const r = await get(p);
-    if (r.status === 403) {
-      bad(
-        `https 访问 ${p} 被判成明文（HTTP ${r.status}）`,
-        'nginx 漏了 proxy_set_header X-Forwarded-Proto $scheme —— Next 会把「nginx→本站」' +
-          '那段明文当成对外协议。见 docs/deploy.md §6，判据见 src/lib/https-guard.ts 文件头'
-      );
-    } else {
-      ok(
-        `${name}：https 一路未被误拦（HTTP ${r.status}${r.status === 307 ? ' —— 未登录跳登录页，正确' : ''}）`
-      );
-    }
-  } catch (e) {
-    bad(`${p} 打不开：${String(e).split('\n')[0]}`);
-  }
-}
-
-// http 一路：站点若同时监听 80，应当被 308 送回 https。多数部署只监听 443 —— 那更好。
-const httpBase = base.replace(/^https:/, 'http:');
-if (httpBase !== base) {
-  for (const p of ['/fish/trade', '/game']) {
-    try {
-      const r = await fetch(`${httpBase}${p}`, { redirect: 'manual' });
-      const loc = r.headers.get('location') ?? '';
-      if (r.status === 200) {
-        bad(
-          `http 一路直接 200 —— ${p} 在明文下可用`,
-          '检查 nginx 是否把 80 也代理到了本站；或闸的回环/明文判据被改了'
-        );
-      } else {
-        ok(`${p}：http 一路没有放行（HTTP ${r.status}${loc.startsWith('https://') ? ` → ${loc}` : ''}）`);
-      }
-    } catch {
-      // 连不上 = 站点根本不在 80 上提供服务，那是最好的情况
-      ok(`${p}：站点没监听 http（这一路无需生效）`);
-    }
-  }
-}
-
 // ── 2. 公开页面 ─────────────────────────────────────────────────────────────
 console.log(bold('\n2. 公开页面'));
 for (const [p, name] of [['/', '首页'], ['/tool', '工具'], ['/blog', '博客'], ['/login', '登录页']]) {
@@ -183,7 +127,6 @@ for (const [p, name, h1] of [
   ['/audio/guide', '音频床指南', '音频床使用指南'],
   ['/vote/guide', '投票箱指南', '投票箱使用指南'],
   ['/favorite/guide', '收藏夹指南', '收藏夹使用指南'],
-  ['/tool/cattca-guide', 'Cattca 指南', 'Cattca 入门指南'],
 ]) {
   try {
     const r = await get(p);
@@ -281,7 +224,7 @@ try {
       'nginx 少了 proxy_set_header X-Forwarded-Host $http_host，或 ALLOWED_ORIGINS 没配/配错（见 docs/deploy.md §6 的 nginx 配置块）'
     );
   } else if (same.status === 500) {
-    bad('登录接口 500', '多半是库没规整（Conversion failed）或 SECRET_KEY 不对，看 journalctl -u raricy-next');
+    bad('登录接口 500', '多半是库没规整（Conversion failed）或 SECRET_KEY 不对，看 journalctl -u gaosan-next');
   } else {
     ok(`同源请求放行（HTTP ${same.status}，401=进到密码校验了）`);
   }
@@ -324,7 +267,7 @@ if (!user || !pass) {
       } else {
         bad(
           '登录成功但登录态没粘住 —— 服务端在下一次请求里认不出人',
-          'cookie 下发了但没被认。看 journalctl -u raricy-next；也确认 SECRET_KEY 与建会话时用的是同一个'
+          'cookie 下发了但没被认。看 journalctl -u gaosan-next；也确认 SECRET_KEY 与建会话时用的是同一个'
         );
       }
     } else {

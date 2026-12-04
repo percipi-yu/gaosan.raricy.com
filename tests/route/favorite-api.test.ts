@@ -21,7 +21,7 @@ const { session } = vi.hoisted(() => ({ session: { token: undefined as string | 
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) =>
-      name === 'raricy_session' && session.token ? { name, value: session.token } : undefined,
+      name === 'gaosan_session' && session.token ? { name, value: session.token } : undefined,
     set: () => {},
   }),
 }));
@@ -38,8 +38,6 @@ import { POST as addItemApi } from '@/app/api/favorites/[id]/items/route';
 import { POST as copyApi } from '@/app/api/favorites/[id]/copy/route';
 import { GET as exportApi } from '@/app/api/favorites/[id]/export/route';
 import { GET as spiderApi } from '@/app/api/spider/favorites/[id]/route';
-import { GET as posterApi } from '@/app/api/poster/favorite/[id]/route';
-import { GET as collectApi } from '@/app/api/poster/collect/route';
 
 function jsonReq(path: string, method: string, body?: unknown) {
   return new Request(`http://localhost${path}`, {
@@ -229,102 +227,6 @@ describe('导出', () => {
     const res = await exportApi(jsonReq('', 'GET'), ctx({ id: fav.id }));
     expect(res.headers.get('X-Injected')).toBeNull();
     expect(res.headers.get('Content-Disposition') ?? '').not.toMatch(/[\r\n]/);
-  });
-});
-
-// ── 分享二维码（画报）────────────────────────────────────────────────────────
-
-describe('GET /api/poster/favorite/:publicId', () => {
-  const OLD = { SITE_URL: process.env.SITE_URL, ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS };
-  afterEach(() => {
-    process.env.SITE_URL = OLD.SITE_URL;
-    process.env.ALLOWED_ORIGINS = OLD.ALLOWED_ORIGINS;
-  });
-
-  /** 建一个公开收藏夹，返回它的句柄与所有者 id。 */
-  async function seeded() {
-    const u = await makeUser({ role: 'core' });
-    await login(u.id);
-    const fav = (await (
-      await createApi(jsonReq('/api/favorites', 'POST', { title: '分享', isPublic: true }))
-    ).json()).favorite;
-    return { userId: u.id, fav };
-  }
-
-  it('未登录 → 401；非 core → 403', async () => {
-    const { fav } = await seeded();
-    session.token = undefined;
-    expect((await posterApi(jsonReq('', 'GET'), ctx({ id: fav.public_id }))).status).toBe(401);
-
-    const plain = await makeUser({ role: 'user' });
-    await login(plain.id);
-    expect((await posterApi(jsonReq('', 'GET'), ctx({ id: fav.public_id }))).status).toBe(403);
-  });
-
-  it('★ 拿不到公开句柄就 404 —— 私密收藏夹结构性不可达', async () => {
-    const u = await makeUser({ role: 'core' });
-    await login(u.id);
-    const priv = (await (
-      await createApi(jsonReq('/api/favorites', 'POST', { title: '私藏', isPublic: false }))
-    ).json()).favorite;
-    expect(priv.public_id).toBeNull();
-
-    // 用内部 UUID 与「假句柄」都出不了图
-    expect((await posterApi(jsonReq('', 'GET'), ctx({ id: priv.id }))).status).toBe(404);
-    expect((await posterApi(jsonReq('', 'GET'), ctx({ id: '000001' }))).status).toBe(404);
-  });
-
-  it('SITE_URL 未配置 → 503（绝不生成相对路径的废码）', async () => {
-    const { fav, userId } = await seeded();
-    process.env.SITE_URL = '';
-    process.env.ALLOWED_ORIGINS = '';
-    await login(userId);
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const res = await posterApi(jsonReq('', 'GET'), ctx({ id: fav.public_id }));
-    expect(res.status).toBe(503);
-  });
-
-  it('配好 SITE_URL → 200 + image/png，且响应头不写 filename', async () => {
-    const { fav, userId } = await seeded();
-    process.env.SITE_URL = 'https://raricy.com';
-    await login(userId);
-    const res = await posterApi(jsonReq('', 'GET'), ctx({ id: fav.public_id }));
-    expect(res.status).toBe(200);
-    expect(res.headers.get('Content-Type')).toBe('image/png');
-    // 只写 inline、不写 filename —— 否则前端 <a download="..."> 会被浏览器无视
-    expect(res.headers.get('Content-Disposition')).toBe('inline');
-    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
-    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
-    // 真的出了一张 PNG（魔法字节）
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    expect(bytes.length).toBeGreaterThan(1000);
-    expect([...bytes.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
-  });
-
-  it('限频：按 RULES.posterMinute 计，桶满后 429', async () => {
-    const { fav, userId } = await seeded();
-    process.env.SITE_URL = 'https://raricy.com';
-    await login(userId);
-    // 直接按路由使用的同一个桶键填满 —— 每次出 PNG 约 1s，真打 30 次会撞 30s 用例超时。
-    // 这里验证的是「路由用的键/额度来自 RULES.posterMinute」，不是 PNG 渲染速度。
-    for (let i = 0; i < RULES.posterMinute.limit; i++) {
-      rateLimit(`poster:${userId}`, RULES.posterMinute);
-    }
-    const res = await posterApi(jsonReq('', 'GET'), ctx({ id: fav.public_id }));
-    expect(res.status, `桶满（${RULES.posterMinute.limit} 次/分）后必须 429`).toBe(429);
-  });
-
-  it('★ 与收款码海报**共桶**：poster:<userId> 满后 collect 也 429', async () => {
-    const { userId } = await seeded();
-    process.env.SITE_URL = 'https://raricy.com';
-    await login(userId);
-    // 三条海报路由的桶键都是 `poster:${user.id}`（见各 route.ts）——共桶是刻意的：
-    // 它们都在烤 CPU 出 PNG，分开计数等于把配额放大三倍。
-    for (let i = 0; i < RULES.posterMinute.limit; i++) {
-      rateLimit(`poster:${userId}`, RULES.posterMinute);
-    }
-    const res = await collectApi();
-    expect(res.status, '换一条海报路由不能绕过同一个桶').toBe(429);
   });
 });
 

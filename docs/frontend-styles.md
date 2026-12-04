@@ -184,7 +184,6 @@ textarea、正文编辑区与多行组合面板为固定圆角。
 
 界面头像使用 `src/app/components/Avatar.tsx`；字符串渲染管线按其 DOM 结构输出。
 完整渲染落点与结构约束由 `tests/unit/avatar-sites-guard.test.ts` 维护。
-头像框素材的几何与交付要求见 `docs/guide/头像框出图规范.md`。
 
 ### 3.5 间距与尺寸
 

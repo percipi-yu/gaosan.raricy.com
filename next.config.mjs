@@ -28,7 +28,6 @@ const nextConfig = {
       'reactive-md-migration-plan',
       'reactive-md-unification-plan',
       'reactive-md-simplification-plan',
-      'craft-games-design',
       'chat-reactive-streaming-design',
       'editor-plan',
       'format-converter-roadmap',

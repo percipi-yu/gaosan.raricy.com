@@ -6,7 +6,7 @@ body {
     color: var(--color-text-primary);
 }
 
-/* 9 个页面（通知 / 条款 / 隐私 / 联系 / 注册资格 / fish 五页）在用的外层包裹。
+/* 9 个页面（通知 / 条款 / 隐私 / 联系 / 注册资格等）在用的外层包裹。
    ⚠️ **不要把它换成 .container**：本文件里的 .legal-card 等卡片都写成
    `.content-wrapper .xxx`（0-2-0）的后代选择器，JSX 一换类名，那些卡片
    会静默变成无样式的裸 div —— 而 e2e 断言的是类名与条目数，不会报错。
@@ -249,11 +249,6 @@ body {
 .notification-type--mention {
     background: var(--color-accent-violet-soft);
     color: var(--color-accent-violet);
-}
-
-.notification-type--feed {
-    background: var(--color-accent-amber-soft);
-    color: var(--color-accent-amber);
 }
 
 .notification-type--appeal {

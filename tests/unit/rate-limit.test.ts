@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { rateLimit, isRateLimited, recordRateLimitHit, RULES } from '@/lib/rate-limit';
-import { SERVICE_QUOTA } from '@/lib/service-accounts';
 import { clientIp } from '@/lib/request-ip';
 
 const HOUR = 60 * 60 * 1000;
@@ -195,21 +194,10 @@ describe('RULES 全站配额（src/lib/rate-limit.ts 即权威，改动即报警
       chatGenerationChunkMinute: [600, 60_000],
       loginPerIp: [300, MIN15],
       loginPerUser: [100, MIN15],
-      transferHourly: [100, HOUR],
-      transferDaily: [500, DAY],
-      tradeMinute: [20, 60_000],
-      tradeDaily: [300, DAY],
-      frameRentHourly: [30, HOUR],
-      frameRentDaily: [200, DAY],
-      fishApiPerUser: [20, 60_000],
-      fishApiPerIp: [120, 60_000],
-      fishTokenPerUser: [120, 60_000],
-      fishTokenPerIp: [600, 60_000],
-      posterMinute: [30, 60_000],
-      profileSave: [30, 60_000],
+        profileSave: [30, 60_000],
       toolHeaderFetchPerIp: [20, 60_000],
       favoriteCreateHourly: [20, HOUR],
-      quoteSubmitDaily: [5, 24 * HOUR],
+      kbSubmitDaily: [5, 24 * HOUR],
       favoriteImportHourly: [10, HOUR],
       spiderFavoritePerIp: [120, 60_000],
       blogSearchMinute: [30, 60_000],
@@ -220,18 +208,7 @@ describe('RULES 全站配额（src/lib/rate-limit.ts 即权威，改动即报警
       passwordPerUser: [20, 60_000],
       passwordPerIp: [120, 60_000],
       passwordGlobal: [240, 60_000],
-      realtimeLaunch: [10, 60_000],
     });
-  });
-
-  it('服务账号配额每一项都必须**高于**普通账号（否则白名单形同虚设）', () => {
-    for (const [key, rule] of Object.entries(SERVICE_QUOTA)) {
-      const base = RULES[key as keyof typeof RULES] as { limit: number; windowMs: number };
-      expect(base, `RULES.${key} 不存在，SERVICE_QUOTA 覆盖了个不存在的配额`).toBeDefined();
-      expect(rule.limit, `SERVICE_QUOTA.${key} 必须大于 RULES.${key}`).toBeGreaterThan(base.limit);
-      // 窗口不同则两个数值不可比（「500/时」和「300/分」谁大？）—— 保持一致是刻意的约束
-      expect(rule.windowMs, `SERVICE_QUOTA.${key} 的窗口必须与 RULES 同口径`).toBe(base.windowMs);
-    }
   });
 
   it('RULES 可直接喂给 rateLimit（配额落地自检：第 limit+1 次被拒）', () => {

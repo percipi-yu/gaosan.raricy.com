@@ -8,7 +8,6 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { prisma } from '@/lib/db';
 import { nowForDb } from '@/lib/db-time';
-import { fishToUnits } from '@/lib/fish-units';
 import { TEMPLATE_DB } from './db-template';
 import { installTestConstraints } from './db-constraints';
 
@@ -232,13 +231,12 @@ export async function makeUser(opts: Partial<{
   isBanned: boolean;
   banUntil: Date | null;
   banReason: string | null;
+  /** users.driedFish 的**存储单位**（0.0001）—— 该功能代码已删，仅剩列与历史数据。 */
   driedFish: number;
   focusMode: boolean;
   /** 专注模式自选屏蔽栏目（JSON 数组文本；null = 站长默认集合） */
   focusHideCategories: string | null;
   focusBlockLobby: boolean;
-  focusBlockGames: boolean;
-  focusBlockFishTrade: boolean;
 }> = {}) {
   const id = opts.id ?? uid();
   return prisma.user.create({
@@ -252,15 +250,13 @@ export async function makeUser(opts: Partial<{
       isBanned: opts.isBanned ?? false,
       banUntil: opts.banUntil ?? null,
       banReason: opts.banReason ?? null,
-      driedFish: fishToUnits(opts.driedFish ?? 0), // 存储单位 = 0.0001 鱼干（fish-units.ts）
+      driedFish: opts.driedFish ?? 0,
       focusMode: opts.focusMode ?? false,
       // 专注模式子项：默认全开 = 与改版前的行为一致。
       ...(opts.focusHideCategories !== undefined
         ? { focusHideCategories: opts.focusHideCategories }
         : {}),
       focusBlockLobby: opts.focusBlockLobby ?? true,
-      focusBlockGames: opts.focusBlockGames ?? true,
-      focusBlockFishTrade: opts.focusBlockFishTrade ?? true,
       // 与生产写路径同钟：本库时间戳语义是「UTC+8 墙上时间贴 Z」（db-time.ts），
       // 种子数据也必须走 nowForDb()，否则冻结时钟的用例里两把钟不一致。
       createdAt: nowForDb(),

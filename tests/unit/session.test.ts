@@ -39,8 +39,8 @@ afterEach(() => {
 });
 
 describe('cookie 名称', () => {
-  it('cookie 名固定为 raricy_session（改名即让所有已登录会话失效）', () => {
-    expect(SESSION_COOKIE).toBe('raricy_session');
+  it('cookie 名固定为 gaosan_session（改名即让所有已登录会话失效）', () => {
+    expect(SESSION_COOKIE).toBe('gaosan_session');
   });
 });
 

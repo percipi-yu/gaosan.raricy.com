@@ -13,8 +13,6 @@ export interface BlogPersonalSummary {
   counts: Record<BlogScope, number>;
   likesReceived: number;
   commentsReceived: number;
-  /** 本站（高三：？）没有鱼干体系：服务端仍算这个数（死代码），界面不再渲染。 */
-  fishReceived: number;
 }
 
 /**
@@ -31,7 +29,7 @@ export interface BlogPersonalSummary {
  * 传 showRanges={false} / showCreate={false}，避免链到进不去的 /blog。
  */
 export default function BlogPersonalSidebar({ user, summary = null, scope = 'all', basePath = '/blog', showRanges = true, showCreate = true }: {
-  user: { id: string; username: string; frameUrl: string | null } | null;
+  user: { id: string; username: string } | null;
   summary?: BlogPersonalSummary | null;
   scope?: BlogScope;
   /** 文章范围的链接指向哪个目录页；默认站内目录 `/blog`。 */
@@ -169,7 +167,7 @@ export default function BlogPersonalSidebar({ user, summary = null, scope = 'all
             tabIndex={narrow && !open ? -1 : undefined}
             aria-hidden={narrow && !open}
           >
-            <Avatar userId={user.id} frameUrl={user.frameUrl} alt="" />
+            <Avatar userId={user.id} alt="" />
           </Link>
         ) : (
           /* 访客没有头像，也没有主页可去：同一格放通用人像图标，不套链接。 */
@@ -201,9 +199,7 @@ export default function BlogPersonalSidebar({ user, summary = null, scope = 'all
                 </dl>
                 {showRanges && (
                 <nav className="blog-personal__ranges" aria-label="文章范围">
-                  {/* 本站（高三：？）没有鱼干体系，不提供「我投喂过的」；
-                      `BLOG_SCOPES` 与 blog-service 的 fed 分支留作死代码（?scope=fed 直连仍可用）。 */}
-                  {BLOG_SCOPES.filter((item) => item.value !== 'fed').map((item) => (
+                  {BLOG_SCOPES.map((item) => (
                     <Link
                       key={item.value}
                       href={scopeHref(item.value)}

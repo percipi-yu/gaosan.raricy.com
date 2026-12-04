@@ -71,8 +71,7 @@ function parseCard(raw: unknown): UserCardData | null {
   const { id, username, frameUrl } = user as Record<string, unknown>;
   if (typeof id !== 'string' || !id) return null;
   if (typeof username !== 'string' || !username) return null;
-  // 框的判定（到期 / 素材缺失）已在服务层做完（frameUrlFor），这里只做形状收敛 ——
-  // 渲染层一次都不比较时间（见 frame-service 的文件头）。
+  // frameUrl 字段保留（头像框已退役、恒为 null），这里只做形状收敛。
   return { id, username, frameUrl: typeof frameUrl === 'string' ? frameUrl : null };
 }
 

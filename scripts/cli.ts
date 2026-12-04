@@ -9,7 +9,6 @@
 //
 // 命令对照（旧调用 → 新调用）：
 //   promote-admin <u>   →  npm run cli -- promote-admin <u>
-//   fish grant <u> <n>  →  npm run cli -- fish grant <u> <n> [-d "说明"]
 //
 // 退出码（CI / 脚本契约，不可改）：0 成功 / 1 参数或用户错误 / 2 本地事务失败（真故障）
 // 【2 的含义改过，号码没改】它当年是「账户服务同步失败、本地已补偿回滚」。账户服务搬进

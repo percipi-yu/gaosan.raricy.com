@@ -13,7 +13,7 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { headers } from 'next/headers';
 
-export const SESSION_COOKIE = 'raricy_session';
+export const SESSION_COOKIE = 'gaosan_session';
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 天
 
 function secretKey(): Uint8Array {

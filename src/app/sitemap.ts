@@ -3,7 +3,6 @@ import { listIndexableBlogs } from '@/lib/blog-service';
 import { siteBaseUrl } from '@/lib/site-url';
 import { isoWithOffset } from '@/lib/db-time';
 import { DOC_ENTRIES, docHref } from '@/lib/docs-catalog';
-import { isRetiredDocSlug } from '@/lib/retired-features';
 
 export const dynamic = 'force-dynamic'; // 依赖库（博客）与磁盘（文档），禁用静态化
 
@@ -39,11 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // 使用指南给玩家、接口说明给机器人开发者、架构与部署给自部署的人（仓库本来就是
   // 公开的，这些内容在 GitHub 上人人可读）。这条「先确认它对匿名请求返回 200」
   // 由构造保证 —— 文档页不做任何档位判定，也没有第二个可见性来源。
-  // 已随功能退役的文档（鱼干 / 练手盘 / 签到 / 一言 / 故事）从清单里摘掉：
-  // 它们仍在仓库里，但站点正文已 404，不该再请爬虫来抓。
-  const docRoutes: MetadataRoute.Sitemap = DOC_ENTRIES.filter(
-    (entry) => !isRetiredDocSlug(entry.slug)
-  ).map((entry) => ({
+  const docRoutes: MetadataRoute.Sitemap = DOC_ENTRIES.map((entry) => ({
     url: `${base}${docHref(entry.slug)}`,
     changeFrequency: 'monthly',
     priority: 0.4,

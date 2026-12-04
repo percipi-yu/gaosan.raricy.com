@@ -50,7 +50,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       updated_at: blog.content?.updatedAt?.toISOString() ?? null,
       likes_count: blog.likesCount ?? 0,
       comments_count: blog.commentsCount ?? 0,
-      fish_count: blog.fishCount ?? 0,
       category: blog.category?.name ?? null,
       category_path: blog.category ? categoryFullPath(blog.category) : null,
       content: blog.content?.content ?? '',
@@ -131,7 +130,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 }
 
 // PUT /api/blogs/:id — 编辑文章
-// 权限：core+ **且** 作者本人（非作者一律 403 '无权编辑该文章'；FeedButton 也仅对作者
+// 权限：core+ **且** 作者本人（非作者一律 403 '无权编辑该文章'；BlogInteractions 也仅对作者
 // 显示编辑入口）。两层别混：档位管「你有没有资格写文章」，归属管「这篇是不是你的」。
 // 顺序：登录 → core+ → 文章存在(未软删) → 作者本人 → 禁言(管理员除外) → 校验 → 栏目管理员专属 → 更新 → （管理员编辑他人时）通知。
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {

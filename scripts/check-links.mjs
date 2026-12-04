@@ -25,7 +25,7 @@
 //
 // ── 2026-11 修掉的 5 类假阳性（修前实跑 17 条、全部是假阳）───────────────
 //   ① 动态段：路由侧的 [id]/[...slug] 以前只归一成字面 <x>，字面候选
-//      （href="/game/collections/test"）永远匹配不上 → 改成「候选段 vs 路由段」
+//      （href="/collections/test"）永远匹配不上 → 改成「候选段 vs 路由段」
 //      双向匹配（任一侧是动态段即相容），catch-all 单独按「一段以上」处理。
 //   ② 模板值：`/api/daily-quotes/${id}/${kind}` 归一成 <x>/<x>，而路由是
 //      [id]/favorite → 段级匹配即可通过。
@@ -497,7 +497,7 @@ function selfTest() {
     // app 路由
     write('src/app/page.tsx', 'export default function Page() { return null; }');
     write('src/app/blog/[id]/page.tsx', 'export default function Page() { return null; }');
-    write('src/app/game/collections/[...slug]/page.tsx', 'export default function Page() { return null; }');
+    write('src/app/collections/[...slug]/page.tsx', 'export default function Page() { return null; }');
     write('src/app/editor/(tools)/page.tsx', 'export default function Page() { return null; }');
     write('src/app/api/avatar/[id]/route.ts', 'export function GET() {}');
     write('src/app/api/frames/[key]/route.ts', 'export function GET() {}');
@@ -514,7 +514,7 @@ function selfTest() {
         '  return <a href="/blog/abc">a</a>;',
         '}',
         'export const R = <a href={`/blog/${id}`} />;',
-        'export const C = <a href="/game/collections/test" />;',
+        'export const C = <a href="/collections/test" />;',
         'export const D = <a href="/editor" />;',
         'void fetch(`/api/fish/tokens${id ? `?before_id=${id}` : ""}`);',
         'export const AVATAR_URL_PREFIX = "/api/avatar/";',

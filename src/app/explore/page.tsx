@@ -6,7 +6,6 @@ import { prisma } from '@/lib/db';
 import { rateLimit, RULES } from '@/lib/rate-limit';
 import { clientIp } from '@/lib/request-ip';
 import { getCurrentUser, isCoreUser } from '@/lib/auth';
-import { frameUrlFor } from '@/lib/frame-service';
 import { resolveFocusHiddenCategoryIds } from '@/lib/focus-service';
 import { getBlogDirectorySummary, listPublicBlogs, listPublicCategoryFacets } from '@/lib/blog-service';
 import Avatar from '@/app/components/Avatar';
@@ -204,7 +203,7 @@ export default async function ExplorePage({
               文章范围与「创建」只在 core+ 时给，且范围链接指回站内目录 /blog ——
               /explore 本身不实现 scope 参数，指到本页会变成点不动的死链。 */}
           <BlogPersonalSidebar
-            user={viewer ? { id: viewer.id, username: viewer.username, frameUrl: frameUrlFor(viewer) } : null}
+            user={viewer ? { id: viewer.id, username: viewer.username } : null}
             summary={viewer ? await getBlogDirectorySummary(viewer.id, focusHiddenCategoryIds, viewer.role) : null}
             basePath="/blog"
             showRanges={viewerCanOpenDirectory}
@@ -311,7 +310,6 @@ async function ExploreListSection({
                 <Link href={`/u/${b.authorId}`} className="blog-author-link" title={b.author?.username ?? ''}>
                   <Avatar
                     userId={b.authorId}
-                    frameUrl={b.author?.frameUrl}
                     alt={b.author?.username ?? ''}
                   />
                   <span>{b.author?.username}</span>

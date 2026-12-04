@@ -16,8 +16,7 @@
 // `link` 档虽然游客凭链接读得到详情页，但分享卡片会进 CDN 与社交平台缓存 ——
 // 那是「可列举 / 可扩散」的出口，与「不进任何索引」相冲突，所以只认 public。
 //
-// 【响应头与三张画报**相反**，别顺手抄】
-//   · 画报：`private, no-store` + `X-Robots-Tag: noindex`（用户自己保存的物料）
+// 【响应头要可缓存，别顺手抄成 no-store】
 //   · 本路由：`public, max-age=600` + 按档位发的 X-Robots-Tag（要被 CDN 与爬虫取）
 //
 // 【404 为什么是 JSON 而不是一张占位图】抓取器拿到 404 就不出卡片 —— 这比一张
@@ -26,7 +25,7 @@
 import { apiErr } from '@/lib/format';
 import { RULES, rateLimit } from '@/lib/rate-limit';
 import { clientIp } from '@/lib/request-ip';
-import { renderBlogOg } from '@/lib/poster-render';
+import { renderBlogOg } from '@/lib/og-render';
 import { getExternallyVisibleBlog, INDEXABLE_VISIBILITIES } from '@/lib/blog-service';
 
 // sharp 不能在 edge 上跑
@@ -68,7 +67,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   return new Response(new Uint8Array(png), {
     headers: {
       'Content-Type': 'image/png',
-      // public + 10 分钟：社交平台与 CDN 会缓存它。**不是**画报那三条的 private/no-store。
+      // public + 10 分钟：社交平台与 CDN 会缓存它。
       // 10 分钟是折中 —— 改了标题或把文章改回 private 之后，平台侧最多陈旧 10 分钟。
       'Cache-Control': 'public, max-age=600',
       'X-Robots-Tag': indexable ? 'all' : 'noindex',

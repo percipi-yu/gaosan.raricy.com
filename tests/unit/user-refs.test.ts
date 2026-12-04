@@ -11,7 +11,7 @@
 //      lookahead → 凭空给一个叫「用户」的人发通知。所以下面那条不是格式洁癖，是安全断言。
 //   2. **名字段必须与 validateUsername 同口径** —— 规则是复制的（那边拖着 prisma，
 //      客户端 import 不了），复制就会漂。有一条**逐例对照**的用例钉着两边判定相同。
-//   3. **DOM 形状与 `<Avatar>` 同构** —— 少了 `avatar` / `avatar__frame`，这张名片就
+//   3. **DOM 形状与 `<Avatar>` 同构** —— 少了 `avatar`，这张名片的头像尺寸/圆角就
 //      永远没有头像框，而且不报错（样式规则是按那两个类名写的）。
 //   4. **动态文本一律 textContent** —— 用户名是不可信输入，拼 innerHTML 等于把到手的
 //      内容又交还给解析器。
@@ -237,8 +237,8 @@ describe('buildUserCardElement', () => {
     expect(el.classList.contains(USER_REF_CLASS)).toBe(true);
   });
 
-  it('★ 头像盒子同时带 `avatar` 与自己的类 —— 少了 avatar 就永远没有框', () => {
-    const box = buildUserCardElement(document, card({ frameUrl: '/api/frames/cat.png' })).querySelector(
+  it('头像盒子同时带 `avatar` 与自己的类', () => {
+    const box = buildUserCardElement(document, card()).querySelector(
       `.${USER_REF_AVATAR_CLASS}`
     )!;
     expect(box.classList.contains('avatar')).toBe(true);
@@ -254,22 +254,8 @@ describe('buildUserCardElement', () => {
     expect(img.getAttribute('alt')).toBe('');
   });
 
-  it('★ 有框时框必须在，且是纯装饰（alt 空 + aria-hidden）', () => {
-    const frame = buildUserCardElement(
-      document,
-      card({ frameUrl: '/api/frames/cat.png' })
-    ).querySelector('img.avatar__frame')!;
-    expect(frame.getAttribute('src')).toBe('/api/frames/cat.png');
-    expect(frame.getAttribute('alt')).toBe('');
-    expect(frame.getAttribute('aria-hidden')).toBe('true');
-  });
-
-  it('没戴框 / 框过期 / 素材缺失（frameUrl 为 null）时不画那个 img', () => {
-    expect(buildUserCardElement(document, card()).querySelector('img.avatar__frame')).toBeNull();
-  });
-
   it('★ 绝不与图床图 / 表情共用一个类名（否则点名片会弹大图灯箱）', () => {
-    const el = buildUserCardElement(document, card({ frameUrl: '/api/frames/cat.png' }));
+    const el = buildUserCardElement(document, card());
     for (const img of el.querySelectorAll('img')) {
       expect(img.classList.contains(IMAGE_REF_CLASS)).toBe(false);
       expect(img.classList.contains(STICKER_REF_CLASS)).toBe(false);
@@ -286,10 +272,7 @@ describe('buildUserCardElement', () => {
   });
 
   it('img 上不存在任何用户可控的属性名', () => {
-    const img = buildUserCardElement(
-      document,
-      card({ frameUrl: '/api/frames/cat.png' })
-    ).querySelector('img.avatar__img')!;
+    const img = buildUserCardElement(document, card()).querySelector('img.avatar__img')!;
     expect(Array.from(img.attributes).map((a) => a.name).sort()).toEqual([
       'alt',
       'class',
@@ -304,7 +287,7 @@ describe('buildUserCardElement', () => {
 describe('embedUserRefs', () => {
   const cards = new Map<string, UserCardData>([
     ['张三丰', card()],
-    ['李四光', card({ id: '11111111-2222-3333-4444-555555555555', username: '李四光', frameUrl: '/f.png' })],
+    ['李四光', card({ id: '11111111-2222-3333-4444-555555555555', username: '李四光' })],
   ]);
 
   it('把 token 换成名片，前后的文字留在原地', () => {
@@ -387,7 +370,7 @@ const render = renderChatMarkdown;
 
 describe('正文的 [@用户/…]', () => {
   const cards = new Map<string, UserCardData>([
-    ['张三丰', card({ frameUrl: '/api/frames/cat.png' })],
+    ['张三丰', card()],
     ['李四光', card({ id: '11111111-2222-3333-4444-555555555555', username: '李四光' })],
   ]);
   const ctx: RichTextContext = { userCards: cards };
@@ -406,7 +389,7 @@ describe('正文的 [@用户/…]', () => {
     );
   });
 
-  it('渲染成行内名片：一个带框头像 + 名字，整体是一个链接', () => {
+  it('渲染成行内名片：头像 + 名字，整体是一个链接', () => {
     const root = mount(render, '来认识一下 [@用户/张三丰] 吧', ctx);
     const link = root.querySelector(USER_REF_CLASS_SEL)!;
     expect(link.tagName).toBe('A');
@@ -414,7 +397,6 @@ describe('正文的 [@用户/…]', () => {
     expect(link.querySelector('img.avatar__img')?.getAttribute('src')).toBe(
       '/api/avatar/550e8400-e29b-41d4-a716-446655440000'
     );
-    expect(link.querySelector('img.avatar__frame')?.getAttribute('src')).toBe('/api/frames/cat.png');
     expect(link.textContent).toBe('张三丰');
     // 前后的文字仍在同一个段落里，没被拆成块
     expect(root.querySelectorAll('p')).toHaveLength(1);
@@ -441,8 +423,8 @@ describe('正文的 [@用户/…]', () => {
 
   it('★ 与图床图 / 表情共存：三种行内元素各渲染各的，互不吃掉', () => {
     const root = mount(render, `图 [@${IMG_ID}] 表情 [@猫猫/开心] 名片 [@用户/张三丰]`, ctx);
-    // 图床图 + 表情 + 名片的头像与框
-    expect(root.querySelectorAll('img')).toHaveLength(4);
+    // 图床图 + 表情 + 名片的头像（头像框已退役）
+    expect(root.querySelectorAll('img')).toHaveLength(3);
     expect(root.querySelectorAll(USER_REF_CLASS_SEL)).toHaveLength(1);
     // 按类名认，不按下标 —— 下标会随任何一趟改动的插入顺序漂
     expect(root.querySelector(`img.${IMAGE_REF_CLASS}`)?.getAttribute('src')).toBe(

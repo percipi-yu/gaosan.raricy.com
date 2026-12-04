@@ -38,7 +38,7 @@ describe('GET /api/users/me/focus', () => {
     expect((await getFocus()).status).toBe(401);
   });
 
-  it('新用户：三个子项默认全开、未自定义、selected 为空、只列启用中的栏目', async () => {
+  it('新用户：子项默认开启、未自定义、selected 为空、只列启用中的栏目', async () => {
     const me = await makeUser();
     await login(me.id);
     const active = await makeCategory({ name: '启用栏目' });
@@ -51,8 +51,6 @@ describe('GET /api/users/me/focus', () => {
     expect(body.settings).toEqual({
       enabled: false,
       blockLobby: true,
-      blockGames: true,
-      blockFishTrade: true,
     });
     expect(body.customized).toBe(false);
     expect(body.selected).toEqual([]);
@@ -73,30 +71,26 @@ describe('GET /api/users/me/focus', () => {
 });
 
 describe('PATCH /api/users/me/focus', () => {
-  it('开关与三个子项：只改传入的字段，其余保持', async () => {
+  it('开关与子项：只改传入的字段，其余保持', async () => {
     const me = await makeUser({ role: 'core' });
     await login(me.id);
 
-    let res = await patchFocus(req({ enabled: true, blockGames: false }));
+    let res = await patchFocus(req({ enabled: true }));
     expect(res.status).toBe(200);
     let body = await res.json();
     expect(body.message).toBe('专注模式设置已保存');
     expect(body.settings).toEqual({
       enabled: true,
       blockLobby: true,
-      blockGames: false,
-      blockFishTrade: true,
     });
 
     res = await patchFocus(req({ blockLobby: false }));
     body = await res.json();
-    expect(body.settings).toMatchObject({ enabled: true, blockGames: false, blockLobby: false });
+    expect(body.settings).toMatchObject({ enabled: true, blockLobby: false });
 
     const row = await prisma.user.findUniqueOrThrow({ where: { id: me.id } });
     expect(row.focusMode).toBe(true);
-    expect(row.focusBlockGames).toBe(false);
     expect(row.focusBlockLobby).toBe(false);
-    expect(row.focusBlockFishTrade).toBe(true);
   });
 
   it('★ hiddenCategoryIds: [] 与 null 是两种状态（一个都不屏蔽 vs 恢复默认集合）', async () => {
@@ -145,14 +139,14 @@ describe('PATCH /api/users/me/focus', () => {
 
   it('只改自己：另一个账号的设置不受影响', async () => {
     const me = await makeUser();
-    const other = await makeUser({ focusMode: true, focusBlockGames: false });
+    const other = await makeUser({ focusMode: true, focusBlockLobby: false });
     await login(me.id);
 
     expect((await patchFocus(req({ enabled: true }))).status).toBe(200);
 
     const otherRow = await prisma.user.findUniqueOrThrow({ where: { id: other.id } });
     expect(otherRow.focusMode).toBe(true);
-    expect(otherRow.focusBlockGames).toBe(false);
+    expect(otherRow.focusBlockLobby).toBe(false);
     const mine = await prisma.user.findUniqueOrThrow({ where: { id: me.id } });
     expect(mine.focusMode).toBe(true);
   });

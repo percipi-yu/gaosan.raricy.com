@@ -99,8 +99,6 @@ describe('getFocusState / getFocusStateById', () => {
     expect(state.settings).toEqual({
       enabled: true,
       blockLobby: true,
-      blockGames: true,
-      blockFishTrade: true,
     });
     expect(state.customized).toBe(false);
     expect(state.selected).toContain(flagged.id);
@@ -130,13 +128,11 @@ describe('getFocusState / getFocusStateById', () => {
   });
 
   it('子项原值不受总开关影响（总开关关着也回显上次的选择）', async () => {
-    const me = await makeUser({ focusMode: false, focusBlockLobby: false, focusBlockGames: true });
+    const me = await makeUser({ focusMode: false, focusBlockLobby: false });
     const state = await getFocusState(me);
     expect(state.settings).toEqual({
       enabled: false,
       blockLobby: false,
-      blockGames: true,
-      blockFishTrade: true,
     });
   });
 

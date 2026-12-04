@@ -1,10 +1,10 @@
 // 博客 / 评论 / 表情这一域的档位 —— route handler 层
 //
-// 【为什么单独一个文件】这一域共 15 个 handler：14 个是 core+ 档，1 个**刻意匿名**
-// （`/api/stickers/:collection/:name` 的字节路由，理由见该文件头）。但这 14 条里，
+// 【为什么单独一个文件】这一域共 13 个 handler：12 个是 core+ 档，1 个**刻意匿名**
+// （`/api/stickers/:collection/:name` 的字节路由，理由见该文件头）。但这 12 条里，
 // 此前**只有 1 条**被档位用例钉过（GET 评论树，在 tests/route/spider-auth.test.ts）。
-// 也就是说：把剩下 13 条里的任何一条守卫删掉，现有测试都不会变红 —— 而这一域恰恰是
-// 上一轮真的出过事的地方（7 条漏网：评论发表/点赞/删评论、表情清单、点赞与投喂名单、
+// 也就是说：把剩下 11 条里的任何一条守卫删掉，现有测试都不会变红 —— 而这一域恰恰是
+// 上一轮真的出过事的地方（7 条漏网：评论发表/点赞/删评论、表情清单、点赞名单、
 // 文章的 PUT/DELETE 都曾只判登录）。本文件把它们逐条钉住。
 //
 // 【为什么赶在第 1 期之前写】第 1 期要往这一域加「公开文章」的对外读口，届时这一域
@@ -34,7 +34,7 @@ const { session } = vi.hoisted(() => ({ session: { token: undefined as string | 
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) =>
-      name === 'raricy_session' && session.token ? { name, value: session.token } : undefined,
+      name === 'gaosan_session' && session.token ? { name, value: session.token } : undefined,
     set: () => {},
   }),
 }));
@@ -59,8 +59,6 @@ import {
 } from '@/app/api/blogs/[id]/comments/route';
 import { POST as toggleLike } from '@/app/api/blogs/[id]/like/route';
 import { GET as listLikers } from '@/app/api/blogs/[id]/likers/route';
-import { POST as feedBlog } from '@/app/api/blogs/[id]/feed/route';
-import { GET as listFeeders } from '@/app/api/blogs/[id]/feeders/route';
 import { POST as toggleCommentLike } from '@/app/api/comments/[id]/like/route';
 import { DELETE as deleteComment } from '@/app/api/comments/[id]/route';
 import { GET as listStickers } from '@/app/api/stickers/route';
@@ -145,8 +143,6 @@ const cases: { name: string; call: () => Promise<Response> }[] = [
   },
   { name: 'POST   /api/blogs/:id/like', call: () => toggleLike(post('/x'), ctx(BLOG_ID)) },
   { name: 'GET    /api/blogs/:id/likers', call: () => listLikers(url('/x'), ctx(BLOG_ID)) },
-  { name: 'POST   /api/blogs/:id/feed', call: () => feedBlog(post('/x', { amount: 1 }), ctx(BLOG_ID)) },
-  { name: 'GET    /api/blogs/:id/feeders', call: () => listFeeders(url('/x'), ctx(BLOG_ID)) },
   { name: 'POST   /api/comments/:id/like', call: () => toggleCommentLike(post('/x'), ctx(COMMENT_ID)) },
   { name: 'DELETE /api/comments/:id', call: () => deleteComment(del('/x'), ctx(COMMENT_ID)) },
   { name: 'GET    /api/stickers', call: () => listStickers() },

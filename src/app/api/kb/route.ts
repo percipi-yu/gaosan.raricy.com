@@ -53,7 +53,7 @@ export async function GET(req: Request) {
 // POST /api/kb —— 投稿（核心用户及以上）。
 //
 // 页面闸门与接口闸门必须同档：页面按 core+ 渲染投稿入口，这里自己再判一次 ——
-// 只藏按钮挡不住 curl，而「接口收任意身份」正是 raricy 踩过的那个洞。
+// 只藏按钮挡不住 curl，而「接口收任意身份」正是历史上踩过的那个洞。
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return apiErr(401, '请先登录');
@@ -61,12 +61,11 @@ export async function POST(req: Request) {
   // 禁言：与发表文章同一条闸门（被禁言的人不能往公共面上写新内容）。
   if (isCurrentlyBanned(user)) return apiErr(403, '您已被禁言，无法投稿');
 
-  // 【为什么借用 quoteSubmitDaily 的数值】RULES 里的那条是「每天 5 次投稿」，
-  // 与知识库投稿的量级一致。**桶键必须带自己的前缀**（`kb-submit:`）——
-  // rule 不参与分桶，前缀撞了就会和每日一言互相吃额度。
+  // 桶键必须带自己的前缀（`kb-submit:`）—— rule 不参与分桶，
+  // 前缀撞了就会和别的写路径互相吃额度。
   // ⚠️ rateLimit() 返回的是 `{ allowed, remaining, retryAfterMs }` 对象，不是布尔 ——
   // 直接写 `if (rateLimit(...))` 恒真，会把每一次投稿都判成超限。
-  if (!rateLimit(`kb-submit:${user.id}`, RULES.quoteSubmitDaily).allowed) {
+  if (!rateLimit(`kb-submit:${user.id}`, RULES.kbSubmitDaily).allowed) {
     return apiErr(429, '投稿过于频繁，请稍后再试');
   }
 

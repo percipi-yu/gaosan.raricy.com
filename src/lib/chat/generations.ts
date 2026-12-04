@@ -27,7 +27,6 @@
 import { randomUUID } from 'node:crypto';
 import { hasAdminRights, type SafeUser } from '../auth';
 import { avatarUrl } from '../avatar-refs';
-import { bubbleKeyFor } from '../bubble-service';
 import {
   CHAT_FOCUS_BLOCKED_TITLE,
   CHAT_LOBBY_ID,
@@ -49,7 +48,6 @@ import {
 } from '../chat-generation-shared';
 import { publishToAll, publishToUsers } from '../chat-bus';
 import { prisma } from '../db';
-import { frameUrlFor } from '../frame-service';
 import { apiErr } from '../format';
 import { isRateLimited, rateLimit, RULES } from '../rate-limit';
 import { canAccessChannel } from './channels';
@@ -256,8 +254,8 @@ function authorDtoOf(row: {
     id: row.id,
     username: row.username,
     avatar_url: avatarUrl(row.id),
-    frame_url: frameUrlFor(row),
-    bubble_key: bubbleKeyFor(row),
+    frame_url: null,
+    bubble_key: null,
     is_admin: hasAdminRights(row),
   };
 }

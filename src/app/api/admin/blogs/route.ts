@@ -43,7 +43,6 @@ export async function GET(req: Request) {
       isFeatured?: boolean | null;
       likesCount?: number | null;
       commentsCount?: number | null;
-      fishCount?: number | null;
       categoryId: number | null;
       category?: { name: string } | null;
     }) => ({
@@ -57,7 +56,6 @@ export async function GET(req: Request) {
       is_featured: b.isFeatured ?? false,
       likes_count: b.likesCount ?? 0,
       comments_count: b.commentsCount ?? 0,
-      fish_count: b.fishCount ?? 0,
       category_id: b.categoryId,
       category: b.category?.name ?? null,
       category_path: b.category

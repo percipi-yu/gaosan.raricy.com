@@ -2,7 +2,7 @@
 // guide-docs.test.ts —— 静态检查：指南页引用的 Markdown 必须真实存在
 //
 // 【为什么要有】站内若干指南页（/clipboard/guide、/image/guide、/audio/guide、
-// /vote/guide、/favorite/guide、/tool/cattca-guide 等）通过
+// /vote/guide、/favorite/guide 等）通过
 // MarkdownGuide.loadGuideHtml() 在**请求时**读盘渲染 docs/ 下的 Markdown。
 // 这些文件不是普通文档，是**运行时资产** —— 文件名是接口。
 //（这条守卫**不数页面**：调用点靠扫描发现，新增指南页自动纳入。）

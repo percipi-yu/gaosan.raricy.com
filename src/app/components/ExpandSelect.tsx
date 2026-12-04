@@ -299,7 +299,7 @@ export default function ExpandSelect({
                       onClick={() => choose(option)}
                       onKeyDown={(event) => onOptionKeyDown(event, option)}
                     >
-                      {option.label}
+                      <span className="expand-select__option-label">{option.label}</span>
                     </div>
                   );
                 });

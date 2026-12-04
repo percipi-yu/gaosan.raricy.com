@@ -6,7 +6,7 @@
 //   2. 按 uid 载入用户；比对 sv 与 user.sessionVersion，不一致 → 视为未登录
 //   3. 角色体系 user → core → volunteer → admin → owner（逐档包含，判定见下面的 isXxx）
 //
-// 【volunteer 这一档是本仓新增的】raricy.com 原本只有 user/core/admin/owner。
+// 【volunteer 这一档是本仓新增的】基础角色只有 user/core/admin/owner 四档。
 // 本站（高三：？）的设计要求「志愿者」居中：能审核知识库、能对**低于自己**的档位执法。
 // 判定仍然集中在两处 —— 这里的谓词、admin-user-service.ts 的 ROLES —— 别在别处
 // 手写 `role === 'xxx'`；错一处不报错，只是某一处静默少给或多给权限。
@@ -39,7 +39,6 @@ export const PUBLIC_USER_SELECT = {
   isBanned: true,
   banUntil: true,
   banReason: true,
-  driedFish: true,
   notifyLike: true,
   notifyEdit: true,
   notifyDelete: true,
@@ -49,19 +48,12 @@ export const PUBLIC_USER_SELECT = {
   focusMode: true,
   focusHideCategories: true,
   focusBlockLobby: true,
-  focusBlockGames: true,
-  focusBlockFishTrade: true,
-  // 头像框的装备态（见迁移 20 头部的取舍）。**只为了让调用方能算出 frameUrl** ——
-  // 拿到 SafeUser 的地方请一律走 frame-service.frameUrlFor(user)，
-  // 别直接读这两列：绕过判定 = 到期的框永远戴着，而那不报错。
-  equippedFrameKey: true,
-  equippedFrameExpiresAt: true,
 } as const;
 
 /**
  * 当前用户的安全形状 —— **由 `PUBLIC_USER_SELECT` 派生**，不是 `Omit<User, 两个敏感列>`。
- * 用 Omit 会把未投影的列也带进类型（例如 `equippedBubbleKey` /
- * `equippedBubbleExpiresAt`），于是「类型上有、运行时 undefined」，消费方读它不报错。
+ * 用 Omit 会把未投影的列也带进类型（例如 `email` / `passwordHash`），
+ * 于是「类型上有、运行时 undefined」，消费方读它不报错。
  * 从投影派生让类型与真实返回值始终一致；要加字段请改上面的投影。
  */
 export type SafeUser = Prisma.UserGetPayload<{ select: typeof PUBLIC_USER_SELECT }>;

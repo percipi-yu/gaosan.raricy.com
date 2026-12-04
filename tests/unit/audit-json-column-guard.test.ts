@@ -102,8 +102,8 @@ describe('审计日志 JSON 列守卫：adminActionLog 读写必须绕开 extra'
     const files = SCAN_ROOTS.flatMap((d) => sourceFiles(d));
     expect(files.length).toBeGreaterThan(100);
     const creaters = files.filter((f) => stripComments(fs.readFileSync(f, 'utf8')).includes('.adminActionLog'));
-    // 现在恰好 3 个写入点在 src/ 下，另有读点在 audit-service
-    expect(creaters.length).toBeGreaterThanOrEqual(3);
+    // 现在还有 2 个写入点在 src/ 下（退役功能的写入点已随代码删除），另有读点在 audit-service
+    expect(creaters.length).toBeGreaterThanOrEqual(2);
   });
 
   it('自检：括号配对与判据能识别「有 select」与「没 select」两种写法', () => {

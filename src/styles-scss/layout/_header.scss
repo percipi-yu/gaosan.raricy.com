@@ -479,52 +479,6 @@ a {
   }
 }
 
-.checkin-indicator {
-  position: relative;
-  display: flex;
-  align-items: center;
-  border-radius: 999px;
-  border: none;
-  background: none;
-  color: var(--color-text-primary);
-  padding: 14px 14px !important;
-  transition: all v.$feedback-duration v.$feedback-easing;
-
-  &:hover {
-    background: var(--color-brand-secondary);
-    color: var(--color-brand-primary);
-
-    // 同 .notification-btn：图标有自己的 color 声明，父级颜色传不下去。
-    .icon {
-      color: var(--color-brand-primary);
-    }
-  }
-
-  .icon {
-    font-size: 1.2rem;
-    color: var(--color-text-primary);
-    transition: color v.$feedback-duration v.$feedback-easing;
-  }
-}
-
-.checkin-badge {
-  position: absolute;
-  top: 9px;
-  right: 9px;
-  width: 8px;
-  height: 8px;
-  background: var(--color-success-primary);
-  border-radius: 50%;
-  /* --color-bg-primary 从未定义（边界情况：border-color 退回 currentColor），
-     该点是顶栏卡片上的角标，压边应取卡片底色。 */
-  border: 1.5px solid var(--color-background-card);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: pulse 2s infinite;
-}
-
-
 @keyframes pulse { 
   0% { transform: scale(1); } 
   50% { transform: scale(1.1); } 
@@ -895,11 +849,10 @@ body {
     animation: none;
   }
 
-  // 三个「呼吸点」都挂在 `@keyframes pulse` 上（.site-link__dot / .notification-badge /
-  // .checkin-badge）。reduce 名单漏一个只会压住一部分，剩下的还在闪 —— 必须整族列。
+  // 两个「呼吸点」都挂在 `@keyframes pulse` 上（.site-link__dot / .notification-badge）。
+  // reduce 名单漏一个只会压住一部分，剩下的还在闪 —— 必须整族列。
   .site-link__dot,
-  .notification-badge,
-  .checkin-badge {
+  .notification-badge {
     animation: none;
   }
 }

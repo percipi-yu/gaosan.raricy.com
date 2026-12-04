@@ -208,7 +208,6 @@ describe('通知未读数心跳：登录态下每 20s 自动轮询一次', () =>
       document.body.innerHTML = `
         <meta name="user-authenticated" content="true">
         <meta name="notification-api-url" content="/api/notifications/count">
-        <meta name="checkin-api-url" content="/api/checkin">
         <span class="notification-badge" id="notificationBadge"></span>
       `;
       let fetches = 0;
@@ -217,20 +216,20 @@ describe('通知未读数心跳：登录态下每 20s 自动轮询一次', () =>
         return Promise.resolve({ ok: true, json: () => Promise.resolve({ code: 200, count: 0 }) });
       };
 
-      // 首轮 init：updateNotificationCount + updateCheckinIndicator 各一次即时刷新
+      // 首轮 init：updateNotificationCount 一次即时刷新
       new Function(BASE_JS)();
       const baseline = fetches;
-      expect(baseline).toBeGreaterThanOrEqual(2);
+      expect(baseline).toBeGreaterThanOrEqual(1);
 
-      // 20s 后心跳 tick —— 恰好 +1（通知侧），签到无定时器
+      // 20s 后心跳 tick —— 恰好 +1
       vi.advanceTimersByTime(20 * 1000);
       expect(fetches, '20s 后未自动刷新通知数').toBe(baseline + 1);
 
       // 模拟 HMR / 测试反复执行：initSiteChrome 会重跑 —— 旧定时器必须被清掉再开，
       // 否则每重跑一次就多一条 20s 轮询，请求量随时间线性叠加
       new Function(BASE_JS)();
-      const afterReinit = fetches; // = baseline + 1（心跳） + 2（重 init 的即时刷新）
-      expect(afterReinit).toBe(baseline + 3);
+      const afterReinit = fetches; // = baseline + 1（心跳） + 1（重 init 的即时刷新）
+      expect(afterReinit).toBe(baseline + 2);
 
       vi.advanceTimersByTime(20 * 1000);
       expect(fetches, '重复 init 后 20s 触发了多次刷新 —— 定时器叠加了').toBe(afterReinit + 1);

@@ -126,7 +126,6 @@ export default function ChatMessageDetail({
             <Avatar
               userId={msg.author.id}
               src={msg.author.avatar_url}
-              frameUrl={msg.author.frame_url}
               alt={msg.author.username}
               className="chat-detail__avatar"
               loading="lazy"

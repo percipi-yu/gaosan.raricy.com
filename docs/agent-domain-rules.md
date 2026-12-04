@@ -17,64 +17,24 @@
 - **永不物理删除**（站长手动例外）。新增任何「删除」功能时，默认都是写软删标记，不是 `DELETE`。
 - **讨论未读不进铃铛数字**：铃铛数必须**等于** `/notifications` 数出来的条目数，讨论未读另出
   `chatUnread` 走小红点。**别「统一未读语义」把它并回 `count`** —— 那会让铃铛写 5、点进去只有 2 条。
-- **非核心账号没有鱼干赚取渠道**（「鱼干 = core+ 体系的报酬」这条口径的地基）。
-  **新增任何发鱼路径前，先确认这一条仍然成立** —— 给全站空投等于「注册就有鱼干」。
-  练手盘（`/fish/trade`）**仍然成立**：它是签到之外的**第二条 core+ 渠道**，档位与
-  签到、投喂同档，没有把口子开到非核心账号上。它的 mint 是**账外的**（赚了凭空加进
-  用户余额、亏了少发给他，没有「系统账户」那一行 —— 见 `docs/architecture.md` §6.3），
-  所以**不受「预算有界」约束** —— 有界性来自档位，不来自额度。
-- **练手盘的成交价必须在下单那一刻现取**（`fetchQuote`），**绝不读展示缓存**。
-  缓存价 = 看盘的人可以在价格跳动后、缓存刷新前下单，那是无风险、可重复、无上限的套利。
-  行情源挂了就拒单（503），不降级。展示缓存（15 秒轮询那份）**只用于渲染**。
-  **K 线同样是展示**：`GET /api/fish/trade/candles`、图上的蜡烛、以及页面自己把
-  展示价「并进最后一根」的那点算术，一律不得作为成交价 —— 它们只是另一份渲染数据。
-  （e2e 里有一条把两者刻意拆开再下一单。）
-  交易与结算见本文 §2.7。
-- **K 线的 `openTime` 是第三把钟**：交易所给的真实 UTC 毫秒，与 `Date.now()` 同一把尺子，
-  但**不是**库内那套「UTC+8 墙上时间贴 Z」——两者绝不能相减。按本站钟面显示走
-  「加 `SITE_TZ_OFFSET_MS` 再 `getUTC*`」。db-time-guard 抓不到这条（它只匹配
-  `.getTime()` 相减），所以只靠注释与单测守。
-- **练手盘与玩具区只走 https**（闸在 `src/middleware.ts` **一处**；协议是传输层属性，不是档位，
-  别跟着各处的档位判定各抄一遍）。覆盖 `/fish/trade*` + 四个 `/api/fish/trade/*`，以及
-  `/game*` + 四个 `/api/game/*/launch`；路径清单只住 `src/lib/https-guard.ts`（两区共用一张
-  表，`/game/quandi/play` 那份 iframe 文档也在页面前缀里）。两条最容易踩的：
-  - **回环豁免（`localhost` / `127.x`）不是「宽松」，是本地与全部 e2e 的活路**。Next
-    会自己按 socket 把 `X-Forwarded-Proto` 填成 `http`，所以「明文 + localhost」是
-    本地开发的常态 —— 删了豁免，两区在本机与整个 e2e 里**整体 403**（`/game` 那一堆
-    页面连同 e2e 里点开的游戏都会），而这只在真跑起来时才看得见（单测用不到真服务器，全绿）。
-  - **私网 / 拿不到 Host 时宁可回 403，也不拼跳转地址**：308 会被浏览器**永久**缓存，
-    跳到上游地址（`127.0.0.1:3000`）之后只能清缓存，而服务端一切正常、不报错。
-  判据的唯一说明处是 `src/lib/https-guard.ts` 文件头，设计理由与实测见 `docs/source-design-notes.md` §4；展开见 `docs/architecture.md` §6.4。matcher 与
-  路径清单**没有编译期关系**（matcher 必须是构建期字面量），`tests/unit/https-guard.test.ts`
-  拿文件系统双向对账 —— 新增 `/api/game/<x>/launch` 而没进表，那个接口就在明文下照发票据。
 - **表情包语法的正则里一个 `\s*` 都不能有**，字符集必须是白名单 —— 宽一点就是
   **向任意同名用户凭空发通知**（`extractMentions` 跑在原始正文上）。
 - **OAuth 三条限频不在 `RULES` 里**（内联在 `oauth/*/route.ts`）—— 做全站限频审计时最容易漏。
 - **档位阶梯：页面与接口必须同档（每层都自己判），但入口不跟着藏。** 顶栏「讨论」与首页讨论卡
-  对所有人渲染是**站长明确要的**，别当「自相矛盾」顺手藏回去；签到是正例（三处判定位见 §8）。
-  **唯一例外**是玩具首页的「鱼干练手盘」卡：站长明确要求仅 core+ 可见（清单里的
-  `gate: 'fish-trade'`，判据是 `src/lib/game-catalog.ts` 的 `gameVisibleTo()`），别按本条把它放回去。
+  对所有人渲染是**站长明确要的**，别当「自相矛盾」顺手藏回去。
   **⚠️ 这条只管「档位」—— 专注模式是例外，它用不了的东西整段不渲染。** 判据是
-  「他还能不能自己把这一块打开」：档位不够是「你现在不配用」（core 点签到撞 403 是就地
+  「他还能不能自己把这一块打开」：档位不够是「你现在不配用」（core 点受限功能撞 403 是就地
   403，不是功能下线），所以入口照给；专注模式是**本人一键可关的账号偏好**（设置页就在
   那里），留一条点了 403 的灰链只是噪音，也没有「以为功能下线」的误导风险。
-  现行落点：练手盘的账户入口（`/fish` 的练手盘链接，
-  仅在「屏蔽鱼干练手盘」时）、讨论侧栏的大区行（仅在「屏蔽讨论大区」时），以及首页
-  玩具卡与顶栏玩具入口（仅在「屏蔽玩具区」时），都由调用方条件渲染 —— **连 `<p>` 一起**
+  现行落点：讨论侧栏的大区行（仅在「屏蔽讨论大区」时）由调用方条件渲染 —— **连 `<p>` 一起**
   （`p + p` 的行距命中的是「有没有那个 `<p>`」，留个空壳会凭空多出一段空白）。别改回
   「置灰保留」，也别给 `<Link>` 挂个类名了事（灰了却点得动比不灰更糟）。
-- **`/fish/pay` 的 DOM 类名被两个 e2e 用例钉死** —— 改样式 / 改类名 / 重做收银台之前先看用例。
-- **第三方素材不入库**（表情包留在 `instance/stickers/`，git 历史删不干净）—— 只有当授权
-  **明确允许再分发**时才可入库（判例：`chess/` 那套棋子因 BSD-3 明文授予才进来过；2026-09
-  那版棋类玩具区下线时已一并移除，2026-10 玩具区以 `/game` 重新上线也没把它搬回来）。
-  这条**只管第三方**：我们自己画的素材该入库（头像框就住在 `public/static/frames/`，
-  见「关键约定」的「头像框」一节）—— 判据是「授权与来源」，不是「是不是图片」。
 
 ### 数据、推送与权限变更
 
 - **库内时间戳**取当前值用 `nowForDb()`，展示用 `db-time.ts` 的格式化函数或 `getUTC*`；
   不与真实 UTC 的 `Date.now()` 相减，也不经 `toLocale*` 或本地 getter 再平移时区。
-  真实 UTC 行情时间、客户端计时器等不应套用数据库时钟；具体范围与例外见
+  真实 UTC 时间、客户端计时器等不应套用数据库时钟；具体范围与例外见
   `tests/unit/db-time-guard.test.ts` 和 `src/lib/db-time.ts`。
 - **含数据变换的迁移（如 ×10 整数化）只允许执行一次**，由跟踪表保证，**绝不手工重跑**。
 - **顶栏推送两条纪律**：`hasSubscriber` 必须在任何 `await` **之前**同步早退；
@@ -84,27 +44,23 @@
   放开方向推 `{refresh:true}`。
 - **兜底快照 `GET /api/notifications/count` 不能删** —— SSE 有「连着但收不到」的半死状态，
   只有轮询能纠正，且它在本地开发时完全看不出来。
-- **HTTP 绝不能在 SQLite 事务内** —— 写锁会被占满整个超时，并发写直接 `database is locked`。
-  任何「写库 + 调外部 HTTP」的新功能都照此办理。**现行唯一样板是鱼干收款回调的 outbox**
-  （`fish-webhook-service.ts`：投递行与流水同事务写入、投递在事务外）——
-  账户微服务当年那条最大的 HTTP 路径已搬进站内，**别以为这条红线随之作废**：
-  商户回调仍然是跨进程的，市场行情源（`market-price.ts`）也仍然是。
-- **专注模式 = 总开关 + 逐项屏蔽**（2026-10 起可自定义）。判定一律走
-  `src/lib/focus-mode.ts` 的 `isFocusLobbyBlocked` / `isFocusGamesBlocked` /
-  `isFocusFishTradeBlocked` 与 `focus-service.ts` 的 `resolveFocusHiddenCategoryIds`，
-  **绝不手写 `user.focusMode && user.focusBlockX`**（漏总开关或漏子项都静默错）。
+- **专注模式 = 总开关 + 大区屏蔽 + 逐栏目隐藏**。判定一律走
+  `src/lib/focus-mode.ts` 的 `isFocusLobbyBlocked` 与 `focus-service.ts` 的
+  `resolveFocusHiddenCategoryIds`，**绝不手写 `user.focusMode && …`**（漏总开关或漏子项都静默错）。
   `users.focus_hide_categories` 的 **NULL（未自定义 → 用站长 `categories.focus_hidden`
   默认集合）与 `'[]'`（明确一个都不屏蔽）不可合并** —— 合并会让存量用户升级后突然看到
   全部水区。`categories.focus_hidden` 只是**默认集合**，不是真相。
-  设置页在 `/settings#focus-mode`（`FocusPanel.tsx`）；对外接口见 `docs/bot/account-bot.md` §4。
+  设置页在 `/settings#focus-mode`（`FocusPanel.tsx`）；对外接口见 `docs/bot/account-bot.md` §4，
+  公开形状只有 `{ enabled, blockLobby }`（`focusBlockGames` / `focusBlockFishTrade` 两个子项
+  已从接口删除，库列保留）。
 - **权限变更分两类**：禁言 / 重置密码 / 强制下线递增 `sessionVersion`（会话已废）→
   `kickUser` + `kickTopbarUser` **成对**出现；改角色 / 专注模式**不递增 sessionVersion**。
   专注模式里只有**大区可见性**变化（总开关或 `focusBlockLobby`）才额外踢讨论 SSE
-  （重连按新值决定收不收大区广播）并推顶栏红点；改玩具 / 练手盘 / 博客栏目不踢流。
+  （重连按新值决定收不收大区广播）并推顶栏红点；改博客栏目不踢流。
   顶栏流一律不踢（会话没废，铃铛照常收推送）。
-- **改 `RULES` 的数值要同步对外文档** —— `docs/bot/` **十四份**都是自包含的（站外读者要能独立
-  对接），其中每一份都复述了限频 / 配额数值；`docs/guide/` 的图床 / 收藏夹 / 每日一言 /
-  聊天气泡 / 表情包指南同样复述。清单与口径见 `docs/README.md`「bot/」节，不同步就是下一次 drift。
+- **改 `RULES` 的数值要同步对外文档** —— `docs/bot/` **九份**都是自包含的（站外读者要能独立
+  对接），其中每一份都复述了限频 / 配额数值；`docs/guide/` 的图床 / 音频床 / 收藏夹 /
+  表情包指南同样复述。清单与口径见 `docs/README.md`「bot/」节，不同步就是下一次 drift。
 
 ## 2. 子系统修改入口
 
@@ -120,17 +76,15 @@
 公开注册必须提供有效一次性邀请码，账号直接落到**该码的档位**并登录（`core` 或 `volunteer`，
 白名单见 `src/lib/invite-code.ts` 的 `INVITE_ROLES`；邀请码不发放 admin / owner）；
 历史 user 可补码认证，同样只升不降。
-取消成员资格不撤销账号安全、余额/流水、转出与既有仓位平仓能力，不能新开仓或租商品。
+取消成员资格不撤销账号安全与既有内容，只收回角色档位。
 
 `docs/access-control.md` §2（角色阶梯、页面鉴权入口、`/admin/*` 的分档）与 `docs/architecture.md` §6.1（会话 cookie、
 登出只有 `POST /api/auth/logout`）。申诉闸门见 `src/lib/admin-appeal-service.ts` 头部。
 
 ### 2.3 CSRF / 中间件
 
-`src/middleware.ts` 校验写方法的来源。练手盘与玩具区另有协议闸，
-它排在 GET 早退**之前**。反代设置见 `docs/deploy.md` §6/§13（nginx 的
-`Host` 与 `X-Forwarded-Host` 都没透传就会全站 POST 403）。鱼干市场的双门见
-`src/app/api/fish/market/_auth.ts` 与 `docs/bot/fish-bot.md`。
+`src/middleware.ts` 校验写方法的来源。反代设置见 `docs/deploy.md` §6/§13（nginx 的
+`Host` 与 `X-Forwarded-Host` 都没透传就会全站 POST 403）。
 
 ### 2.4 iframe 嵌入
 
@@ -139,8 +93,7 @@
 
 ### 2.5 数据库迁移
 
-`docs/deploy.md`「修改 schema 后」节 + `prisma/migrations/3_fish_integer_units/migration.sql`
-头部。不用 `prisma migrate`（`schema.prisma` 头禁了），走 `npm run migrate`
+`docs/deploy.md`「修改 schema 后」节 + `prisma/migrations/<n>_<name>/migration.sql` 头部。不用 `prisma migrate`（`schema.prisma` 头禁了），走 `npm run migrate`
 （`status` / `up` / `mark <name>` / `verify`）；跟踪表 `_raricy_migrations` 自维护，
 新迁移用 `CREATE TABLE IF NOT EXISTS` 保持幂等。
 
@@ -148,123 +101,20 @@
 缓存，不读写数据库快照。旧源码修订升级与公开索引修复由独立命令执行，不能再次绑回
 SQL 入口。`status` / `verify` 仍只读。
 
-### 2.6 鱼干写路径
+### 2.6 写路径与事务边界
 
-`docs/architecture.md` §6.3 说明事务边界（
-账户微服务已于 2026-09 搬进站内，别再照「远端 / 补偿 / 账本」的旧形状写新代码）。
-各文件头分别讲自己那一段：**`fish-service.ts` 的 `postEntry`（唯一记账内核）**、
-`fish-idempotency.ts`（**哪些操作才登记幂等**的判据）、`fish-transfer-service.ts`
-（用户间转账 / 收银台 / 收款人查询的客户端幂等键与共享单号；**与练手盘的
-`market-service.ts` 不同义**）、`fish-compensate.ts`（群发补偿为何要登记）、
-`fish-units.ts`（单位换算与 `Blog.fishCount` 例外）、`service-accounts.ts`（配额白名单）。
-注册建号两个入口共用 `account-service.ts` 的 `createUserAccount` 内核。
+**HTTP 绝不能在 SQLite 事务内** —— 写锁会被占满整个超时，并发写直接 `database is locked`。
+任何「写库 + 调外部 HTTP」的新功能都照此办理：投递行与业务写入同事务、投递在事务外。
 
-**记账不变式**：每人 `users.driedFish` == 他所有 `fish_transactions.amount` 之和。
-测试侧由 `tests/helpers/fish-ledger.ts` 的 `expectLedgerConsistent()` 钉住 ——
-**新增任何鱼干写路径时，在它的用例末尾调一次**。别自己写 `update` + `create` 绕过
-`postEntry`。
+写路径默认单事务完成、失败即回滚；需要重试的外部副作用各自登记幂等键，别把两次尝试算成两笔。
+权限变更与通知的联动见本文「数据、推送与权限变更」。
 
-### 2.7 鱼干练手盘
+### 2.7 静态素材与第三方授权
 
-行情背景见 `docs/market-design-notes.md`。实现入口为 `src/lib/market-service.ts`
-（**一个事务、没有补偿**、开仓的幂等靠 `open_key` 唯一约束而非独立幂等记录、
-平仓为何不需要幂等键、最小投入为何是 1 条）、
-`src/lib/market-math.ts`（**结算公式的唯一实现** —— 服务端真结算与页面「预计到手 / 涨跌 /
-手续费」是同一个 `settleClose`，零依赖所以两边都能 import）、
-`src/lib/market-leverage.ts`（**杠杆与方向的词表，零依赖** —— 上下界 1–100、快捷档、
-警告带阈值、`parseLeverage` / `parseDirection` / `needsLiquidator`。页面要 import 它渲染
-选择器，而 `market-service` 拖着 prisma 进不了客户端包）、
-`src/lib/market-price.ts`（**成交价现取 vs 展示缓存**这条安全边界、为什么用币安 `.vision`
-域、基址可配的两个理由）、
-`src/lib/market-candles.ts`（K 线词汇表：周期白名单 / 根数上限 / 线上形状 / 缓存键 ——
-**零依赖**，服务端与客户端共用一份）、
-`src/lib/market-chart.ts`（K 线图的纯计算：窗口 / 聚合 / 刻度 / 映射 / 实时并线）、
-`src/lib/market-liquidator.ts`（**强平引擎 —— 本站第一个「自己动手动钱」的后台循环**、
-为什么结算是爆仓价而不是现价、为什么不写流水、为什么不 import market-service）、
-`src/lib/market-stats.ts`（统计的**纯聚合**：终态白名单 / 拆解表分桶 / 持仓浮动盈亏。
-白名单由调用方传进来 —— 一 import `MARKET_SYMBOLS` 就会把 prisma 拖进单元用例）、
-`src/lib/market-stats-service.ts`（统计的读路径）。
-
-**统计页（`/fish/trade/stats`）**：不需要新表 / 迁移 / 接口 —— `market_positions`
-一行 = 一个批次、结清时就地改 `status` 且绝不物理删除，统计全部由既有列推出来。
-四条最容易踩的：
-
-- **盈亏的唯一来源是 `payout_units − stake_units`**。别改成从 `fish_transactions`
-  求和（那不是「另一种口径」，是错的）：强平不写流水、实发为 0 的正常平仓也不写流水，
-  迁移前的平仓流水在远端 —— 按账本求和会让盈亏偏乐观、笔数与胜率偏小，却一切正常。
-- **判「已结清」用白名单 `{closed, liquidated}`，不是 `status !== 'open'`**：加第四个
-  终态时后者会静默把它算进胜率，而那一行 `payout_units` 若为 null，会长得跟一次真
-  爆仓一模一样。
-- **拆解表的桶 = 白名单顺序在前、多出来的 key 追加在后**：改过 `MARKET_SYMBOLS` 之后
-  残留的旧仓（`market-liquidator.ts` 头部明写存在）否则会只进总数、不进拆解表。
-- **持仓浮动盈亏必须走 `settleClose`**（与卖出弹窗同口径，含平仓手续费），缺价显示
-  「—」，且**只要有一行缺价，合计也显示「—」**。
-
-**「最近结清」（`/fish/trade` 下方那块）**：`listSettledPositions` 逐笔列 `closed` /
-`liquidated` 的仓位（白名单 `SETTLED_STATUSES`），补的是「结清后仓位无声消失、流水页
-又没有条目」那个缺口。同样是**只读 `market_positions`、绝不从账本求和**；
-`payout_units` 为 null 的异常行照 null 显示（页面「—」），**别 `?? 0`**。
-
-- **`/fish` 账户卡片的入口只在 `.fish-card__actions` 里**（转账 / 流水 / 收款码三颗）——
-  `tests/e2e/fish-layout.spec.ts` 钉的是「每颗 ≥44px 高、宽窄屏不溢出」，不是固定颗数；
-  练手盘入口在下方 `.fish-service` 列表，且 `a[href="/fish/trade"]` 只出现一次。
-- **加一个标的要改四处**：`MARKET_SYMBOLS`（`market-price.ts`，单一真相源）+
-  `prisma/schema.prisma` 的 `symbol` 注释 + 页面文案（`fish/page.tsx`、`fish/market/page.tsx`、
-  `fish/trade/page.tsx` 的副标题）+ **`tests/e2e/mock-market-price.ts` 的 `prices` / `changes`
-  两张表**（漏了它 ticker 直接 400，而症状看着像产品坏了）。行情流、轮询、报价与
-  自选列表都跟着 `MARKET_SYMBOLS` 走，不用动。
-- **改 `MARKET_FEE_RATE` / `MIN_STAKE_FISH` 要同步页面文案**（与 `RULES` 的纪律同源）。
-- **K 线的缓存键必须带 interval**：`${symbol}:${interval}:${limit}`。漏了它，切到 4h 会
-  原样读回 1h 那一格，**不报任何错**（改版前正是如此，因为那时周期硬编码在 URL 里）。
-  周期一律过 `parseInterval` 白名单，**非法周期返回 400 而不是退回默认档** ——
-  退回会让「点的是 4h、画出来是 1h」活下来。
-- 行情有两个后台循环：**轮询**（`market-poll-drainer.ts`，15 秒一次，本站第二个）与
-  **行情流**（`market-stream.ts`，常驻 WebSocket，第三个；`MARKET_STREAM_SILENCE_MS=0`
-  可关）。**两个都要**在 `tests/setup.ts` 与 playwright 的 webServer env 里置 0 ——
-  e2e 跑的是 `next start`，那道 `NODE_ENV === 'test'` 的保险在那儿盖不住。
-  行情流即使开着也**只喂展示**：成交仍然 `fetchQuote()` 现取。
-- **第三个练手盘循环是强平引擎，它与上两个不是一类东西**（`market-liquidator.ts`，
-  `MARKET_LIQUIDATE_MS`，默认 15 秒）。上两个只写展示缓存；**它会在用户没按任何按钮时
-  结清仓位**。四条后果，每条都不报错：
-  - **e2e 里刻意不置 0，而是置成 1 小时** —— 置 0 = 关掉强平 = **杠杆开仓也一起关掉**，
-    leverage 那几条用例就买不进杠杆仓了。置大数让循环起来（闸门打开）但这一跑不 tick。
-  - **它不 import `market-service`**（那边 import 它取闸门判据，反向成环会炸在模块求值上）。
-    要复用的算术全在零依赖的 `market-math`；它算实发时费率传 0 是**在问权益、不问到手**。
-  - **结算价写的是那行存着的爆仓价，不是触发时的现价** —— 于是「什么时候发现」不影响
-    「结算成多少」，引擎晚一轮不会改变任何人拿到的数。
-  - **它的告警判据是「实发是否为 0」，不是「权益是否为 0」** —— 浮点下爆仓价处的权益
-    会留 ~1.8e-12 的尘埃（3×/5×/10× 都有），拿权益判会**每次强平都响**。
-- **展示缓存（含 K 线、以及行情流那一份）挂在 `globalThis` 上，别改回模块级变量** ——
-  Next 把 `instrumentation.ts` 编进**独立的 compilation**，`market-price.ts` 于是在
-  同一份产物里有两份模块实例（轮询器一份、两个页面与四个接口一份）。模块级变量 = 「轮询器刷
-  自己那份、页面上冻住另一份」，**不报任何错**。展开见 `docs/market-design-notes.md` §5 与 `src/lib/market-price.ts` 头部。
-  K 线那一格的键是 `${symbol}:${interval}:${limit}`（见上面那条）。
-- **杠杆与方向有七条静默错**（杠杆 1–100 的**整数自由输入**、方向 `long`/`short`；
-  `LEVERAGE_PRESETS` 只是页面的快捷档，**不是合法集**）：
-  - **手动平仓与强制平仓必须给出同一个数**（都是 0）—— 两条路走同一个 `max(0, …)`，
-    见 `market-math.ts` 头部那个「★ 那个 max(0, …) 就是爆仓 ★」。手动平能亏穿 → 账本
-    撕裂；强平能多留一点给用户 → 理性策略变成「别平，等它爆我」。
-  - **平仓的重放判据是 `status !== 'open'`，不是 `status === 'closed'`**（爆仓也是结清）。
-    写成后者「结果碰巧还是对的」（条件写会挡住，回读到既有结果），所以**不会报错**，
-    只是多打一次行情源、多烧一次限频，而且语义已经错了。
-  - **杠杆与方向都不进开仓幂等键**（`openKey` 仍只吃 user/symbol/units）：同一个键带不同
-    leverage / direction 重试时回报的是当初那一笔（真实倍数与真实方向，都从库里读）。
-    塞进键 = 同一笔重试变成**第二笔**、重复扣款。
-  - **强平不判禁言**（同 `sell`）：禁言是「不能说话」，不该顺带变成「不能止损」。
-    新增这条写路径时最容易顺手补一个 `!isMuted`。
-  - **`settleClose` 的 `leverage` 与 `direction` 都是必填项**，别给默认值：忘了传的调用点
-    会把 10 倍仓按 1 倍结算、把**空头按多头结算**（盈亏整体反向），而屏幕上那个数看起来
-    完全合理。两处都从**仓位行**读，不从调用方传。
-  - ⚠️ **「1 倍永不爆仓」只对多头成立**：1× 空头在 2 × 开仓价归零，是一个可达的价。
-    于是 `liquidationPrice` 的 `0` 哨兵收窄成「1× 多头」，判「要不要强平引擎」必须用
-    `needsLiquidator(leverage, direction)`，**不是 `leverage > 1`**；强平引擎的扫描筛选也
-    从 `leverage > 1` 改成 `liquidation_price > 0`。**闸门与扫描必须同真同假** —— 闸门放行
-    而扫描捞不到的仓位 = 一份没人清算的免费期权（引擎关着也能卖 1× 空头），全程不报错。
-    同理页面「要不要显示爆仓价」的判据是 `liquidationPrice > 0`，写成 `leverage > 1` 会把
-    1× 空头那条真实的线藏起来。
-  - ⚠️ **空头的穿线方向是反的**：判据多头 `现价 ≤ 爆仓价`、空头 `现价 ≥ 爆仓价`；
-    收益着色要乘方向（`changePercent` 是**行情**涨跌、不含方向，空头它为正时是在亏）。
-    写反的话，一个刚开的健康空头会被下一轮**立刻强平**，而日志只有一行正常强平。
+**第三方素材不入库**（表情包留在 `instance/stickers/`，git 历史删不干净）—— 只有当授权
+**明确允许再分发**时才可入库。这条**只管第三方**：自行创作的素材该入库（例如内置黄脸由
+构建期从锁版本 npm 包生成，见 §2.14）—— 判据是「授权与来源」，不是「是不是图片」。
+素材的许可清单与生成脚本见 `docs/assets-licenses.md`。
 
 ### 2.8 软删除
 
@@ -313,8 +163,7 @@ ftyp 品牌 / 声明归一化 / `planImageUpload` —— 服务端与浏览器�
 ### 2.13 Markdown / 内容渲染
 
 `docs/content-rendering.md`+ `docs/guide/内容引用语法指南.md`
-（`[@8位/9位/10位]` 及博客、评论、讨论各自的引用规则）。故事是**服务端**渲染
-（`story-service.ts`，按可信输入处理）——见 `docs/guide/story-module.md`。
+（`[@8位/9位/10位]` 及博客、评论、讨论各自的引用规则）。
 
 **ReactiveMD 渲染器（2026-10）**：主副本是 `docs/content-rendering.md` §1，文件头在
 `src/lib/reactive/`（`read-render.ts` 决策、`diagnostics.ts` 回退、`ref-adapter.ts`
@@ -365,7 +214,7 @@ ftyp 品牌 / 声明归一化 / `planImageUpload` —— 服务端与浏览器�
 
 ### 2.15 用户名片
 
-`[@用户/<用户名>]` —— 讨论区与评论区里的一枚行内名片（带头像框的头像 + 用户名，
+`[@用户/<用户名>]` —— 讨论区与评论区里的一枚行内名片（头像 + 用户名，
 点进 `/u/<id>`）。`src/lib/user-refs.ts` 头部是全部口径，`docs/architecture.md` §6.7
 是管线位置。四条最容易踩的：
 
@@ -375,9 +224,8 @@ ftyp 品牌 / 声明归一化 / `planImageUpload` —— 服务端与浏览器�
 - **带名片 token 的正文不进渲染缓存**（`rich-text.ts` 的 `USER_REF_PROBE` 判断）。
   缓存以正文为键而名片数据会变，走缓存会把「数据到了之后」那份吃掉，症状是
   **名片永远不出现**，不报错。
-- **头像必须手搭 DOM 且与 `<Avatar>` 同构**（`avatar` 盒子 + `avatar__img` +
-  `avatar__frame`）—— 正文管线是字符串进字符串出，塞不进组件。少了 `avatar__frame`
-  这一处**永远没有头像框**；头像落点台账为此开出第二档（`avatar-sites-guard.test.ts`
+- **头像必须手搭 DOM 且与 `<Avatar>` 同构**（`avatar` 盒子 + `avatar__img`）—— 正文管线是
+  字符串进字符串出，塞不进组件。头像落点台账为此开出第二档（`avatar-sites-guard.test.ts`
   的 `AVATAR_DOM_SITES`，判据是「有没有那个 img」而不是「有没有用组件」）。
 - **它不算 @ 提及**：不发通知、红点不动。token 里**一个空格都不能有**（同表情那条纪律
   —— `extractMentions` 跑在原始正文上，有空白就能凭空给同名人发通知）。
@@ -403,17 +251,14 @@ ftyp 品牌 / 声明归一化 / `planImageUpload` —— 服务端与浏览器�
 5 个满额文件；图片每个引用是一次小文件读，音频是 MB 级传输。上限仍是正文长度的
 确定性函数，所以不破坏渲染缓存。
 
-### 2.17 画报与鱼干收款码
+### 2.17 分享卡片（OG）
 
-`docs/source-design-notes.md` §11+ `src/lib/poster.ts` 头部（二维码必须矢量、
-纠错 H、静默区 ≥4 模块 —— `tests/unit/poster.test.ts` 会真解码）。收银台与收款页共用
-`src/app/fish/PayForm.tsx` 的 `variant` 分支，别另抄一个。
-
-**主页画报的统计与公开主页同源**（R3-546）：项目固定为统计块的「文章 / 获赞 / 签到」，
-数字来自 `profile-service.ts` 的 `getPublicProfileStats`（文章只计匿名访客可公开列举的
-public / link，获赞只累加这些文章，签到为累计天数）。**签到格只在主页已公开展示签到时
-才画**（公开布局里有 stats / checkin 块，见 `isProfileCheckinPublic`）；默认布局不展示
-签到，画报就只有文章 / 获赞两格。画报别再自己写一套 count。
+公开文章被社交平台 unfurl 时由 `GET /api/og/blog/:id` 出图，实现入口 `src/lib/og-render.ts`
+（sharp 光栅化）。只对 `public` 文章返回 200，其余一律 404（不存在 / 已软删 / `link` /
+`volunteer` / `core` 同形，判定走 `getExternallyVisibleBlog`，别手写 where）—— 分享卡片会进
+CDN 与社交平台缓存，属于「可列举 / 可扩散」的出口，与「不进任何索引」相冲突。
+**别改用 `next/og` 的 Satori**（它不读系统字体栈，中文要自带字体二进制 = 第二条字体管线）。
+改版式几何前先跑 `tests/unit/og-card.test.ts`。
 
 ### 2.18 前端样式
 
@@ -433,8 +278,7 @@ public / link，获赞只累加这些文章，签到为累计天数）。**签�
 - **正文里的通用 `.类 img` 会漏进每一个内联元素**（`.chat-msg__md img` /
   `.comment-content__md img`，见 `components/_markdown-body.scss`）。新增内联引用
   （表情 / 黄脸 / 名片）时**逐条清零** `margin` / `border` / `border-radius` /
-  `background` / `cursor` —— 漏一条就静默坏一处：2026-09 名片的框贴图带上不透明底色，
-  **连头像一起盖住**。
+  `background` / `cursor` —— 漏一条就静默坏一处。
 
 ### 2.19 文章可见性（四档，两种性质）
 
@@ -444,7 +288,7 @@ public / link，获赞只累加这些文章，签到为累计天数）。**签�
 四档 **`link` / `volunteer` / `core` / `public`** 分两种性质：
 
 - **角色维度三档**（`volunteer` / `core` / `public`）按档位判，`canReadVisibility` 是唯一入口；
-  core+ 并不全读 —— 志愿者档对核心用户**不可见**，这是本站与 raricy 的关键差别。
+  core+ 并不全读 —— 志愿者档对核心用户**不可见**，这是刻意的档位设计。
 - **`link`（凭链接可读）不由角色授予**：它只认「手里有没有那串 URL」，所以
   `canReadVisibility('link', 任意角色)` 恒 false。任何 `visibility in readableVisibilities(role)`
   的查询因此天然排除它 —— 列表、搜索、**管理后台**、收藏夹、sitemap、分享卡片全都不用另写
@@ -497,8 +341,6 @@ public / link，获赞只累加这些文章，签到为累计天数）。**签�
 - **JSON-LD 一律过 `src/lib/json-ld.ts` 的 `jsonLdScript()`**，别手写 `dangerouslySetInnerHTML`
   —— 本站**没有 CSP**，一个含 `</script>` 的文章**标题**就是对外可索引页面上的一发 XSS。
   机器读的时间戳一律过 `db-time.ts` 的 `isoWithOffset()`，不是裸 `toISOString()`。
-- 分享卡片走 sharp 复用 `poster.ts`，**别改用 `next/og` 的 Satori**（它不读系统字体栈，
-  中文要自带字体二进制 = 第二条字体管线）。改版式几何前先跑 `tests/unit/og-card.test.ts`。
 
 ### 2.20 匿名评论（只做评论区，讨论区不做）
 
@@ -509,7 +351,7 @@ public / link，获赞只累加这些文章，签到为累计天数）。**签�
 **四条「破了就破诺」的纪律**（每条都是静默的 —— 页面照常渲染，只是匿名不再是匿名）：
 
 - **真身份只许从 `serializeCommentBase` 一处抹**（站内树与 spider 对外接口的共同出口）：
-  `author.id → null`、`username → 化名`、`is_admin → false`、`frame_url → null`、
+  `author.id → null`、`username → 化名`、`is_admin → false`、
   头像按**化名**哈希（`anon~<md5>`；种子里的 `~` 落在 `resolveAvatar` 的文件名字符集之外，
   所以那张图必然是现算的 identicon，站长放个同名 png 也盖不掉）。
 - **通知的 `actorId` 必须传 null**（匿名时），身份改由 `detail` 里的化名交代 ——
@@ -520,9 +362,8 @@ public / link，获赞只累加这些文章，签到为累计天数）。**签�
   ⚠️ **它连申诉人一起管**：`createAppeal` 只许当事人本人申诉，所以隐藏日志的申诉人
   就是那个匿名作者 —— `getLogDetail` 必须把 `appellant` 一并抹掉。只抹 `target` 而
   放着申诉人，等于匿名作者一申诉就把自己交出去（真名会印在 core+ 都能开的 `/audit/<id>` 上）。
-- **匿名评论不进个人主页**（`getPublicProfile` 的 `recentComments` 与评论计数 ——
-  主页墙本身已没有评论列表，但 `/api/users/:id` 仍走这个读口）：那个读口 core+ 都能用，
-  列在那里一比对就对上号了。新增主页积木时同理：**统计块不许加评论数**。
+- **匿名评论不进个人主页**（`getPublicProfile` 的评论计数：`/api/users/:id` core+ 都能用，
+  列在那里一比对就对上号了）。新增主页区块时同理：**统计块不许加评论数**。
 
 另外三条：
 
@@ -558,49 +399,16 @@ public / link，获赞只累加这些文章，签到为累计天数）。**签�
 管理向右展开，窄屏只滚动操作区，不撑宽整页。选择器里**名称独占一行、两颗创建按钮并排**。
 尺寸与理由见 `docs/frontend-styles.md` §7.2。
 
-### 2.22 头像框
+### 2.22 用户主页与头像
 
-租用与装备流程见 `docs/guide/头像框使用指南.md`。`src/lib/frame-service.ts` 头部是五条不变量
-（F1–F5），`src/lib/frame-refs.ts` 头部是词汇与到期判定。玩家向见
-`docs/guide/头像框使用指南.md`，**画师向**（站外受托画素材的人）见
-`docs/guide/头像框出图规范.md` —— 那份是**自包含**的，可以整份转发，改几何 / 尺寸口径时
-两处要一起改；发放命令见 `docs/cli.md`。
+公开主页（`/u/<id>`）只展示朴素名片与本人公开提问，没有布置 / 主题 / 装饰编辑；
+匿名访客按 id 可达，按用户名查要 core+。读口是 `src/lib/user-service.ts` 的
+`getPublicProfile`，返回字段受现行主页范围约束，别把评论列表或管理信息带出去。
 
-三句话：
-
-- **框的定义住代码白名单**（`frame-refs.ts` 的 `FRAME_KEYS`），素材住
-  `public/static/frames/<key>.png` —— **随代码入库**（它是我们自己画的，源码就是
-  `scripts/make-frame-demos.mjs`；不是 `instance/` 那种运行时数据）。
-  **改了那个脚本就必须重跑并把素材一起提交**，否则站点继续显示旧图、**不报错** ——
-  `tests/unit/frame-assets.test.ts` 与脚本写的 `manifest.json` 就是为这件事设的。
-  **加一款框不需要迁移** —— `user_frames.frame_key`
-  是文本不是外键。**退役一款框把它标 `retired`，别从 `FRAME_KEYS` 里删** ——
-  删了用户就摘不掉它了。
-- **`users` 上那两个装备列的唯一写入者是 `frame-service`**（F1）。改持有行的
-  `expires_at` 时必须**同一事务**刷新装备列的副本（F2）—— 违反它，用户续期后
-  **框永远不出现**，看起来像浏览器缓存。别的文件要动这两列时**往 `frame-service`
-  里加一个 `…Tx(tx, …)` 内核**（商城走的正是 `grantFrameTx`），别在外面自己写。
-- **到期只有一处判**（`frameUrlFor`），渲染层拿现成的 `frameUrl` 字符串、
-  一次都不比较时间。渲染层直接读 `equipped_frame_key` 会被
-  `tests/unit/frame-guard.test.ts` 静态判红；手写 `/api/avatar/` 模板串会被
-  `tests/unit/avatar-sites-guard.test.ts` 判红（全站头像只有 `<Avatar>` 一条路）。
-
-另外三条容易踩的：
-
-- **头像一律走 `src/app/components/Avatar.tsx`**，落点台账在
-  `tests/unit/avatar-sites-guard.test.ts` —— **新增渲染头像的页面要往那张表里添一行**，
-  否则那一处既不在台账里、也不违反「唯一 URL 口径」，于是静默地永远没有框。
-- **鱼干商城（`/fish/shop`）的租框路径：续期必须从「当前到期」起算**
-  （`frame-shop-service.rentFrame`）。`grantFrameTx` 的口径是「只延长不缩短」，
-  传 `now + N 天` 的话，一个还剩 20 天的人买 3 天会走进 noop —— **鱼干照扣、
-  到期一动没动、不报任何错**。价格、单位与在架清单只住 `frame-refs.ts` 的
-  `FrameDef.rent`（**单位只有天 / 月两种**，上下限与量词在 `RENT_UNITS`；
-  展示与校验读同一个数），**别在服务层另写一份价格**，也**别让调用方传单位**
-  —— 单位由框自己定，传就成了「传了月、框是按天的」那种静默错配。
-  另：那条接口**只认会话**，别顺手给它开 `requireMarketActor` 的凭据门
-  —— 一开，租金就成了对外契约。
-- **`frame list --keys` 是运维唯一能发现「登记了框但忘了传素材」的地方** ——
-  那时全站静默不显示框，页面没有任何报错。它同时报租金（`—` = 不零售）。
+**头像一律走 `src/app/components/Avatar.tsx`**，落点台账在
+`tests/unit/avatar-sites-guard.test.ts` —— **新增渲染头像的页面要往那张表里添一行**，
+否则那一处既不在台账里、也不违反「唯一 URL 口径」，于是静默漏掉头像。
+头像落点与 identicon 的来由见 `docs/source-design-notes.md`。
 
 ### 2.23 格式转换器（`/tool/convert`）
 
@@ -638,7 +446,3 @@ public / link，获赞只累加这些文章，签到为累计天数）。**签�
 ### 2.24 私聊消息保存
 
 `src/lib/saved-message-service.ts` 只保存私聊消息指针。读取时重新检查会话成员身份和消息是否已删除，失去资格后只返回占位。保存箱只对本人开放，独立于可以分享和导出的收藏夹。
-
-### 2.25 浏览器开发工具
-
-`src/lib/dev-tools/` 提供本地编解码和格式处理，页面入口在 `src/app/tool/dev/`。输入数据留在浏览器，界面调用对应工具函数处理，新增功能时核对这个边界。

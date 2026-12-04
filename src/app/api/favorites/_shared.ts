@@ -3,7 +3,7 @@
 // 为什么要有这个文件：收藏夹有 7 条会话路由，每条都要「取用户 → 判档位 → 把服务层的
 // 失败原因映射成中文文案」。散在 7 个文件里各写一遍，迟早有一条漏掉档位判定
 // （CLAUDE.md 的档位阶梯红线：页面与接口必须同档，**每层都自己判**）。
-// 与 fish/market/_auth.ts 同构 —— 路由私有目录下的下划线文件，不是 src/lib 的一部分。
+// 路由私有目录下的下划线文件，不是 src/lib 的一部分。
 
 import { getCurrentUser, isCoreUser, type SafeUser } from '@/lib/auth';
 import { apiErr } from '@/lib/format';

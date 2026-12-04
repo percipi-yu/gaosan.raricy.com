@@ -310,7 +310,7 @@
     }
     // 展开时的全屏暗色蒙版。色值取站内**模态遮罩**统一的那一个（$scrim-modal）：
     //   .modal / .modal-overlay / .bento-detail__backdrop / .bento-modal
-    //   / .oauth-modal-overlay / .feed-modal__backdrop 都是 rgba(0, 0, 0, .5)。
+    //   / .oauth-modal-overlay 都是 rgba(0, 0, 0, .5)。
     // 更深的那一档（$scrim-viewer 0.8）留给遮罩后面没有卡片、本身是观看环境的
     // 内容查看器（.chat-lightbox、.image-hosting-preview），面板蒙版不跟它对齐。
     // 别在这里调深浅，否则同一次会话里打开两个浮层，一个深一个浅。

@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetDb, makeUser, makeBlog, prisma } from '../helpers/db';
-import { makeFishUser, expectLedgerConsistent } from '../helpers/fish-ledger';
 import { runAsBackendOps } from '@/lib/audit-context';
 import { archiveUser, unarchiveUser } from '@/lib/user-archive-service';
-import { postEntry } from '@/lib/fish-service';
 import { nowForDb } from '@/lib/db-time';
 import { toggleLike, getBlogDetail } from '@/lib/blog-service';
 import { createComment, listCommentsForBlog, toggleCommentLike, softDeleteComment } from '@/lib/comment-service';
@@ -11,20 +9,19 @@ import { listUsers, setRole } from '@/lib/admin-user-service';
 import { getCommentForAdmin } from '@/lib/admin-comment-service';
 import { getPublicProfile } from '@/lib/user-service';
 import { ensureLobbyChannel, listMessages, listChannelsForUser } from '@/lib/chat-service';
-import { mintFishToken, validateFishToken } from '@/lib/fish-token-service';
 import { createAccessToken, createOAuthApplication, validateAccessToken } from '@/lib/oauth';
 import { sendNotification, getUnreadCount } from '@/lib/notification-service';
 import { isStreamSessionCurrent, isChatStreamSessionCurrent, verifiedStreamWriter } from '@/lib/stream-session';
 import { verifyCredentials } from '@/lib/credential-auth';
 import { hashPassword } from '@/lib/password';
 import { readFileSync } from 'node:fs';
-import { planCompensation } from '@/lib/fish-compensate';
 
 beforeEach(resetDb);
 
 async function fixture() {
   const owner = await makeUser({ role: 'owner' });
-  const user = await makeFishUser(12.3456, { role: 'core' });
+  // driedFish 是存储单位（0.0001 鱼干）：12.3456 鱼干 = 123456 单位。
+  const user = await makeUser({ role: 'core', driedFish: 123456 });
   const reader = await makeUser({ role: 'core' });
   const input = { actor: owner, username: user.username, reason: '批量账号复核' };
   return { owner, user, reader, input };
@@ -37,10 +34,9 @@ describe('CLI 专用账号归档', () => {
     expect((await runAsBackendOps(() => archiveUser({ ...input, actor: reader }))).ok).toBe(false);
     expect((await runAsBackendOps(() => archiveUser({ ...input, username: input.actor.username }))).ok).toBe(false);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).archivedAt).toBeNull();
-    await expectLedgerConsistent();
   });
 
-  it('原子撤销文章/评论点赞、清钱包、作废仓位；重复归档不再次记账', async () => {
+  it('原子撤销文章/评论点赞、作废仓位；重复归档不重复写审计', async () => {
     const { user, reader, input } = await fixture();
     const blog = await makeBlog({ authorId: reader.id });
     const comment = await createComment({ blogId: blog.id, authorId: reader.id, content: '可见评论' });
@@ -61,19 +57,13 @@ describe('CLI 专用账号归档', () => {
     expect(await toggleCommentLike(comment.comment.id, user.id)).toEqual({ notFound: true });
     await runAsBackendOps(async () => {
       const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
-      expect(after.driedFish).toBe(0);
       expect(after.sessionVersion).toBe(user.sessionVersion + 1);
       expect(after.archiveReason).toBe(input.reason);
       expect((await prisma.blogLike.findFirstOrThrow({ where: { userId: user.id } })).deleted).toBe(true);
       expect((await prisma.commentLike.findFirstOrThrow({ where: { userId: user.id } })).deleted).toBe(true);
       expect((await prisma.marketPosition.findUniqueOrThrow({ where: { id: position.id } })).status).toBe('archived');
       expect((await archiveUser(input)).ok).toBe(true);
-      expect(await prisma.fishTransaction.count({ where: { userId: user.id, type: 'archive_clear' } })).toBe(1);
       expect(await prisma.adminActionLog.count({ where: { action: 'archive_user', visibility: 'internal' } })).toBe(1);
-      await expectLedgerConsistent('归档和重复归档');
-      await expect(prisma.$transaction(tx => postEntry(tx, { userId: user.id, units: 10000, type: 'admin_grant' }))).rejects.toThrow();
-      await expectLedgerConsistent('归档后拒绝入账');
-      expect((await planCompensation({ amount: 1 })).total).toBe(2);
     });
     expect((await listUsers({ search: user.username })).total).toBe(0);
     expect((await setRole({ actor: input.actor, targetId: user.id, newRole: 'admin' })).ok).toBe(false);
@@ -134,12 +124,10 @@ describe('CLI 专用账号归档', () => {
     await toggleLike(live.id, user.id);
     const app = await createOAuthApplication({ name: 'archive-test', redirectUris: ['https://example.com/callback'] }, owner.id);
     const oauth = await createAccessToken(app.application.id, user.id, ['profile']);
-    const token = await mintFishToken(user.id);
     await sendNotification({ recipientId: reader.id, actorId: user.id, action: '文章点赞', objectType: 'blog', objectId: live.id, detail: '原文快照' });
     expect(await validateAccessToken(oauth.token)).not.toBeNull();
     await runAsBackendOps(() => archiveUser(input));
     expect(await validateAccessToken(oauth.token)).toBeNull();
-    expect(await validateFishToken(token.token)).toBeNull();
     expect((await verifyCredentials(user.username, 'password123')).ok).toBe(false);
     expect(await isStreamSessionCurrent(user)).toBe(false);
     expect(await isChatStreamSessionCurrent({
@@ -149,19 +137,16 @@ describe('CLI 专用账号归档', () => {
     })).toBe(false);
     expect(await getUnreadCount(reader.id)).toBe(0);
     expect((await runAsBackendOps(() => unarchiveUser({ ...input, reason: '复核后恢复' }))).ok).toBe(true);
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).driedFish).toBe(0);
     expect(await getBlogDetail(live.id, { id: reader.id, isCore: true })).not.toBeNull();
     expect(await getBlogDetail(dead.id, { id: reader.id, isCore: true })).toBeNull();
     expect((await prisma.blog.findUniqueOrThrow({ where: { id: live.id } })).likesCount).toBe(0);
     expect(await validateAccessToken(oauth.token)).toBeNull();
-    expect(await validateFishToken(token.token)).toBeNull();
     expect(await isStreamSessionCurrent(user)).toBe(false);
-    await runAsBackendOps(() => expectLedgerConsistent('恢复后'));
     expect(await prisma.adminActionLog.count({ where: { action: { in: ['archive_user', 'unarchive_user'] } } })).toBe(0);
     expect(await runAsBackendOps(() => prisma.adminActionLog.count({ where: { action: { in: ['archive_user', 'unarchive_user'] } } }))).toBe(2);
   });
 
-  it('归档状态写入失败时，扣款和撤赞一并回滚', async () => {
+  it('归档状态写入失败时，撤赞与作废仓位一并回滚', async () => {
     const { user, reader, input } = await fixture();
     const blog = await makeBlog({ authorId: reader.id });
     await toggleLike(blog.id, user.id);
@@ -169,10 +154,7 @@ describe('CLI 专用账号归档', () => {
     try {
       await expect(runAsBackendOps(() => archiveUser(input))).rejects.toThrow();
     } finally { await prisma.$executeRawUnsafe('DROP TRIGGER test_reject_archive'); }
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).driedFish).toBe(123456);
     expect(await prisma.blogLike.count({ where: { userId: user.id, deleted: false } })).toBe(1);
-    expect(await prisma.fishTransaction.count({ where: { type: 'archive_clear' } })).toBe(0);
-    await expectLedgerConsistent('事务失败回滚');
   });
 
   it('扩展查询边界覆盖所有自有内容与分页计数，且后台上下文不会泄漏到并发网页查询', async () => {

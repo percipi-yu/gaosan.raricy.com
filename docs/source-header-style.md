@@ -1,6 +1,6 @@
 # 源码头注释约定
 
-> 给 `src/lib/*.ts`、`services/realtime/` 与有长期约束的 `scripts/` 模块：**文件头回答「改之前必须知道什么」，长背景进 docs/**。
+> 给 `src/lib/*.ts` 与有长期约束的 `scripts/` 模块：**文件头回答「改之前必须知道什么」，长背景进 docs/**。
 
 ## 头里只留三样
 
@@ -12,7 +12,7 @@
 
 ## 头里不放
 
-- 设计史、事故复盘、备选方案对比、外部数据源实测过程、字段考古 —— 抽到 `docs/source-design-notes.md`；行情 / 交易相关抽到 `docs/market-design-notes.md`。
+- 设计史、事故复盘、备选方案对比、外部数据源实测过程、字段考古 —— 抽到 `docs/source-design-notes.md`。
 - `docs/architecture.md` §5 已写过的子系统说明 —— 头里只留指向它的路径，不复制正文。
 
 ## 怎么抽（定期执行）
@@ -29,5 +29,5 @@
 ## 相关
 
 - `docs/src-lib-index.md` —— 根目录文件索引（`npm run lib:index` 生成，勿手改）
-- `docs/source-design-notes.md`、`docs/market-design-notes.md` —— 从文件头抽出的设计背景
+- `docs/source-design-notes.md` —— 从文件头抽出的设计背景
 - `docs/architecture.md` —— 进程与子系统层面的现行说明

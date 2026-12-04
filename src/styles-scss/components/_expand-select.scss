@@ -121,7 +121,11 @@
 
   &__option {
     @include m.btn-tab;
-    display: block;
+    // flex 而不是 block：Chromium 在滚动容器里的弹性列中，block 选项的文字行盒会带
+    // 亚像素偏移渲染，整列字看起来发虚（WebKit 正常，见 2026-12 的 /kb/new 截图）。
+    // 改成 flex 后文字按匿名 flex item 定位，发虚消失；标签另包一层再管省略号。
+    display: flex;
+    align-items: center;
     width: 100%;
     overflow: hidden;
     padding: 10px 12px;
@@ -129,11 +133,17 @@
     color: var(--color-text-primary);
     font-size: 0.9rem;
     text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 
     &--child {
       padding-left: 28px;
+    }
+
+    // 选项文字单独成层：省略号只能落在块状标签上，flex 容器的直接文本节点不行。
+    &-label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     &:focus-visible {

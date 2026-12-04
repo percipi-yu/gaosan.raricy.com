@@ -1,8 +1,6 @@
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
-import { appEnvironment, realtimeEnvironment } from './app-env.mjs';
+import { appEnvironment } from './app-env.mjs';
 import { runAppProcesses } from './app-processes.mjs';
 
 const require = createRequire(import.meta.url);
@@ -21,16 +19,11 @@ async function main() {
     else if (args[i].startsWith('--port=')) port = Number(args[i].slice(7));
     else if (/^-p\d+$/.test(args[i])) port = Number(args[i].slice(2));
   }
-  const env = appEnvironment(process.env, { development, port });
-  const realtimeMain = path.join(root, 'services/realtime/dist/services/realtime/src/main.js');
-  if (!development && !existsSync(realtimeMain)) throw new Error('缺少实时服务构建，请先运行 npm run build');
-  const realtimeArgs = development
-    ? ['--watch', '--import', 'tsx', 'services/realtime/src/main.ts']
-    : [realtimeMain];
-  console.log('[app] 统一启动主站与实时服务，共用主站环境配置');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('主站端口必须在 1–65535 之间');
+  const env = appEnvironment(process.env, { development });
+  console.log('[app] 启动主站');
   process.exitCode = await runAppProcesses([
-    { name: 'realtime', args: realtimeArgs, env: realtimeEnvironment(env) },
-    // 显式传端口，禁止 next dev 在占用时自行换端口，导致内部认证仍连到旧端口。
+    // 显式传端口，禁止 next dev 在占用时自行换端口。
     { name: 'next', args: [require.resolve('next/dist/bin/next'), mode, '-p', String(port), ...(development ? [] : ['-H', '127.0.0.1']), ...args], env },
   ], { cwd: root });
 }

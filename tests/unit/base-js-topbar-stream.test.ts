@@ -80,7 +80,7 @@ beforeEach(() => {
   fetches = 0;
   FakeEventSource.instances = [];
   (window as any).EventSource = FakeEventSource;
-  delete (window as any).__raricyTopbar; // 清掉上一轮的流/定时器状态
+  delete (window as any).__gaosanTopbar; // 清掉上一轮的流/定时器状态
   document.body.innerHTML = '';
 });
 

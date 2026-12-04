@@ -88,7 +88,6 @@ export async function listAdminBlogs(params: AdminListParams) {
         isFeatured: true,
         likesCount: true,
         commentsCount: true,
-        fishCount: true,
         categoryId: true,
         authorId: true,
         author: { select: { username: true } },

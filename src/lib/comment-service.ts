@@ -27,7 +27,6 @@ import { sendNotification } from './notification-service';
 import { extractMentions } from './mention-shared';
 import { logAdminAction } from './admin-user-service';
 import { avatarUrl } from './avatar-refs';
-import { frameUrlFor } from './frame-service';
 import { pseudonymAvatarUrl, pseudonymForSeq, resolvePseudonymSeqTx } from './anon-identity';
 import { canReadVisibility, readableVisibilities } from './blog-visibility';
 import type { Prisma } from '@prisma/client';
@@ -264,8 +263,8 @@ export function serializeCommentBase(c: CommentBaseRow): CommentBaseDTO {
       username: archived ? '已删除用户' : c.author?.username ?? null,
       is_admin: !archived && c.author ? hasAdminRights(c.author) : false,
       avatar_url: !archived && c.author ? avatarUrl(c.author.id) : null,
-      // 作者已注销 → frameUrlFor(null) → null，组件据此不渲染框
-      frame_url: archived ? null : frameUrlFor(c.author),
+      // 头像框已退役：恒为 null（DTO 字段保留，前端不再渲染）。
+      frame_url: null,
     },
     parent_id: c.parentId,
     root_id: c.rootId,

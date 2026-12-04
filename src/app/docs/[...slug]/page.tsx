@@ -5,7 +5,6 @@ import { ArrowLeft } from 'lucide-react';
 import { GUIDE_CANONICAL_ROUTES, docEntriesOfGroup, docHref, findDocEntry, repoFileUrl } from '@/lib/docs-catalog';
 import { docRepoPath, renderDocHtml, renderDocMarkdown } from '@/lib/docs-service';
 import { findSiteDoc } from '@/lib/site-docs';
-import { isRetiredDocSlug } from '@/lib/retired-features';
 
 // 文档正文页 —— `/docs/<slug>`。
 //
@@ -29,7 +28,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const siteDoc = findSiteDoc(slug);
   if (siteDoc) return { title: `${siteDoc.entry.title} · 高三：？`, description: siteDoc.entry.summary };
   const entry = findDocEntry(slug);
-  if (!entry || isRetiredDocSlug(entry.slug)) return { title: '文档未找到 · 高三：？' };
+  if (!entry) return { title: '文档未找到 · 高三：？' };
   return { title: `${entry.title} · 高三：？`, description: entry.summary };
 }
 
@@ -50,16 +49,16 @@ export default async function DocPage({ params }: PageProps) {
     );
   }
 
-  // ② 开发者文档（不进索引，但旧 URL 仍可用；已随功能退役的文档 404）
+  // ② 开发者文档（不进索引，但旧 URL 仍可用；文档已删除则 404）
   const entry = findDocEntry(slug);
-  if (!entry || isRetiredDocSlug(entry.slug)) notFound();
+  if (!entry) notFound();
   const canonical = GUIDE_CANONICAL_ROUTES[entry.slug];
   if (canonical) permanentRedirect(canonical);
 
   const html = renderDocHtml(entry);
   const repoPath = docRepoPath(entry);
   const siblings = docEntriesOfGroup(entry.group).filter(
-    (e) => e.slug !== entry.slug && !isRetiredDocSlug(e.slug)
+    (e) => e.slug !== entry.slug
   );
 
   return (

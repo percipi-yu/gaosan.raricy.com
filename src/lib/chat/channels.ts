@@ -23,7 +23,6 @@ import {
   stripPreviewTokens,
   type ChatChannelDTO,
 } from '../chat-shared';
-import { frameUrlFor } from '../frame-service';
 import { CHAT_KIND_LOBBY, CHAT_KIND_DIRECT, CORE_ROLES } from './constants';
 import { countUnreadByChannel, countLobbyMentionsSince } from './counters';
 import { pushChatDot } from './unread';
@@ -220,11 +219,11 @@ export async function listChannelsForUser(
   const users = needUserIds.length
     ? await prisma.user.findMany({
         where: { id: { in: needUserIds } },
-        select: { id: true, username: true, equippedFrameKey: true, equippedFrameExpiresAt: true },
+        select: { id: true, username: true },
       })
     : [];
-  // key → 整行。此前只存 username，加头像框时改成存行 —— 再开第二个并行 map
-  // 就等于把「同一个用户的资料」拆到两处，漏更新一处是静默的。
+  // key → 整行。
+  // 头像框已退役：frame_url 字段保留在 DTO 里（恒为 null），前端不再渲染。
   const userById = new Map(users.map((u) => [u.id, u]));
 
   // ── 5) 组装 DTO ──
@@ -247,7 +246,7 @@ export async function listChannelsForUser(
       };
     }
 
-    // 类型从 DTO 里取，不重抄一份 —— 加了字段（比如 frame_url）忘同步这里，
+    // 类型从 DTO 里取，不重抄一份 —— 加了字段忘同步这里，
     // 就会变成「赋值处报错但看不明白为什么」的那种错
     let peer: ChatChannelDTO['peer'] = null;
     let peerLastRead: number | null = null;
@@ -257,7 +256,7 @@ export async function listChannelsForUser(
       const otherUser = other ? userById.get(other.userId) : undefined;
       const otherName = otherUser?.username;
       peer = other && otherUser
-        ? { id: other.userId, username: otherUser.username, frame_url: frameUrlFor(otherUser) }
+        ? { id: other.userId, username: otherUser.username, frame_url: null }
         : null;
       peerLastRead = other?.lastReadMessageId ?? null;
       title = otherName ?? '私聊';

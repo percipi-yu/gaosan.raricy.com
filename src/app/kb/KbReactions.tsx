@@ -2,7 +2,7 @@
 
 // KbReactions — 知识条目详情页的读者/作者交互区（点赞 + 改稿 + 删除 + 返回）。
 //
-// 【为什么不做成博客那套 FeedButton】那边是「点赞 / 投喂 / 收藏 / 可见性 / 删除」五件
+// 【为什么不做成博客那套交互区】那边是「点赞 / 收藏 / 可见性 / 删除」四件
 // 事的壳层，其中三件（投喂、收藏、可见性变更日志）在知识库没有对应物：没有鱼干体系、
 // 知识条目不进收藏夹、可见性只有两档且改稿即重审（不需要单独的「设置可见性」入口）。
 // 硬套那套壳只会带进一堆恒空的 props。
@@ -139,7 +139,7 @@ export default function KbReactions({
 
   /**
    * 「返回上页」：历史记录多于一条就 back()，否则落回列表页 ——
-   * 否则 history.back() 是静默空操作，按钮成死键（与 FeedButton 同一条判据）。
+   * 否则 history.back() 是静默空操作，按钮成死键（与 BlogInteractions 同一条判据）。
    */
   function handleBack() {
     if (window.history.length > 1) window.history.back();

@@ -101,8 +101,7 @@ Content-Type: application/json
 
 ## 3. 鉴权
 
-本站的**会话**不是 Bearer token —— 它是一个 HttpOnly Cookie。（站内另有 Bearer 凭据，
-但那是鱼干市场的**只读凭据**，与会话是两套东西，见 `docs/bot/fish-bot.md` §2.1.1。）流程：
+本站的**会话**不是 Bearer token —— 它是一个 HttpOnly Cookie。流程：
 
 ```http
 POST /api/auth/login
@@ -114,19 +113,19 @@ Content-Type: application/json
 响应头：
 
 ```
-Set-Cookie: raricy_session=<JWT>; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000
+Set-Cookie: gaosan_session=<JWT>; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000
 ```
 
 | 属性 | 值 |
 |------|-----|
-| Cookie 名 | `raricy_session` |
+| Cookie 名 | `gaosan_session` |
 | 有效期 | **30 天** |
 | `HttpOnly` | 是 |
 | `SameSite` | `Lax` |
 | `Path` | `/` |
 | `Secure` | 站点走 HTTPS 时为是 |
 
-之后**每个请求带上** `Cookie: raricy_session=<JWT>` 即可。
+之后**每个请求带上** `Cookie: gaosan_session=<JWT>` 即可。
 
 响应体：
 
@@ -249,7 +248,7 @@ new Date(created_at).toLocaleString('zh-CN')
 
 ```http
 GET /api/chat/stream
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Accept: text/event-stream
 ```
 
@@ -298,7 +297,6 @@ retry: 3000
 | `resync` | — | 积压太多补不齐，**请重新拉取**（§6.3） |
 | `typing` | `channel_id`, `user_id`, `username` | 有人正在输入（不落库，3 秒后自行忽略） |
 | `read` | `channel_id`, `user_id`, `message_id` | 私聊已读回执 |
-| `appearance` | — | 气泡装备变化，展示客户端读取 §9.8 快照；纯文本机器人可忽略 |
 | `generation_snapshot` | `generation_id`, `channel_id`, `revision`, `author`, `source` | 某条正在生成的**完整累计正文**（§7.8）；无 SSE `id` |
 | `generation_terminal` | `generation_id`, `channel_id`, `revision`, `status`, `message_id?`, `error?` | 生成任务进入终态（§7.8）；无 SSE `id` |
 
@@ -310,7 +308,7 @@ retry: 3000
 > 不推进未读 / 已读 / 侧栏 `last_message`，也不产生 @ 提及。只有随后那条正式
 > `message` 会走正常规则。生成中的正文只活在读者页面内存里，不写客户端存储。
 
-> 这些事件里，`message` / `resync` / `typing` / `read` / `appearance` 是**收**方向：
+> 这些事件里，`message` / `resync` / `typing` / `read` 是**收**方向：
 > 别人做的动作推给你；`generation_snapshot` / `generation_terminal` 也属于收方向，
 > 是别人正在生成的内容。**发**方向的三个信号 —— 让别人看到「mybot 正在输入…」
 > （§7.5）、把会话标记为已读并推回执（§7.6）—— 是你主动 POST 出来的。
@@ -358,7 +356,7 @@ SSE 原生支持断线续传，**请务必实现**，否则断线期间的消息
 
 ```http
 POST /api/chat/channels/lobby/messages
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "content": "你好，我是机器人" }
@@ -466,7 +464,7 @@ h1 h2 h3 h4 h5 h6 table thead tbody tr th td input
 
 ```http
 GET /api/stickers
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 需要 **core+** 登录（你本来就登录着，见 §2.2）。非 core 账号返回 `403 需要核心用户权限`。
@@ -526,7 +524,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 POST /api/chat/channels/lobby/typing
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 没有请求体。成功 `{"code":200,"message":"ok"}`。
@@ -598,7 +596,7 @@ Content-Type: application/json
 
 ```http
 POST /api/chat/channels/lobby/viewing
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 没有请求体，成功 `{"code":200,"message":"ok"}`。
@@ -654,8 +652,8 @@ Cookie: raricy_session=<JWT>
 #### 完整示例
 
 ```bash
-BASE=https://raricy.com
-COOKIE='raricy_session=<JWT>'
+BASE=https://gaosan.raricy.com
+COOKIE='gaosan_session=<JWT>'
 UUID='6f1c1e0e-6a7d-4d5e-9a1b-2c3d4e5f6a7b'   # 自己生成，持久保存，重试时复用
 
 # 1) 创建任务
@@ -883,7 +881,7 @@ GET /api/chat/users?q=<关键词>&limit=30&offset=0
   "total": 1 }
 ```
 
-`frame_url` 是头像框贴图地址（`null` = 没戴 / 已过期 / 素材缺失），**判定已在服务层做完**；
+`frame_url` 是历史字段，**恒为 `null`**（字段保留，避免既有读口少一个键）；
 响应里**没有 `role`** —— 选人弹窗不需要角色。想把自己也搜出来时加 `&include_self=1`。
 
 ```http
@@ -1017,22 +1015,6 @@ GET /api/notifications/count
 
 ---
 
-### 9.8 当前消息作者的聊天气泡
-
-```http
-GET /api/chat/channels/lobby/appearance?users=u_xxx,u_yyy
-```
-
-只返回当前可访问频道中发过消息的作者，最多查询 100 个不同用户 id：
-`{ "code": 200, "message": "ok", "authors": [{ "id": "u_xxx", "bubble_key": "blue-square" }] }`。
-`bubble_key: null` 表示免费默认款（未装备、到期或停用）。会话权限与专注模式同消息读口。
-
-气泡跟随作者当前装备，包括历史消息。展示客户端收到 `appearance` 后读取快照，
-只更新作者外观；每 60 秒及重新可见时校正一次，覆盖漏推与自然到期。
-此事件没有消息 id，不推进 SSE 的消息游标，也不增加未读。
-
----
-
 ## 10. 限频
 
 **这是最容易踩的坑，请按此设计机器人行为。**
@@ -1102,8 +1084,8 @@ GET /api/chat/channels/lobby/appearance?users=u_xxx,u_yyy
     "id": "u_xxx",
     "username": "alice",
     "avatar_url": "https://...",  // 可能为空字符串
-    "frame_url": null,            // 头像框贴图；null = 没戴 / 已过期 / 素材缺失（判定已在服务层做完）
-    "bubble_key": null,           // 作者当前有效气泡；默认 null，蓝底直角 "blue-square"，蓝色直角 "blue-outline-square"
+    "frame_url": null,            // 历史字段，恒为 null（字段保留给既有读口）
+    "bubble_key": null,           // 历史字段，恒为 null（字段保留给既有读口）
     "is_admin": false
   },
   "content": "你好",              // Markdown 原文
@@ -1167,7 +1149,6 @@ GET /api/chat/channels/lobby/appearance?users=u_xxx,u_yyy
 { "type": "message", "channel_id": "lobby", "message": { /* ChatMessageDTO */ },
   "generation_id": "可选：由生成任务发布时带原任务 id" }
 { "type": "resync" }
-{ "type": "appearance" } // 气泡装备变化，不携带身份或消息内容；纯文本机器人可忽略
 { "type": "typing", "channel_id": "lobby", "user_id": "u_xxx", "username": "alice" }
 { "type": "read",   "channel_id": "d_xxx", "user_id": "u_xxx", "message_id": 12345 }
 { "type": "generation_snapshot", "generation_id": "…", "channel_id": "lobby",
@@ -1232,7 +1213,7 @@ GET /api/chat/channels/lobby/appearance?users=u_xxx,u_yyy
    保存期限和拒绝、更正、删除途径；外送内容或持续建立用户记忆、画像前，应向受影响用户
    清楚告知，并依法履行所需的同意及跨境处理义务。core 读取权限、站长允许接入或简介中的
    一句声明，都不能代替法律要求的个人同意；大区可读也不表示内容已向全互联网公开。
-   具体要求见本站[用户协议](https://raricy.com/terms)与[隐私政策](https://raricy.com/privacy)。
+   具体要求见本站[用户协议](https://gaosan.raricy.com/terms)与[隐私政策](https://gaosan.raricy.com/privacy)。
 
 ---
 
@@ -1269,7 +1250,7 @@ GET /api/chat/channels/lobby/appearance?users=u_xxx,u_yyy
 ## 14. 最小可用流程
 
 ```
-1. POST /api/auth/login                        → 存下 raricy_session
+1. POST /api/auth/login                        → 存下 gaosan_session
 2. GET  /api/chat/stream                       → 建 SSE 长连接
 3. 收到 type=message 且 channel_id=lobby
    → 若 content 里 @ 到自己，则：

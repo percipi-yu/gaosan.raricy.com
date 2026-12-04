@@ -2,7 +2,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // 部署自检：定位「登录 500 / 登录不上 / CSRF 403」的具体原因。
 //
-// 用法（在 web-next 目录下、与线上相同的环境变量里跑）：
+// 用法（在仓库根目录、与线上相同的环境变量里跑）：
 //   npx tsx scripts/diagnose-deploy.mjs                     # 只查本地配置与数据库
 //   npx tsx scripts/diagnose-deploy.mjs --url https://你的域名  # additionally 打线上活体检查
 //
@@ -49,7 +49,7 @@ function loadEnvFile(f) {
 }
 for (const f of ['.env.production', '.env.local', '.env']) loadEnvFile(f);
 
-console.log('\x1b[1m═══ web-next 部署自检 ═══\x1b[0m');
+console.log('\x1b[1m═══ 高三：？ 部署自检 ═══\x1b[0m');
 
 // ── 1. 必需环境变量 ─────────────────────────────────────────────────────────
 // ── 0. 运行时版本 ───────────────────────────────────────────────────────────
@@ -118,7 +118,7 @@ if (process.env.ALLOWED_ORIGINS) {
   wrn('ALLOWED_ORIGINS 未配置 —— 此时依赖 nginx 透传 X-Forwarded-Host/Host',
       'nginx 未透传就会 CSRF 403。稳妥做法：ALLOWED_ORIGINS="你的域名"');
 }
-for (const k of ['AVATARS_DIR', 'IMAGE_UPLOAD_FOLDER', 'AUDIO_UPLOAD_FOLDER', 'STORIES_DIR']) {
+for (const k of ['AVATARS_DIR', 'IMAGE_UPLOAD_FOLDER', 'AUDIO_UPLOAD_FOLDER']) {
   const v = process.env[k];
   if (!v) wrn(`${k} 未配置（将回退到 ./instance/...）`, '指向真实数据目录');
   else if (!fs.existsSync(v)) bad(`${k}=${v} 目录不存在`, '挂载真实数据卷');
@@ -219,112 +219,17 @@ if (dbPath && fs.existsSync(dbPath)) {
   }
 }
 
-// ── 4. 回调签名密钥：钥匙对不对 / 解耦进度 ───────────────────────────────────
+// ── 4. 分享图 / OG 卡片的中文字体 ───────────────────────────────────────────
 //
-// 【为什么必须查】商户的**回调签名密钥**用 Fernet 加密存在
-// fish_webhook_endpoints.secret_encrypted（`src/lib/secret-box.ts`）。这批密文解不开 =
-// 商户再也收不到回调，而站点这边只在投递日志里看到失败 —— **密文本身没坏、只是没了
-// 钥匙**，且这是我们唯一无法自己恢复的一类数据（找不回密钥就只能让商户换密钥）。
-//
-// 这节查两件事：
-//   ① **钥匙对不对** —— 两把都解不开就是致命项（换了密钥 / 设错了值）；
-//   ② **解耦进度** —— 还有几条是 `SECRET_KEY` 封的。有 legacy **不算错**（照样能
-//      解开），但「换会话密钥 = 商户回调全废」这条风险还在，`fish webhook-rekey` 可解。
-//
-// ⚠️ 查的是**回调密钥**，不是当年的 users.fish_api_key_encrypted —— 后者是发往
-// 站外账户微服务的用户 Key，已随 migration 42 删除（历史见 docs/legacy-constraints.md §1.1）。
-head('4. 回调签名密钥（钥匙对不对 / 解耦进度）');
-if (dbPath && fs.existsSync(dbPath)) {
-  if (process.env.FISH_ENCRYPTION_KEY) {
-    ok('FISH_ENCRYPTION_KEY 已设置（新密文一律用它封）');
-  } else {
-    wrn(
-      'FISH_ENCRYPTION_KEY 未设置：登记 / 换密钥这两条写路径会直接报错，且存量密文仍与 SECRET_KEY 绑着',
-      '设一个长随机串即可。设完跑 `npm run cli -- fish webhook-rekey` 把存量搬过去，' +
-        '此后 SECRET_KEY 就只是会话密钥了'
-    );
-  }
-
-  // 判定逻辑走服务层那一份（fish-webhook-service 的 inspectWebhookSecret）——
-  // 在这里另抄一遍「先试哪把钥匙」等于给漂移留门。
-  //
-  // ⚠️ 这个模块是 **TypeScript 源码**，只有经 tsx 才能加载。以前这段 import 在下面的
-  // 大 try 里，加载失败会被吞成一句 wrn —— 于是按旧文件头用裸 node 跑时，「唯一不可逆
-  // 的那一项」静默降级，其余段落全绿时脚本仍退出 0。加载失败必须是致命项。
-  let inspectWebhookSecret;
-  try {
-    ({ inspectWebhookSecret } = await import('../src/lib/fish-webhook-service.ts'));
-  } catch (e) {
-    bad(
-      `无法加载服务层密钥判定（${String(e).replace(/\s+/g, ' ').slice(0, 160)}）`,
-      '第 4 段要 import src/lib 的 .ts，必须用 `npx tsx scripts/diagnose-deploy.mjs`（或 npm run diagnose）跑'
-    );
-  }
-
-  try {
-    const { PrismaClient } = await import('@prisma/client');
-    const prisma = new PrismaClient({ log: [] });
-    try {
-      // 全表逐条判 —— 「登记过回调地址」的账号量级是个位数，抽样反而漏掉坏的那条。
-      // 列名以迁移 16 为准：这张表的主键是 user_id，**没有 id 列**
-      //（曾经这里写的是 `SELECT id, …`，于是每次都抛错、被下面的 catch 吞成一句警告，
-      //  这条「上线前必查」的闸门实际从未执行过）。
-      const rows = await prisma.$queryRawUnsafe(
-        `SELECT user_id AS uid, secret_encrypted AS ct FROM fish_webhook_endpoints
-         WHERE secret_encrypted IS NOT NULL AND secret_encrypted != ''`
-      );
-      if (!rows?.length) {
-        wrn(
-          '库里没有任何回调签名密钥 —— 无法验证钥匙对不对',
-          '没登记过回调地址就是这样的；等第一个商户登记之后再看'
-        );
-      } else if (!inspectWebhookSecret) {
-        // 上面已经报过致命项（import 失败）；这里不再打 ✓，避免「看起来验过了」。
-      } else {
-        const count = { current: 0, legacy: 0, unreadable: 0 };
-        for (const r of rows) count[inspectWebhookSecret(String(r.ct))]++;
-
-        if (count.unreadable > 0) {
-          bad(
-            `${count.unreadable}/${rows.length} 条密文两把钥匙都解不开 —— 那几家商户的回调一直在失败`,
-            '钥匙不对（换过 SECRET_KEY，或 FISH_ENCRYPTION_KEY 设成了别的值）。' +
-              '密文没坏：找回当年加密用的那把密钥设回 SECRET_KEY 即可；找不回就只能让商户换密钥'
-          );
-        }
-        if (count.legacy > 0) {
-          wrn(
-            `${count.legacy}/${rows.length} 条还是 SECRET_KEY 封的（解得开，但 SECRET_KEY 换不得）`,
-            '它们就是「轮换会话密钥 = 商户收不到回调」这条不可逆风险的来源。' +
-              '设好 FISH_ENCRYPTION_KEY 后跑一次 `npm run cli -- fish webhook-rekey` 解耦（可重复跑）'
-          );
-        }
-        if (count.current === rows.length) {
-          ok(`全部 ${rows.length} 条都是 FISH_ENCRYPTION_KEY 封的 —— 与 SECRET_KEY 已无关`);
-        }
-      }
-    } finally {
-      await prisma.$disconnect();
-    }
-  } catch (e) {
-    // 打**全**：Prisma 的错误正文在第二行，只取第一行会剩下一个光秃秃的类名
-    //（这正是这条闸门坏了很久却没人看出来的原因）。
-    wrn(`无法验证密钥：${String(e).replace(/\s+/g, ' ').slice(0, 200)}`);
-  }
-} else {
-  wrn('没有可读的数据库，跳过密钥验证');
-}
-
-// ── 5. 画报的中文字体 ───────────────────────────────────────────────────────
-//
-// 画报 / 收款码是服务端用 sharp（librsvg + fontconfig）把 SVG 光栅化成 PNG 的。
-// **服务器缺中文字体时，整张画报的文字会变成一排豆腐块** —— 而二维码完全正常
+// 分享图（OG 卡片）是服务端用 sharp（librsvg + fontconfig）把 SVG 光栅化成 PNG 的。
+// **服务器缺中文字体时，整张分享图的文字会变成一排豆腐块** —— 而二维码完全正常
 // （它是矢量矩形，不走字体），所以图能生成、能扫，只有字是方框。这种「半坏」
 // 状态最难被发现：接口 200、图也有，没人会去看第二眼。
 //
-// 探针原理：拿「聪明山」与私用区三个码位（U+E000/E001/E002，正常字体里**必然**
+// 探针原理：拿「高考志愿」与私用区三个码位（U+E000/E001/E002，正常字体里**必然**
 // 没有字形）各渲一张图。字体缺失时两组都会走 .notdef（同一个豆腐块），
-// 两张图逐像素相同；字体存在时「聪明山」是三个不同的字形，必然不同。
-head('5. 画报中文字体（sharp → librsvg → fontconfig）');
+// 两张图逐像素相同；字体存在时「高考志愿」是几个不同的字形，必然不同。
+head('4. 分享图 / OG 卡片中文字体（sharp → librsvg → fontconfig）');
 try {
   const { default: sharp } = await import('sharp');
   const probe = (text) =>
@@ -342,77 +247,26 @@ try {
       .toBuffer();
 
   const [cjk, tofu] = await Promise.all([
-    probe('聪明山'),
+    probe('高考志愿'),
     probe(String.fromCharCode(0xe000, 0xe001, 0xe002)),
   ]);
 
   if (cjk.equals(tofu)) {
     wrn(
-      '画报的中文大概率渲染成豆腐块（找不到中文字体）',
+      '分享图的中文大概率渲染成豆腐块（找不到中文字体）',
       'Debian/Ubuntu：apt install fonts-noto-cjk；RHEL/CentOS：yum install google-noto-sans-cjk-fonts。' +
         '装完重启服务。注意二维码不受影响，所以只看图「能不能扫」是发现不了的。'
     );
   } else {
-    ok('中文字体可用（画报文字能正常渲染）');
+    ok('中文字体可用（分享图文字能正常渲染）');
   }
 } catch (e) {
   wrn(`中文字体探针跳过：${String(e).split('\n')[0]}`, 'sharp 不可用？先在项目目录跑 npm ci');
 }
 
-// ── 6. 练手盘的行情源可达性 ──────────────────────────────────────────────────
-//
-// /fish/trade（鱼干练手盘）的成交价是**下单那一刻**向行情源现取的，拉不到就拒单。
-// 所以这条出口不通时，那个页面会一直显示「行情暂不可用」、买卖按钮点不动 ——
-// 站点其余部分完全正常，属于和「缺中文字体」同一类的「半坏」状态。
-//
-// 【为什么值得单独探一次】生产服务器是**阿里云大陆**，而墙对这类域名的策略是
-// 会变的：今天通的域名明天可能被投毒（实测 api.binance.com 解析到 Facebook 的段、
-// www.okx.com 解析到北大 IP）。开发机上通不代表这台通，而它挂掉时**不会报错**，
-// 只会静默地没人能下单。
-//
-// 【不通怎么办】不用改代码 —— 换 MARKET_PRICE_BASE_URL 即可（api.gateio.ws 实测
-// 在墙内也可达），换完重启服务。
-head('6. 练手盘的行情源（/fish/trade 的成交价从这里现取）');
-try {
-  const base = (process.env.MARKET_PRICE_BASE_URL || 'https://data-api.binance.vision')
-    .trim()
-    .replace(/\/+$/, '');
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
-  let res;
-  try {
-    res = await fetch(`${base}/api/v3/time`, { signal: ctrl.signal, cache: 'no-store' });
-  } finally {
-    clearTimeout(timer);
-  }
-  if (res.ok) {
-    const body = await res.json().catch(() => null);
-    if (body && typeof body.serverTime === 'number') {
-      ok(`行情源可达（${base}）`);
-    } else {
-      wrn(
-        `行情源返回了 200 但不是预期的形状（${base}）`,
-        '可能被中间人/劫持页接管了。换 MARKET_PRICE_BASE_URL 指向别的源再重启服务。'
-      );
-    }
-  } else {
-    wrn(
-      `行情源返回 ${res.status}（${base}）`,
-      '练手盘会一直显示「行情暂不可用」、无法下单（站点其余部分不受影响）。' +
-        '换 MARKET_PRICE_BASE_URL（可试 https://api.gateio.ws）再重启服务。'
-    );
-  }
-} catch (e) {
-  wrn(
-    `行情源不可达（${String(e).split('\n')[0]}）`,
-    '练手盘会一直显示「行情暂不可用」、无法下单（站点其余部分不受影响）。' +
-      '这是墙内服务器的常见状态 —— 换 MARKET_PRICE_BASE_URL（可试 https://api.gateio.ws）再重启服务。'
-  );
-}
-
-// ── 7. 线上活体检查 ─────────────────────────────────────────────────────────
+// ── 5. 线上活体检查 ─────────────────────────────────────────────────────────
 if (urlArg) {
-  head(`7. 线上活体检查（${urlArg}）`);
+  head(`5. 线上活体检查（${urlArg}）`);
   const base = urlArg.replace(/\/$/, '');
   const isHttps = base.startsWith('https://');
   if (!isHttps) {
@@ -423,7 +277,7 @@ if (urlArg) {
   }
   const origin = new URL(base).origin;
   try {
-    // 4.1 CSRF 是否放行
+    // 5.1 CSRF 是否放行
     const r = await fetch(`${base}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: origin },
@@ -440,7 +294,7 @@ if (urlArg) {
     } else {
       wrn(`登录接口返回 ${r.status}：${text.slice(0, 160)}`);
     }
-    // 4.2 Set-Cookie 属性
+    // 5.2 Set-Cookie 属性
     const sc = r.headers.get('set-cookie');
     if (sc) console.log(`     Set-Cookie: ${sc.slice(0, 120)}`);
   } catch (e) {

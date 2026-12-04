@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
-import { parseBubbleKey } from '@/lib/bubble-refs';
 
-// 聊天、设置与商城预览共用。这里只映射白名单样式，不判断持有或到期。
-export default function ChatBubble({ bubbleKey, mentioned = false, children }: {
-  bubbleKey: string | null; mentioned?: boolean; children: ReactNode;
+// 聊天消息正文的「气泡」外壳（只负责内距、圆角与 @ 高亮）。
+//
+// 聊天气泡皮肤已随装饰系统整体退役：没有 data-bubble 款式，也不再有持有 / 到期判定。
+export default function ChatBubble({ mentioned = false, children }: {
+  mentioned?: boolean; children: ReactNode;
 }) {
   return (
-    <div className={`chat-msg__content${mentioned ? ' chat-msg__content--mention' : ''}`}
-      data-bubble={parseBubbleKey(bubbleKey) ?? undefined}>
+    <div className={`chat-msg__content${mentioned ? ' chat-msg__content--mention' : ''}`}>
       {children}
     </div>
   );

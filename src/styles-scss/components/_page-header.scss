@@ -100,7 +100,7 @@
     margin-bottom: $space-4;
   }
 
-  /* 有说明的抬头（如 /fish/api）：说明要占满整行宽度才好读，操作另起一行。
+  /* 有说明的抬头（如 /docs）：说明要占满整行宽度才好读，操作另起一行。
      没有说明的短抬头仍与标题同行（见 .page-header__main 的 flex-basis）。 */
   .page-header--with-desc .page-header__main {
     flex-basis: 100%;

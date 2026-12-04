@@ -6,7 +6,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function stopTree(child, graceMs) {
   if (!child.pid) return;
   if (process.platform === 'win32') {
-    // Windows 的 kill() 只杀直接子进程；Next dev 与 Node watch 都还会创建子进程。
+    // Windows 的 kill() 只杀直接子进程；Next dev 还会创建子进程。
     await new Promise((resolve) => {
       const killer = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
       killer.once('error', () => { child.kill(); resolve(); });

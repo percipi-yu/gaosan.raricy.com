@@ -44,8 +44,6 @@ const GUARD_SYMBOLS = [
   // 各命名空间自己的入口守卫（与 src/lib/guard.ts 同名但分属不同文件）
   'requireChatUser', // src/app/api/chat/_auth.ts
   'requireCoreUser', // src/app/api/favorites/_shared.ts
-  'requireMarketActor', // src/app/api/fish/market/_auth.ts
-  'quoteRequest', // src/app/api/daily-quotes/_http.ts（内部 getCurrentUser + core+ 判定）
   // ── per-object 可见性守卫（**不是**会话档位）─────────────────────────────────
   //
   // 上面那些判的是「你有没有资格用这个区」；这一个判的是「**这一篇**是不是对外可见」——
@@ -73,27 +71,11 @@ const PUBLIC_READ_ROUTES: Record<string, string> = {
   // 表情素材字节。表情是站点素材不是用户数据；隐藏合集由 resolveSticker
   // 拦成 404，那是「不出现在面板里」，不是访问控制。
   '/api/stickers/[collection]/[name]': '表情素材字节：站点素材，非用户数据',
-  // 头像框素材字节。与表情同性质：不属于任何账号、不随会话变化。
-  // ⚠️ 到期**不在这里判**（也不该判）—— 到期的是一条**引用**（谁在戴），
-  // 不是这些字节：一个已过期的用户和一个从没拥有过的人拿到的是同一张 PNG。
-  '/api/frames/[key]': '头像框素材字节：站点素材，非用户数据；到期影响引用不影响字节',
-  // 账目查询：站外项目（如银行类对接）要能直接查余额与排行榜，凭据不随请求走。
-  // ⚠️ 只暴露余额与榜位，不暴露流水（流水是 /api/fish/transactions，需登录）。
-  '/api/fish/balance/[id]': '鱼干余额：站外只读查询，不含流水',
-  '/api/fish/leaderboard': '鱼干排行榜：站外只读',
-  // ⚠️ 这条**不是**匿名，是**另一套凭据**：鉴权走 Authorization: Bearer <access_token>，
+  // 头像框素材字节已随装饰系统退役（路由删除），不再出现在这份台账里。
+  // ⚠️ 下面这条**不是**匿名，是**另一套凭据**：鉴权走 Authorization: Bearer <access_token>，
   // 由 OAuth 客户端持有，与会话 cookie 无关（见 docs/oauth.md）。放这里只是因为
   // 判据按「有没有会话守卫符号」扫，它的凭据不来自会话。
   '/api/oauth/userinfo': '鉴权走 Bearer token（OAuth access_token），非会话',
-  // 开发者工具「网站响应头查看」的服务端代理。工具箱页面本身对所有人开放，所以这条
-  // 也得匿名可达。它**不返回本站任何用户数据**：响应体只有目标站点的状态码与响应头，
-  // 请求由服务端代发，出站侧有 SSRF 判据（src/lib/dev-tools/net-guard.ts）、只读头
-  // 不读 body、按 IP 限频（RULES.toolHeaderFetchPerIp）。
-  '/api/tool/http-headers': '开发者工具：只回目标站点的响应头，不含本站用户数据；出站有 SSRF 判据与按 IP 限频',
-  // 退役的网页发码入口（P01，2026-11-07）：任何人访问都得到同一个 410 Gone，
-  // 不读库、不返回邀请码、不区分会话。留在这里是因为它**没有会话守卫**，
-  // 不是「匿名可以读到东西」—— 将来若有人把它改回有副作用的读口，这条要删掉并加守卫。
-  '/zhh': '已退役的网页发码入口：固定 410 Gone，不读库、不返回任何用户数据',
 };
 
 /**

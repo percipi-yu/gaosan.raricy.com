@@ -234,10 +234,10 @@ describe('ChatRmdHostView — 表情与名片', () => {
     expect(stickerSlot).toBeTruthy();
   });
 
-  it('名片使用 hostData 的头像 / 头像框 / 站内主页链接', async () => {
+  it('名片使用 hostData 的头像与站内主页链接', async () => {
     readerStore.users.set('张三丰', {
       status: 'ready',
-      card: { id: 'user-1', username: '张三丰', frameUrl: '/api/frames/ring' },
+      card: { id: 'user-1', username: '张三丰', frameUrl: null },
     });
     const reference = await adapt('[@用户/张三丰]');
     await render(<Harness reference={reference} />);
@@ -247,8 +247,6 @@ describe('ChatRmdHostView — 表情与名片', () => {
     expect(link!.getAttribute('href')).toBe('/u/user-1');
     const avatar = link!.querySelector('span.rich-user-ref__avatar img.avatar__img');
     expect(avatar!.getAttribute('src')).toBe('/api/avatar/user-1');
-    const frame = link!.querySelector('img.avatar__frame');
-    expect(frame!.getAttribute('src')).toBe('/api/frames/ring');
     expect(link!.textContent).toContain('张三丰');
   });
 

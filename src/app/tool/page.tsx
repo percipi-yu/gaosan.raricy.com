@@ -5,12 +5,12 @@ import ToolMenu from './ToolMenu';
 // 工具箱 —— 工具清单本体在 ToolMenu.tsx（它同时承担首页那张工具卡）。
 // 投票箱仅对核心用户显示（core 及以上）。
 //
-// ⚠️ `/tool` 是顶栏常驻入口，**必须有自己的 metadata**：本目录没有 layout.tsx
-// （只有 7 个 legacy 子目录各自有），缺这条会落到根 layout 的站点级标题，
-// 而 `/tool/dev`、`/tool/convert` 等子页都是「… - 高三：？工具箱」。
+// ⚠️ `/tool` 是顶栏常驻入口，**必须有自己的 metadata**：`/tool` 与两个子页
+// （`/tool/convert`、`/tool/geometry`）都没有 layout.tsx，缺这条会落到根 layout 的
+// 站点级标题，而子页这边是「… - 高三：？工具箱」。
 export const metadata: Metadata = {
   title: '工具箱 - 高三：？工具箱',
-  description: '编码解码、哈希、格式化、网络查询与格式转换等在线工具合集。',
+  description: '云剪贴板、图床、音频床、投票箱、收藏夹、格式转换与几何计算等站内工具。',
 };
 
 export default async function ToolMenuPage() {

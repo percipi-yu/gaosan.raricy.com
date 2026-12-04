@@ -73,11 +73,11 @@
 
 ```http
 POST /api/blogs
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 ```
 
-`raricy_session` 是**登录接口 Set-Cookie 回给你的那个值**，照着存、照着带即可。
+`gaosan_session` 是**登录接口 Set-Cookie 回给你的那个值**，照着存、照着带即可。
 
 > ⚠️ **写请求（POST / PUT / DELETE）会校验来源**，跨站会被拦成
 > `403 跨源请求被拒绝 (CSRF)`。用任何 HTTP 客户端都没问题，
@@ -152,7 +152,7 @@ Content-Type: application/json
 
 ```http
 GET /api/categories
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 ```json
@@ -235,7 +235,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 POST /api/blogs
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 {
@@ -367,7 +367,7 @@ Content-Type: application/json
 
 ```http
 PUT /api/blogs/:id
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "title": "新标题", "description": "新摘要", "content": "新正文", "category_id": null, "visibility": "link" }
@@ -408,7 +408,7 @@ Content-Type: application/json
 
 ```http
 PATCH /api/blogs/:id
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "visibility": "link" }
@@ -592,14 +592,14 @@ GET /api/blogs?page=1       # 列表
 ## 13. 最小可用流程
 
 ```js
-// 1. 登录（步骤见 comment-bot.md §2），拿到 raricy_session
+// 1. 登录（步骤见 comment-bot.md §2），拿到 gaosan_session
 // 2. 拉栏目清单，挑一个机器人发得出去的
-const cats = await (await fetch('https://raricy.com/api/categories', { headers: { cookie } })).json();
+const cats = await (await fetch('https://gaosan.raricy.com/api/categories', { headers: { cookie } })).json();
 const target = cats.categories.find((c) => c.slug === 'tech' && !c.admin_only_posting);
 if (!target) throw new Error('没有可发的栏目');
 
 // 3. 发文 —— 注意是 category_id（数字），以及 visibility（决定对不对外）
-const res = await fetch('https://raricy.com/api/blogs', {
+const res = await fetch('https://gaosan.raricy.com/api/blogs', {
   method: 'POST',
   headers: { cookie, 'content-type': 'application/json' },
   body: JSON.stringify({
@@ -617,7 +617,7 @@ console.log(body.code, body.message, body.blog_id);
 ```
 
 > 📌 文档集里的机器人文档（`chat-bot.md`、`comment-bot.md`、`vote-bot.md`、
-> `like-feed-bot.md`、`image-bot.md`、`clipboard-bot.md`、`account-bot.md`、
-> `favorite-bot.md`、`audio-bot.md`）加上本文，覆盖讨论 / 评论 / 投票 / 点赞投喂 /
-> 图床 / 剪贴板 / 账号通知 / 收藏夹 / 音频 / 发文十个方向；
+> `image-bot.md`、`clipboard-bot.md`、`account-bot.md`、
+> `favorite-bot.md`、`audio-bot.md`）加上本文，覆盖讨论 / 评论 / 投票 /
+> 图床 / 剪贴板 / 账号通知 / 收藏夹 / 音频 / 发文九个方向；
 > 账号准备、鉴权、时间戳三件事各份说的是同一套。

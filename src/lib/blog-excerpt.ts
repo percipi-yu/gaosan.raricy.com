@@ -1,9 +1,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // blog-excerpt.ts —— 把 Markdown / ReactiveMD 正文压成一段纯文本摘要（纯函数）
 // 【只给主页的高卡片用】积木墙 h≥2 的文章块有第二行空间；h=1 矮卡片只放标题与日期，拿到空串
-//   （profile-service.resolveViews）。不用于列表页、不用于 SEO 描述（那些用 Blog.description）。
+//   不用于列表页、不用于 SEO 描述（那些用 Blog.description）。
 // 【现算，不是快照】摘要不进 profile_blocks.config、不落任何表；正文改了下次请求跟着变，文章
-//   降档 / 被删 / 归档 → view 为 null、摘要消失（同 profile-service 的「存指针不存快照」）。
+//   降档 / 被删 / 归档 → view 为 null、摘要消失（存指针不存快照）。
 // 【不是渲染】Markdown 路径只做字符串变换：不 import rich-text / marked / prisma，不做 HTML
 //   白名单；reactive 路径只借用 reactive-md 编译产物与初始运行时，不挂 React / DOM。产出纯文本。
 // 【口径】按「读者看到什么」取：围栏代码块与行内代码连内容丢掉；图片连 alt 丢掉（alt 多是

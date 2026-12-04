@@ -30,9 +30,6 @@ import { ymdhms, categoryFullPath } from './format';
 import { rateLimit, RULES } from './rate-limit';
 import { sendNotification } from './notification-service';
 import { avatarUrl } from './avatar-refs';
-// ⚠️ 依赖方向：frame-service 是最底层（它不 import 任何 *-service）。
-// 这里只需要它的「判定唯一出口」，绝不在这里自己看装备那两列。
-import { frameUrlFor } from './frame-service';
 import {
   BLOG_VISIBILITIES,
   EXTERNAL_VISIBILITIES,
@@ -220,7 +217,6 @@ async function blogListWhere(params: ListParams): Promise<Prisma.BlogWhereInput>
       });
       where.id = { in: commented.map((comment) => comment.blogId) };
     }
-    if (kind === 'fed') where.feeds = { some: { userId, amount: { gt: 0 } } };
   }
 
   // 精选筛选：**false 也生效**（筛出非精选）。
@@ -318,25 +314,24 @@ export async function getBlogDirectorySummary(
   focusHiddenCategoryIds: readonly number[] | null,
   viewerRole: string | null | undefined
 ) {
-  const scopes = ['mine', 'liked', 'commented', 'fed'] as const;
+  const scopes = ['mine', 'liked', 'commented'] as const;
   const [allWhere, ...personalWheres] = await Promise.all([
     blogListWhere({ focusHiddenCategoryIds, viewerRole }),
     ...scopes.map((kind) =>
       blogListWhere({ focusHiddenCategoryIds, viewerRole, personalScope: { kind, userId } })
     ),
   ]);
-  const [[all, mine, liked, commented, fed], received] = await Promise.all([
+  const [[all, mine, liked, commented], received] = await Promise.all([
     Promise.all([allWhere, ...personalWheres].map((where) => prisma.blog.count({ where }))),
     prisma.blog.aggregate({
       where: { authorId: userId, ignore: false },
-      _sum: { likesCount: true, commentsCount: true, fishCount: true },
+      _sum: { likesCount: true, commentsCount: true },
     }),
   ]);
   return {
-    counts: { all, mine, liked, commented, fed },
+    counts: { all, mine, liked, commented },
     likesReceived: received._sum.likesCount ?? 0,
     commentsReceived: received._sum.commentsCount ?? 0,
-    fishReceived: received._sum.fishCount ?? 0,
   };
 }
 
@@ -410,7 +405,6 @@ export async function listBlogs(params: ListParams) {
         createdAt: true,
         likesCount: true,
         commentsCount: true,
-        fishCount: true,
         isFeatured: true,
         // 站内列表要把「哪几篇已经对外」标出来给作者看。**加这一列不改变任何过滤
         // 语义** —— 本函数仍然不看 visibility（见上面的 docblock 与钉现状的用例）。
@@ -419,10 +413,8 @@ export async function listBlogs(params: ListParams) {
         // 标记，不改变任何过滤语义（本函数仍然不看档位）。
         dumbQuestion: true,
         authorId: true,
-        // 装备两列只为算头像框，出门前会被换成 frameUrl（见下面的映射）——
-        // 原始列**不**下发到页面（tests/unit/frame-guard.test.ts 盯着）
         author: {
-          select: { username: true, equippedFrameKey: true, equippedFrameExpiresAt: true },
+          select: { username: true },
         },
         category: { select: { name: true, parentId: true, parent: { select: { name: true } } } },
         // 排序按 content.updatedAt，行数据也要带上（列表 API 出 updated_at 字段用）
@@ -438,12 +430,10 @@ export async function listBlogs(params: ListParams) {
       ? await attachSnippets(blogs, q)
       : blogs.map((b) => ({ ...b, snippet: null as string | null }));
 
-  // 头像框：把装备两列换成**判定后的** frameUrl（到期判定只在服务层做一次，
-  // 见 frame-service.ts 的「判定唯一出口」）。换掉而不是并存 —— 原始列不该
-  // 流到渲染层，那样谁都能绕过判定。
+  // 头像框已退役：作者行只带用户名（原始装备列不再 select，也不下发）。
   const rows = withSnippet.map((b) => ({
     ...b,
-    author: { username: b.author.username, frameUrl: frameUrlFor(b.author) },
+    author: { username: b.author.username },
   }));
 
   const pages = Math.max(1, Math.ceil(total / perPage));
@@ -542,7 +532,6 @@ export async function getBlogDetail(id: string, viewer: BlogViewer | null) {
       createdAt: true,
       likesCount: true,
       commentsCount: true,
-      fishCount: true,
       isFeatured: true,
       authorId: true,
       // 页面要拿它决定 robots 元数据与 OG 图，OG 图路由要拿它决定 X-Robots-Tag
@@ -553,18 +542,14 @@ export async function getBlogDetail(id: string, viewer: BlogViewer | null) {
       allowAnonymousComments: true,
       // 列表卡片上的「dumb question」徽标与对外 API 回声都要它
       dumbQuestion: true,
-      author: { select: { id: true, username: true, equippedFrameKey: true, equippedFrameExpiresAt: true } },
+      author: { select: { id: true, username: true } },
       category: { select: { name: true, slug: true, parentId: true, parent: { select: { name: true } } } },
       // syntaxVersion 随详情一起出：对外 API 的 format 由它派生，正文渲染只看源码。
       content: { select: { content: true, updatedAt: true, syntaxVersion: true } },
     },
   });
   if (!blog) return blog;
-  // 与 listBlogs 同一手法：装备两列换成判定后的 frameUrl，原始列不下发
-  return {
-    ...blog,
-    author: { id: blog.author.id, username: blog.author.username, frameUrl: frameUrlFor(blog.author) },
-  };
+  return blog;
 }
 
 /**
@@ -643,7 +628,7 @@ export interface PublicBlogRow {
   createdAt: Date | null;
   content: { updatedAt: Date | null } | null;
   authorId: string;
-  author: { username: string | null; frameUrl: string | null } | null;
+  author: { username: string | null } | null;
   category: { name: string; parentId: number | null; parent: { name: string } | null } | null;
   snippet?: string | null;
 }
@@ -723,11 +708,11 @@ export async function listPublicBlogs(params: PublicListParams = {}): Promise<{
           where: { ...where, id: { in: found.hits.map(h => h.id) } },
           select: { id:true,title:true,description:true,createdAt:true,authorId:true,
             content:{select:{updatedAt:true}},
-            author:{select:{username:true,equippedFrameKey:true,equippedFrameExpiresAt:true}},
+            author:{select:{username:true}},
             category:{select:{name:true,parentId:true,parent:{select:{name:true}}}} },
         });
         const rows = blogs.sort((a,b) => found.hits.findIndex(h=>h.id===a.id)-found.hits.findIndex(h=>h.id===b.id)).map(b => ({
-          ...b, author: { username: b.author.username, frameUrl: frameUrlFor(b.author) }, snippet: hits.get(b.id)?.snippet,
+          ...b, author: { username: b.author.username }, snippet: hits.get(b.id)?.snippet,
         }));
         const pages = Math.max(1, Math.ceil(found.total / perPage));
         return { blogs: rows, total:found.total,page,perPage,pages,hasPrev:page>1,hasNext:page<pages,searchAvailability:found.availability };
@@ -755,7 +740,7 @@ export async function listPublicBlogs(params: PublicListParams = {}): Promise<{
         createdAt: true,
         content: { select: { updatedAt: true } },
         authorId: true,
-        author: { select: { username: true, equippedFrameKey: true, equippedFrameExpiresAt: true } },
+        author: { select: { username: true } },
         // ⚠️ parentId 与 parent.name 必须**一起** select。只给 name 会让
         // categoryFullPath() 静默退化成「只显示子栏目名，丢掉父级」；消费方必须把
         // 整个 category 对象交给 categoryFullPath，别手工重建「父级为空」的形状。
@@ -764,12 +749,7 @@ export async function listPublicBlogs(params: PublicListParams = {}): Promise<{
     }),
   ]);
 
-  // 对外页也显示头像框：框是**站点素材**，不是站内信息，对外没有多泄露任何东西
-  //（角色档（core / volunteer）文章本来就不在这个集合里，见 §6.11）。
-  const rows = blogs.map((b) => ({
-    ...b,
-    author: { username: b.author.username, frameUrl: frameUrlFor(b.author) },
-  }));
+  const rows = blogs;
 
   const pages = Math.max(1, Math.ceil(total / perPage));
   return { blogs: rows, total, page, perPage, pages, hasPrev: page > 1, hasNext: page < pages, searchAvailability };
@@ -802,8 +782,6 @@ export interface LikerRow {
   id: string;
   username: string | null;
   avatar_url: string;
-  /** 头像框贴图地址；null = 没戴 / 已过期 / 素材缺失。**判定已在服务层做完**。 */
-  frame_url: string | null;
   liked_at: string | null;
 }
 
@@ -811,7 +789,7 @@ export interface LikerRow {
  * 点赞者列表。
  *
  * 只列未软删的点赞（deleted=false）—— 取消赞的人不该还出现在列表里。
- * 字段名用 snake_case、时间用 'YYYY-MM-DD HH:MM:SS'，是前端 FeedButton
+ * 字段名用 snake_case、时间用 'YYYY-MM-DD HH:MM:SS'，是前端 BlogInteractions
  * 直接消费的 JSON 形状，别顺手改成 camelCase。
  *
  * @returns null 表示文章不存在（路由据此返回 404）
@@ -839,7 +817,7 @@ export async function getLikers(
         userId: true,
         createdAt: true,
         user: {
-          select: { id: true, username: true, equippedFrameKey: true, equippedFrameExpiresAt: true },
+          select: { id: true, username: true },
         },
       },
     }),
@@ -851,7 +829,6 @@ export async function getLikers(
       username: l.user?.username ?? null,
       // 头像由本站 /api/avatar 提供（永不 404，见 avatar.ts）
       avatar_url: avatarUrl(l.user?.id ?? l.userId),
-      frame_url: frameUrlFor(l.user),
       liked_at: ymdhms(l.createdAt),
     })),
     total,

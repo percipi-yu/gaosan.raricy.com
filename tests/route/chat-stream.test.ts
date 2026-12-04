@@ -19,7 +19,7 @@ const { session } = vi.hoisted(() => ({ session: { token: undefined as string | 
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) =>
-      name === 'raricy_session' && session.token ? { name, value: session.token } : undefined,
+      name === 'gaosan_session' && session.token ? { name, value: session.token } : undefined,
     set: () => {},
   }),
 }));

@@ -86,9 +86,9 @@ export const USER_REF_CLASS = 'rich-user-ref';
 /**
  * 头像盒子的类名 —— 与 `avatar` 一起叠在同一个 <span> 上。
  *
- * 【为什么必须同时带 `avatar`】头像框那套样式挂在 `.avatar` / `.avatar > img.avatar__frame`
- * 上（src/styles-scss/components/_avatar.scss）。少了 `avatar`，框会被别的 img 规则
- * 压掉 —— 而那**不报错**，只是这张名片永远没有框。
+ * 【为什么必须同时带 `avatar`】尺寸 / 圆角 / 兜底样式挂在 `.avatar` 上
+ *（src/styles-scss/components/_avatar.scss）。少了 `avatar`，这张名片的头像会退回
+ * 各站点 img 规则的原始尺寸。
  */
 export const USER_REF_AVATAR_CLASS = 'rich-user-ref__avatar';
 
@@ -116,7 +116,7 @@ export const MAX_USER_REFS = 5;
 export interface UserCardData {
   id: string;
   username: string;
-  /** 头像框贴图地址；null = 没戴 / 已过期 / 素材缺失。**判定已在服务层做完**（frameUrlFor）。 */
+  /** 头像框贴图地址。已退役：恒为 null（字段保留给既有读口）。 */
   frameUrl: string | null;
 }
 
@@ -168,10 +168,8 @@ export function stripUserCardTokens(text: string): string {
  * 但那是另一层的事）—— 拼 innerHTML 等于把到手的内容又交还给解析器。历史上投票嵌入
  * 就是这样踩过一次存储型 XSS（那次教训见 reactive/site-embed-static.tsx 的注释）。
  *
- * 产出的 DOM 与 `<Avatar>` 组件**逐字同构**（`avatar` 盒子 + `avatar__img` +
- * `avatar__frame`），否则 `_avatar.scss` 里那套按 `.avatar > img.avatar__frame`
- * 写的规则（权重 (0,2,1)，专门压过各站点的 `img { object-fit: cover }`）不生效 ——
- * 症状是这张名片里的框被裁掉，而且不报错。
+ * 产出的 DOM 与 `<Avatar>` 组件同构（`avatar` 盒子 + `avatar__img`），
+ * 样式与尺寸都由 `_avatar.scss` 与站点类负责。
  *
  * ⚠️ **刻意只有「头像 + 用户名」两样**：不加角色 / 身份徽章，也不带简介。
  * 名片是「这个人是谁、点进去看看」的入口，不是一张资料页 —— 而角色徽章挂上去会
@@ -201,17 +199,6 @@ export function buildUserCardElement(doc: Document, data: UserCardData): HTMLAnc
   img.setAttribute('loading', 'lazy');
   box.appendChild(img);
 
-  if (data.frameUrl) {
-    const frame = doc.createElement('img');
-    frame.className = 'avatar__frame';
-    frame.setAttribute('src', data.frameUrl);
-    // alt 留空 + aria-hidden：纯装饰（与 Avatar.tsx 里那两层逐字一致）
-    frame.setAttribute('alt', '');
-    frame.setAttribute('aria-hidden', 'true');
-    frame.setAttribute('draggable', 'false');
-    box.appendChild(frame);
-  }
-
   const name = doc.createElement('span');
   name.className = USER_REF_NAME_CLASS;
   name.textContent = data.username;
@@ -234,8 +221,7 @@ export function buildUserCardElement(doc: Document, data: UserCardData): HTMLAnc
  *     这是安全的：表情那条正则带 `(?!用户/)`，不会替我们把 token 吃掉，字面量就留在
  *     原地。等数据到了，RichContentBody 会带着新的 cards 重渲染一次。
  *   · **超预算 / 查不到的名字原样留字面量**（fail-closed，与其他引用同口径）。
- *   · 数据会变（换头像框 / 框到期 —— 就是 `frameUrl` 那一项），所以带名片 token 的正文
- *     **不进渲染缓存**，见 rich-text.ts 里那条 cacheable 判断。
+ *   · 数据可能变化，所以带名片 token 的正文**不进渲染缓存**，见 rich-text.ts 里那条 cacheable 判断。
  */
 export function embedUserRefs(root: HTMLElement, cards: Map<string, UserCardData> | undefined): void {
   if (!cards || cards.size === 0) return;

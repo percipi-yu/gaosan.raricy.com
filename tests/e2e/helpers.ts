@@ -120,7 +120,7 @@ export async function loginViaUI(
  * ⚠️ 只缓存**成功**的登录：密码错误一类用例走自己的 request / loginViaUI，
  * 永远不会拿缓存冒充「登录成功」。
  */
-const SESSION_COOKIE = 'raricy_session'; // 与 src/lib/session.ts 的 SESSION_COOKIE 同值
+const SESSION_COOKIE = 'gaosan_session'; // 与 src/lib/session.ts 的 SESSION_COOKIE 同值
 type StoredCookie = Awaited<ReturnType<APIRequestContext['storageState']>>['cookies'][number];
 /** username → 首次真实登录后浏览器 context 里那条会话 cookie。 */
 const loginCache = new Map<string, StoredCookie[]>();

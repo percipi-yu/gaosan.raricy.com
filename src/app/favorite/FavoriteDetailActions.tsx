@@ -1,9 +1,9 @@
 'use client';
 
-// 收藏夹详情页的操作区 —— 所有者视图与公开视图共用，用 mode 分支（与 fish/PayForm 的
+// 收藏夹详情页的操作区 —— 所有者视图与公开视图共用，用 mode 分支。
 // variant 分支同一套路：两条路径**共用同一份实现**，只差呈现）。
 //
-// mode = 'mine'   ：改名 / 删除 / 导出 / 二维码 / 复制成另一种
+// mode = 'mine'   ：改名 / 删除 / 导出 / 复制成另一种
 // mode = 'public' ：只读；唯一动作是「复制为我的收藏夹」
 //
 // ★ 复制必须说清是**快照** ★ 用户很容易以为是活链接 —— 复制完自己这边删一条，
@@ -11,8 +11,7 @@
 //   所以这句提示在展开复制选项时展示，不藏在 title 属性里。
 
 import { useRef, useState } from 'react';
-import { Lock, Globe, Download, Trash2, QrCode, Pencil } from 'lucide-react';
-import PosterModal from '@/app/components/PosterModal';
+import { Lock, Globe, Download, Trash2, Pencil } from 'lucide-react';
 import { showToast } from '@/app/components/toast';
 import { FAVORITE_TITLE_MAX } from '@/lib/favorite-refs';
 
@@ -24,13 +23,12 @@ interface Props {
    * ⚠️ 公开视图（`/favorite/[publicId]`）也把它传进来，但只用于「复制成我的」：请求体
    * 是 `POST /api/favorites/<内部 id>/copy`。别照着地址栏的 6 位句柄改成传 `publicId` ——
    * 服务层的 copy 以「所有者」收口，传句柄会 404，公开页的复制入口就静默失效。
-   * 二维码（唯一需要 6 位句柄的地方）走下面的 `src={/api/poster/favorite/${publicId}}`。
    */
   id: string;
   isPublic: boolean;
   /**
    * 6 位公开句柄；私密收藏夹恒为 null（没有句柄，而不是藏起来）。
-   * 只用于二维码与「分享」类呈现，**不用于任何写请求**。
+   * 仅保留在 props 里给既有调用点（二维码已退役，本组件不再使用），**不用于任何写请求**。
    */
   publicId: string | null;
   title: string;
@@ -141,22 +139,6 @@ export default function FavoriteDetailActions({
 
         <p className="favorite-snapshot-note">复制当前文章清单，两份收藏夹之后不会同步。</p>
         </>}
-
-        {/* 二维码只对站内共享收藏夹出现 —— 私密收藏夹在库里没有 6 位句柄，生成不出可分享的码 */}
-        {isPublic && publicId && (
-          <PosterModal
-            label={
-              <>
-                <QrCode aria-hidden="true" size={14} /> 分享二维码
-              </>
-            }
-            src={`/api/poster/favorite/${publicId}`}
-            downloadName={`高三：？-收藏夹-${title}.png`}
-            title="收藏夹分享二维码"
-            hint="扫码后需以成员账号登录。"
-            triggerClassName="read-btn"
-          />
-        )}
 
         {mode === 'mine' && (
           <>

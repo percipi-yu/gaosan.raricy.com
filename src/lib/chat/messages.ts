@@ -24,8 +24,6 @@ import { markChannelNotificationsRead, sendNotification } from '../notification-
 import { publishToAll, publishToUsers } from '../chat-bus';
 import { isViewingChannel } from '../chat-presence';
 import { avatarUrl } from '../avatar-refs';
-import { frameUrlFor } from '../frame-service';
-import { bubbleKeyFor } from '../bubble-service';
 import { isFocusLobbyBlocked } from '../focus-mode';
 import { canReadVisibility, readableVisibilities } from '../blog-visibility';
 import {
@@ -81,9 +79,8 @@ function authorOf(a: {
   role: string;
   archivedAt: Date | null;
   /**
-   * 装备两列 —— 只为算 `frame_url`。**刻意必填**：唯一的调用方（消息行）走
-   * `MESSAGE_SELECT`，漏加那两列的后果是「讨论区所有人永远没有框」——
-   * 页面照常渲染、没有日志，只有人眼能发现。让它 tsc 报错。
+   * 装备四列是历史列（头像框 / 聊天气泡已退役），不再参与渲染；
+   * 保留在 select 里只是为了让 DTO 形状与既有读口保持一致。
    */
   equippedFrameKey: string | null;
   equippedFrameExpiresAt: Date | null;
@@ -98,8 +95,8 @@ function authorOf(a: {
     id: a.id,
     username: a.username,
     avatar_url: avatarUrl(a.id),
-    frame_url: frameUrlFor(a),
-    bubble_key: bubbleKeyFor(a),
+    frame_url: null,
+    bubble_key: null,
     is_admin: hasAdminRights(a),
   };
 }
@@ -1034,12 +1031,12 @@ export async function searchCoreUsers(
       take: Math.min(100, Math.max(1, limit)),
       // 不返回 role：弹窗只需要 id + 用户名，角色属多余暴露。
       // 头像框不是「角色」那类信息 —— 它是站点素材，本来就对所有人显示。
-      select: { id: true, username: true, equippedFrameKey: true, equippedFrameExpiresAt: true },
+      select: { id: true, username: true },
     }),
     prisma.user.count({ where }),
   ]);
   return {
-    users: users.map((u) => ({ id: u.id, username: u.username, frame_url: frameUrlFor(u) })),
+    users: users.map((u) => ({ id: u.id, username: u.username, frame_url: null })),
     total,
   };
 }

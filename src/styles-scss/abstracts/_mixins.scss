@@ -200,7 +200,7 @@
 //
 // 全站全屏弹窗只有一套外壳（docs/frontend-styles.md §5.7）：固定铺满视口、整层可滚、
 // 卡片靠 `margin: auto` 居中。类名各不相同（`.modal-overlay`、`.bento-modal`、
-// `.feed-modal`、`.oauth-modal-overlay`、`.frame-buster`），所以由调用方 `@include`
+// `.oauth-modal-overlay`、`.frame-buster`），所以由调用方 `@include`
 // 这两个 mixin，而不是让它们互相继承。
 //
 // 垂直定位：走 `modal-frame` 的卡片用 `margin: auto` 居中 —— 内容比视口高时 auto 边距
@@ -231,7 +231,7 @@
   margin: auto;
 }
 
-/// 单层卡片（`.bento-modal`、`.feed-modal__content`、`.oauth-modal`、`.frame-buster`）：
+/// 单层卡片（`.bento-modal`、`.oauth-modal`、`.frame-buster`）：
 /// 宽度 + 屏幕上的外观一次给齐。主题卡片底色 + 30px 圆角。
 /// 不投影：模态卡片压在遮罩上，层级由遮罩与卡片底色交代；品牌蓝光晕只在悬停与浮层
 /// （顶栏 / 下拉 / 贴边面板）上使用，弹窗常驻一束蓝光会在暗色主题下尤其显脏。

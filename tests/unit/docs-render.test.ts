@@ -66,7 +66,7 @@ describe('文档渲染', () => {
     // 仓库地址来自 src/lib/docs-catalog.ts 的 REPO_URL（随站点换仓库）。
     const html = renderDocHtml(entryOf('frontend-styles'));
     expect(html).toContain(
-      'https://github.com/percipi-yu/gaosan.raricy.com/blob/main/src/app/layout.tsx'
+      'https://github.com/raricycms/gaosan.raricy.com/blob/main/src/app/layout.tsx'
     );
   });
 });

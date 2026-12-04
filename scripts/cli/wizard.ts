@@ -55,7 +55,6 @@ const GROUP_ORDER: GroupId[] = [
   'images',
   'frame',
   'invites',
-  'fish',
   'audit',
   'appeals',
   'stats',
@@ -109,7 +108,7 @@ export async function wizardLoop(deps: WizardDeps): Promise<number> {
 
     let picked: string;
     try {
-      picked = await deps.prompter.pick('聪明山 运维台', topChoices, { nav: false });
+      picked = await deps.prompter.pick('高三：？运维台', topChoices, { nav: false });
     } catch (e) {
       if (isExitPromptError(e)) return 0;
       throw e;

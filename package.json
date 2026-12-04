@@ -1,11 +1,11 @@
 {
-  "name": "raricy.com",
+  "name": "gaosan",
   "version": "1.0.0",
   "engines": {
     "node": ">=22.12.0"
   },
   "private": true,
-  "description": "raricy.com (聪明山) — Next.js + Prisma + SQLite，共同启动的实时游戏进程，自有 instance/ 数据目录。",
+  "description": "高三：？— 面向高三同学的答疑交流平台。Next.js + Prisma + SQLite，自有 instance/ 数据目录。",
   "scripts": {
     "dev": "node scripts/start.mjs dev",
     "build": "node scripts/build.mjs",
@@ -18,7 +18,6 @@
     "migrate": "node scripts/migrate.mjs",
     "schema:diff": "node scripts/schema-diff.mjs",
     "diagnose": "tsx scripts/diagnose-deploy.mjs",
-    "probe:ws": "node scripts/probe-binance-ws.mjs",
     "check:links": "node scripts/check-links.mjs",
     "lib:index": "tsx scripts/lib-index.ts",
     "lib:index:check": "tsx scripts/lib-index.ts --check",
@@ -51,7 +50,6 @@
     "fonts:check": "node scripts/check-font-assets.mjs",
     "fonts:check:regen": "python scripts/make-numeric-fonts.py --check",
     "postinstall": "node scripts/copy-emoji-assets.mjs && node scripts/copy-converter-assets.mjs",
-    "realtime:build": "tsc -p services/realtime/tsconfig.json",
     "search:rebuild": "vite-node --config scripts/reactive-vite.config.ts scripts/rebuild-public-search.mts",
     "search:benchmark": "vite-node --config scripts/reactive-vite.config.ts scripts/benchmark-public-search.mts",
     "reactive:measure": "vite-node --config vitest.config.ts scripts/reactive-budget-measure.mts",
@@ -96,7 +94,6 @@
     "sharp": "^0.35.3",
     "tesseract.js": "5.1.1",
     "utif": "3.1.0",
-    "ws": "8.22.0",
     "xlsx": "0.18.5"
   },
   "devDependencies": {
@@ -106,7 +103,6 @@
     "@types/node": "^22.10.5",
     "@types/react": "^19.0.4",
     "@types/react-dom": "^19.0.2",
-    "@types/ws": "8.18.2",
     "@vitest/coverage-v8": "^2.1.9",
     "jsdom": "^25.0.1",
     "prisma": "^6.2.1",

@@ -2,8 +2,7 @@
 
 > 从零到上线的完整步骤。覆盖：环境要求、`.env`、数据库、systemd、nginx、TLS、自检、备份。
 
-本文是主站部署流程。`npm start` 同时管理主站与同仓实时游戏进程，共用主站环境文件，
-内部凭据自动生成。Wand 的 nginx WebSocket 转发见 `docs/realtime.md` §4。
+本文是主站部署流程。`npm start` 只启动主站进程，环境文件在进程内读取。
 > 上线前必跑自检：`npm run diagnose -- --url https://你的域名`。
 
 ## 1. 系统要求
@@ -16,16 +15,15 @@
 | SQLite | 库本身系统自带 | 应用走 Prisma 自带的 sqlite 引擎；运维脚本走 Node 内置 `node:sqlite` —— **不依赖 `better-sqlite3`**。但 `npm run prepare:cutover`（§4）与备份验证（§10）都调用系统 `sqlite3` **命令行**，用这两条路径就得装它（`apt install sqlite3`） |
 | nginx | 可选（直连 `:3000` 也行） | 推荐，反代配 cookie/CSRF 关键头 |
 | systemd | 可选 | 推荐，开机自启 + 自动重启 |
-| **中文字体** | **必须有**（任意含 CJK 的字体，见下） | 画报 / 收款码 / **文章分享卡片**都是服务端用 sharp（librsvg + fontconfig）光栅化的，**没有中文字体时图上的字全是豆腐块**。二维码不受影响（矢量矩形），所以图能生成、也能扫 —— 只有字是方框，属于「半坏」状态，最容易漏掉。见 `npm run diagnose` 段 5「画报中文字体」 |
-| **行情源出口** | **墙内服务器要实测一次** | 练手盘（`/fish/trade`）的成交价是下单那一刻向 `data-api.binance.vision` **现取**的，拉不到就拒单 —— 出口不通时那个页面一直显示「行情暂不可用」、买卖按钮点不动，而**站点其余部分完全正常**。墙对这类域名的策略会变，开发机上通不代表这台通。`npm run diagnose` 段 6 会探；不通就换 `MARKET_PRICE_BASE_URL`（`api.gateio.ws` 实测墙内可达），不用改代码 |
+| **中文字体** | **必须有**（任意含 CJK 的字体，见下） | **文章分享卡片**是服务端用 sharp（librsvg + fontconfig）光栅化的，**没有中文字体时图上的字全是豆腐块**。二维码不受影响（矢量矩形），所以图能生成、也能扫 —— 只有字是方框，属于「半坏」状态，最容易漏掉。见 `npm run diagnose` 段 5「分享卡片中文字体」 |
 
-### 装中文字体（画报要用）
+### 装中文字体（分享卡片要用）
 
-**装哪一个**——画报只需要「常用汉字 + 拉丁字母」，两者都够用，差别在体积：
+**装哪一个**——分享卡片只需要「常用汉字 + 拉丁字母」，两者都够用，差别在体积：
 
 | 包 | 装完体积 | 说明 |
 |----|---------|------|
-| `fonts-wqy-microhei` | **约 5 MB** | 文泉驿微米黑。**先试这个** —— 体积是 Noto 的 1/20，画报场景完全够 |
+| `fonts-wqy-microhei` | **约 5 MB** | 文泉驿微米黑。**先试这个** —— 体积是 Noto 的 1/20，分享卡片场景完全够 |
 | `fonts-noto-cjk` | 约 90 MB+ | Noto Sans CJK。字形更精致、覆盖含日韩，代价是体积 |
 
 `src/lib/poster.ts` 的字体栈把两个都列了（`'Noto Sans SC', …, 'WenQuanYi Micro Hei', …, sans-serif`），
@@ -75,26 +73,26 @@ fc-cache -fv && fc-list :lang=zh
 
 ## 2. 数据目录准备（一次性）
 
-`instance/` 是**数据**（gitignored），含头像/图床/故事/表情包/数据库。部署机器需为**真实目录**：
+`instance/` 是**数据**（gitignored），含头像/图床/音频/表情包/数据库。部署机器需为**真实目录**：
 
 ```bash
 # 服务器上克隆仓库后
-cd /srv/raricy.com
+cd /srv/gaosan.raricy.com
 node scripts/check-instance.mjs
-# 输出：✓ instance/ 骨架已就绪（/srv/raricy.com/instance）
+# 输出：✓ instance/ 骨架已就绪（/srv/gaosan.raricy.com/instance）
 ```
 
 或在部署脚本里嵌入：
 
 ```bash
-mkdir -p /srv/raricy.com/instance/{avatars,database,images,audio,stories,stickers,blogs}
-chown -R www-data:www-data /srv/raricy.com/instance
+mkdir -p /srv/gaosan.raricy.com/instance/{avatars,database,images,audio,stickers,blogs}
+chown -R www-data:www-data /srv/gaosan.raricy.com/instance
 ```
 
 `blogs/` 是历史遗留目录（**全新部署时是空的；从 `instance.zip` 还原的实例里可能有几千个历史的存量文件**）。
 当前没有任何代码读写它，所以可以不存在也不影响运行。
 
-把生产 `db.db`、所有头像、所有图床、所有故事文件**按目录结构复制**到该处。
+把生产 `db.db`、所有头像、所有图床、所有音频文件**按目录结构复制**到该处。
 
 ## 3. `.env` 配置
 
@@ -109,37 +107,11 @@ vim .env
 | 变量 | 必须 | 含义 | 配错代价 |
 |------|------|------|---------|
 | `DATABASE_URL` | ✅ | Prisma 库的 URL | 起不来 |
-| `SECRET_KEY` | ✅ | JWT 签名密钥。**接管既有库时**它同时也是存量回调签名密钥的旧钥匙 | 详见下文 |
-| `FISH_ENCRYPTION_KEY` | ⚠️ | 回调签名密钥的**专用**加密钥匙（新密文一律用它封） | 缺它 → 登记 / 换密钥的接口 503；存量仍靠 SECRET_KEY 解得开 |
+| `SECRET_KEY` | ✅ | JWT 签名密钥与 Fernet 派生源（仅影响库内历史密文的可解性） | 详见下文 |
 | `ALLOWED_ORIGINS` | ⚠️ | CSRF 白名单 | 必填或反代必透传 `X-Forwarded-Host` |
 | `COOKIE_SECURE` | 可选 | cookie `Secure` 标记 | 配错则登录"成功但不粘" |
-| `ACCOUNT_SERVICE_*` | **已废除** | 账户微服务的连接四件套。账户逻辑已搬进站内，这四个变量**不再被任何代码读取** | 留着没有任何效果，删掉即可（见 §12「下线账户微服务」） |
-| `FISH_SERVICE_ACCOUNTS` | 可选 | 鱼干服务账号白名单（逗号分隔的 **user id**）：转账配额 100/500 → 500/5000，给站外银行这类自动化账号用（`docs/bot/fish-bot.md` §4） | 留空 = 无人享受高配额，不影响其他功能 |
-| `FISH_WEBHOOK_DRAIN_MS` | 可选 | 收款回调的投递扫描间隔（毫秒，默认 `30000`）。**`0` = 关闭定时投递** | 关掉后回调只会由 `fish webhook-retry` 推动；`/fish/api` 上登记的地址照样收不到通知 |
-| `FISH_WEBHOOK_TIMEOUT_MS` | 可选 | 单次回调 HTTP 请求的总时长上限（毫秒，默认 `5000`，涵盖连接/TLS/响应读取） | 持续缓慢返回字节也不会延长期限；超时判失败并重试 |
-| `MARKET_PRICE_BASE_URL` | 可选 | 练手盘的行情源基址（默认 `https://data-api.binance.vision`）。**上线前必须在这台服务器上实测可达**（见 §1 系统要求表），不通就换源，不用发版 | 不通则**成交**与展示一起挂：下单/平仓 503「行情暂不可用」（这是刻意的，不降级到旧价） |
-| `MARKET_POLL_MS` | 可选 | 练手盘行情的轮询间隔（毫秒，默认 `15000`）。**`0` = 关闭这条轮询**。**只刷展示缓存**，不影响任何成交价 | 关掉后若行情流也不可用，页面上的价就停在最后一轮；**它是行情流的兜底，别关** |
-| `MARKET_STREAM_SILENCE_MS` | 可选 | 练手盘**实时行情流**（常驻 WebSocket）的半死阈值（毫秒，默认 `30000`）。**`0` = 关闭这条流**，展示回落到 `MARKET_POLL_MS` 那条轮询。**只喂展示**，成交价照旧现取 | 关掉只是价跳得慢（15 秒一轮），功能不受影响；需要 **Node 22+**，20 上会打一行日志后自动退化 |
-| `MARKET_LIQUIDATE_MS` | 可选 | 练手盘**强平引擎**的扫描间隔（毫秒，默认 `15000`）。**`0` = 关闭它，同时关闭所有会爆仓的仓位开仓**（`leverage > 1` 或 `direction = short`，**含 1× 空头**，`buy` 返回 503）。只有 **1× 多头**不受影响；开仓闸门判的是引擎实际运行状态（`needsLiquidator` + `isLiquidationRunning`），不是 env 非零 | ⚠️ **别当普通的循环开关关掉**：现有杠杆仓与空头仓（含 1× 空头）会停在 `open`，穿过爆仓价也不自动结清。停用前需安排现有仓位的平仓，或明确接受「现有仓位只能由用户自行平仓」的状态；仅隐藏页面入口不能清算现有仓位 |
-| `AVATARS_DIR` / `IMAGE_UPLOAD_FOLDER` / `AUDIO_UPLOAD_FOLDER` / `STORIES_DIR` / `STICKERS_DIR` | 可选 | 头像 / 图床 / **音频床** / 故事 / 表情包路径（缺省是 `./instance/...`） | 找不到头像/图床/音频 → 404；**找不到表情素材则全站表情静默降级成纯文本 token**（启动时打一行 warn），见 `docs/guide/表情包使用指南.md` |
-
-### 回调签名密钥的两把钥匙（接管既有库时的顺序）
-
-回调签名密钥（`fish_webhook_endpoints.secret_encrypted`）是 Fernet 密文，钥匙由
-`sha256(keySource)` 派生。**历史行是用 `SECRET_KEY` 封的**；新行一律用
-`FISH_ENCRYPTION_KEY` 封；读的时候先试专用钥匙、解不开再回退 `SECRET_KEY`。
-
-- **接管既有库的正确顺序**：`SECRET_KEY` 原样搬过来 → `FISH_ENCRYPTION_KEY` 先留空
-  （存量照旧解得开）→ 设上它 → 跑一次 `npm run cli -- fish webhook-rekey`
-  → 跑完 `SECRET_KEY` 就可以自由轮换了。
-- **顺序反了也不炸**（读有回退，那是刻意的），但**跳过 rekey 就换 `SECRET_KEY`** 会让
-  存量密文全解不开 → **商户再也收不到回调**（密文没坏，只是没了钥匙），**不可逆**。
-- 全新部署 / 空库：直接设一个长随机串。留空的话**登记回调地址与换密钥这两条写路径
-  会直接报错**（写路径刻意不回退到 `SECRET_KEY`：那样这个耦合会自己长回来）。
-- 验证与进度：`npm run diagnose` 段 4 会逐条判「钥匙对不对」与「还剩几条没搬」——
-  它是唯一的进度台账，别靠记忆。命令本身逐行判状态，可重复跑。
-- 判据与实现：`src/lib/secret-box.ts` 头部（算法）+
-  `src/lib/fish-webhook-service.ts` 的「回调签名密钥的钥匙」一节（策略）。
+| `ACCOUNT_SERVICE_*` | **已废除** | 账户微服务的连接四件套。账户逻辑已搬进站内，这四个变量**不再被任何代码读取** | 留着没有任何效果，删掉即可 |
+| `AVATARS_DIR` / `IMAGE_UPLOAD_FOLDER` / `AUDIO_UPLOAD_FOLDER` / `STICKERS_DIR` | 可选 | 头像 / 图床 / **音频床** / 表情包路径（缺省是 `./instance/...`） | 找不到头像/图床/音频 → 404；**找不到表情素材则全站表情静默降级成纯文本 token**（启动时打一行 warn），见 `docs/guide/表情包使用指南.md` |
 
 ### 反向代理下的关键头
 
@@ -277,7 +249,7 @@ DATABASE_URL="file:/绝对路径/instance/database/db.db" npm run cli -- fish re
 
 最后一次预览应为零欠款。按实际投喂流水减去作者已收、历史补发和已退款核算；每位作者的
 余额、退款流水与幂等登记同事务提交。中断或部分失败后重跑同一命令，已到账不会重发。
-对象及异常处理详见 `docs/cli.md`「小鱼干」一节。
+对象及异常处理详见 `docs/cli.md`。
 
 #### 含数据变换的迁移（必须停服，别滚动）
 
@@ -346,12 +318,6 @@ SELECT name, checksum FROM _raricy_migrations WHERE name LIKE '21_%';        -- 
 
 > 永远不要在生产跑 `prisma migrate dev` / `prisma db push` / `prisma migrate reset`——它们会无视 `_raricy_migrations` 直接动 schema。
 
-### 每日一言迁移与回退
-
-切换社区稿生命周期和累计共鸣写入时，先备份并在副本核对历史期次、社区首次选登日、每人每句的累计共鸣和对应流水。停写后按本节应用迁移，再切换 Prisma client 与新应用。首次选登与当日期次、累计共鸣保护与付款必须使用同一代写入逻辑。
-
-迁移后允许存在同正文的多条未通过稿件。回退时先停写、核对新增稿件和资金变动，使用兼容现有约束的版本。恢复旧备份涉及备份后的投稿和流水，须先由站长决定如何处理这些真实数据。发行与读取的现行契约见 `docs/daily-quote.md`。
-
 ## 5. 依赖安装 + 构建 + 启动
 
 ### 依赖
@@ -408,12 +374,10 @@ npm run build
 ```
 
 `build` = `node scripts/build.mjs`：依次 **PWA 图标台账校验**（`make-pwa-icons.mjs --check`）→
-`prisma generate` → `copy-converter-assets`（转换器引擎资产）→ `next build` →
-**`realtime:build`**（`tsc -p services/realtime/tsconfig.json`，实时服务单独编译）。
-先按当前 `schema.prisma` 重新生成 Prisma Client，并确保转换器引擎资产与实时服务产物就位。
+`prisma generate` → `copy-converter-assets`（转换器引擎资产）→ `next build`。
+先按当前 `schema.prisma` 重新生成 Prisma Client，并确保转换器引擎资产就位。
 **不要跳过它直接 `next build`**——否则 `node_modules/.prisma/client` 还是上次生成的旧类型，
-schema 新增字段（如 `focusMode`）会报 `Property 'x' does not exist on type 'SafeUser'`；
-实时服务也会漏编译。
+schema 新增字段（如 `focusMode`）会报 `Property 'x' does not exist on type 'SafeUser'`。
 
 生产构建的类型检查用 `tsconfig.build.json`（`next.config.mjs` 在 `NODE_ENV=production` 时切换）：
 继承根 `tsconfig.json` 的严格选项，只检查 `next-env.d.ts`、`src/**/*.ts(x)` 与 `.next/types/**/*.ts`
@@ -427,7 +391,7 @@ schema 新增字段（如 `focusMode`）会报 `Property 'x' does not exist on t
 的 OOM killer。
 
 开发机上的**完整**检查走 `npm run typecheck`（`tsc -p tsconfig.typecheck.json --noEmit`）：
-覆盖 `src/`、`tests/`、`scripts/`（含根目录 4 个 `.mts`）与 `services/`，且**不读 `.next/types`**
+覆盖 `src/`、`tests/`、`scripts/`（含根目录 4 个 `.mts`），且**不读 `.next/types`**
 （构建产物陈旧时会报出指向已删除路由的幻影错误，见 `tsconfig.typecheck.json` 文件头）。
 
 预期：`✓ Generated Prisma Client` + `✓ Compiled successfully` + 70+ 页全列。
@@ -478,7 +442,7 @@ ssl_certificate_key /etc/letsencrypt/live/raricy.com/privkey.pem;
 还原并覆盖的 `X-Real-IP`。上线时验证伪造 CF/XFF 不改变限频桶，源站端口不可直连。
 ## 7. systemd unit 示例
 
-`/etc/systemd/system/raricy-next.service`：
+`/etc/systemd/system/gaosan-next.service`：
 
 ```ini
 [Unit]
@@ -491,10 +455,10 @@ Type=simple
 User=www-data
 Group=www-data
 
-WorkingDirectory=/srv/raricy.com
+WorkingDirectory=/srv/gaosan.raricy.com
 
 # 统一入口按 Next 规则读取主站 .env*，并共同管理两个子进程
-ExecStart=/usr/bin/node /srv/raricy.com/scripts/start.mjs start
+ExecStart=/usr/bin/node /srv/gaosan.raricy.com/scripts/start.mjs start
 KillMode=control-group
 TimeoutStopSec=10
 
@@ -506,13 +470,13 @@ StartLimitIntervalSec=60
 
 StandardOutput=journal
 StandardError=journal
-SyslogIdentifier=raricy-next
+SyslogIdentifier=gaosan-next
 
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 # 只放开真正要写的目录:头像 / 图床 / 故事 / 表情包 / 数据库
-ReadWritePaths=/srv/raricy.com/instance
+ReadWritePaths=/srv/gaosan.raricy.com/instance
 
 [Install]
 WantedBy=multi-user.target
@@ -522,9 +486,9 @@ WantedBy=multi-user.target
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now raricy-next
-systemctl status raricy-next
-journalctl -u raricy-next -f       # 实时日志
+sudo systemctl enable --now gaosan-next
+systemctl status gaosan-next
+journalctl -u gaosan-next -f       # 实时日志
 ```
 
 ## 8. TLS 与会话 cookie
@@ -549,23 +513,22 @@ journalctl -u raricy-next -f       # 实时日志
 
 ```bash
 # 必跑
-cd /srv/raricy.com
-npm run diagnose -- --url https://raricy.com
-# 期望:7 段全绿(带了 --url 会多跑最后一段)
+cd /srv/gaosan.raricy.com
+npm run diagnose -- --url https://gaosan.raricy.com
+# 期望:除历史功能段外全绿(带了 --url 会多跑最后一段)
 #   段 0:Node/Next 版本
 #   段 1:环境变量
 #   段 2:数据库文件
 #   段 3:时间戳格式(登录 500 头号元凶)
-#   段 4:回调签名密钥(上线前必查,错了不可逆)
-#   段 5:画报中文字体 —— 服务器缺字体时画报上的字全是豆腐块,而二维码仍能扫
-#         (接口 200、图能生成、也能扫,是最容易漏掉的"半坏"状态)
-#   段 6:练手盘行情源 —— 出口不通时 /fish/trade 一直"行情暂不可用",站点其余部分正常
-#         (同上,另一个"半坏"状态;换 MARKET_PRICE_BASE_URL 即可,不用改代码)
+#   段 4:回调签名密钥 —— 历史功能已下线,可忽略
+#   段 5:分享卡片中文字体 —— 服务器缺字体时卡片上的字全是豆腐块
+#         (接口 200、图能生成,是最容易漏掉的"半坏"状态)
+#   段 6:行情源 —— 历史功能已下线,可忽略
 #   段 7:线上活体检查(仅当带 --url)
 
 # 只读冒烟(需真实账号)
-npm run smoke -- --url https://raricy.com --user <核心用户> --pass <密码>
-# 覆盖:HTTPS / 协议闸(练手盘与玩具区) / 公开页 / CSRF / 登录态/列表/详情/图床体积/指南页(含音频床指南)/角色门控
+npm run smoke -- --url https://gaosan.raricy.com --user <核心用户> --pass <密码>
+# 覆盖:HTTPS / 公开页 / CSRF / 登录态/列表/详情/图床体积/指南页(含音频床指南)/角色门控
 # (条数以脚本自己的输出为准 —— 这里写个数只会在下次加检查时变成一句错话)
 ```
 
@@ -576,7 +539,7 @@ npm run smoke -- --url https://raricy.com --user <核心用户> --pass <密码>
 ### 数据库（每日）
 
 ```bash
-sqlite3 /srv/raricy.com/instance/database/db.db ".backup /backup/db-$(date +%Y%m%d).db"
+sqlite3 /srv/gaosan.raricy.com/instance/database/db.db ".backup /backup/db-$(date +%Y%m%d).db"
 ```
 
 > 用 `.backup` 而不是 `cp`：cp 在有 WAL 时会拷到不一致快照。
@@ -588,7 +551,7 @@ sqlite3 /srv/raricy.com/instance/database/db.db ".backup /backup/db-$(date +%Y%m
 
 ```bash
 tar czf /backup/assets-$(date +%Y%m%d).tar.gz \
-  /srv/raricy.com/instance/{avatars,images,audio,stories,stickers}
+  /srv/gaosan.raricy.com/instance/{avatars,images,audio,stories,stickers}
 ```
 
 > ⚠️ 备份清单与 `scripts/check-instance.mjs` 的 `SUBDIRS` **不是同一份清单**，别照字面对齐：
@@ -606,7 +569,7 @@ tar czf /backup/assets-$(date +%Y%m%d).tar.gz \
 （密文没坏），商户只能各自换密钥。所以 `.env` 与库**同级别**：
 
 ```bash
-install -m 600 /srv/raricy.com/.env /backup/env-$(date +%Y%m%d)   # 600：里面是密钥材料
+install -m 600 /srv/gaosan.raricy.com/.env /backup/env-$(date +%Y%m%d)   # 600：里面是密钥材料
 ```
 
 > ⚠️ **别把它塞进库/资产那份 tar 里** —— 密文与钥匙躺在一起等于没加密。
@@ -624,11 +587,10 @@ sqlite3 /backup/db-20260718.db "select count(*) from users"
 
 | 项 | 命令 / 路径 |
 |----|------------|
-| 实时日志 | `journalctl -u raricy-next -f` |
-| 错误过滤 | `journalctl -u raricy-next -p err` |
-| 鱼干账目 | 已无对账日志可盯 —— 余额与流水在同一个事务里提交，没有「本地已提交、别处没落地」的窗口。要核就查库：每人 `users.driedFish` 应等于他 `fish_transactions.amount` 之和（存储单位是 0.0001 鱼干，见 `docs/architecture.md` §6.3） |
-| 进程状态 | `systemctl status raricy-next` |
-| 数据库大小 | `du -sh /srv/raricy.com/instance/database/db.db` |
+| 实时日志 | `journalctl -u gaosan-next -f` |
+| 错误过滤 | `journalctl -u gaosan-next -p err` |
+| 进程状态 | `systemctl status gaosan-next` |
+| 数据库大小 | `du -sh /srv/gaosan.raricy.com/instance/database/db.db` |
 | 404 异常 IP | 从 nginx access log 里筛 404 高频来源（按需要） |
 
 ## 12. 升级与日常运维
@@ -636,7 +598,7 @@ sqlite3 /backup/db-20260718.db "select count(*) from users"
 ### 升级到新版
 
 ```bash
-cd /srv/raricy.com
+cd /srv/gaosan.raricy.com
 git pull
 
 # npm ci 会清掉生成的 Prisma Client；--include=dev 确保 vite-node 等迁移工具可用
@@ -651,8 +613,8 @@ DATABASE_URL="file:/绝对路径/instance/database/db.db" npm run migrate -- up
 DATABASE_URL="file:/绝对路径/instance/database/db.db" npm run migrate -- verify
 
 npm run build                     # 构建；内含 prisma generate，同步 Prisma Client 类型
-sudo systemctl restart raricy-next
-journalctl -u raricy-next -f      # 观察启动日志
+sudo systemctl restart gaosan-next
+journalctl -u gaosan-next -f      # 观察启动日志
 ```
 
 ### 升级 Node
@@ -663,21 +625,12 @@ journalctl -u raricy-next -f      # 观察启动日志
 - 然后 `npm ci --include=dev && npm run build` 重新构建 native binding
   （build 内含 `prisma generate`；要在 build 前跑 `migrate` 时，先单独 generate）
 
-### 下线账户微服务（一次性收尾）
+### 历史外部账户服务（只读记录）
 
-账户逻辑已搬进本仓：账目与业务数据在**同一个 SQLite 文件、同一个事务**里，每笔鱼干操作
-就是一次普通事务。站外那台 FastAPI 服务（独立仓库）**不再被本站调用，可以下线了**：
-
-- 停掉并禁用它的 systemd 单元，关掉它占的端口；
-- 从监控 / 备份里把它摘掉（它若另有域名与证书，一并撤掉）。**不必错峰** —— 本站与它已无
-  任何耦合，它停机不影响鱼干写入（当年要错峰，是因为写路径会因它不通而 fail-closed 503；
-  那条依赖已经不存在了）；
-- 存量 `.env` 里的 `ACCOUNT_SERVICE_*` 四个变量不再被任何代码读取 —— 留着没有任何效果，
-  删掉即可（`../.env.production.example` 里也写了同一句）。
-
-⚠️ 库里的历史物理痕迹：`account_sync_ledger` 表**保留**（现在只是幂等登记表，新行一律
-`synced`，迁移 `42_retire_residual` 明确不动它）；`users.fish_api_key_encrypted` 列
-**已随迁移 `42_retire_residual` 删除**（停服迁移：升级前先确认该列数据可弃或备份，删除不可逆）。
+账户逻辑早已搬进本仓，站外那台账户微服务与相关业务代码都已删除，`.env` 里的
+`ACCOUNT_SERVICE_*` 不再被任何代码读取，删掉即可。库里的历史痕迹保留：
+`account_sync_ledger` 表与 `_raricy_migrations` 跟踪表不改名、不删数据；
+`users.fish_api_key_encrypted` 列已随迁移 `42_retire_residual` 删除。
 清单与判据见 `docs/legacy-constraints.md` §1.1。
 
 ## 13. 故障排查速查
@@ -685,11 +638,8 @@ journalctl -u raricy-next -f      # 观察启动日志
 | 症状 | 原因 / 兜底 |
 |------|------------|
 | 登录接口返 200 但刷新没登录 | cookie 没 `Secure` 但走 HTTP;或反代未透传 `X-Forwarded-Proto` |
-| **练手盘 / 玩具区在 https 下也 403**（文案「练手盘仅支持 HTTPS 访问」/「玩具仅支持 HTTPS 访问」） | 反代未透传 `X-Forwarded-Proto`:此时 Next 会把「nginx→本站」那段**明文**连接当成对外协议,于是连 https 用户也被判成明文。补上 `proxy_set_header X-Forwarded-Proto $scheme`,见 §6。⚠️ **缺失头时判据是「未确认 http → 放行」**（`isConfirmedHttp` 只在头明确为 `http` 时否决；Next 通常会按 socket 协议自动补这个头，所以「缺失」只在被人为剥头时出现，那一档照实放行、不猜），详见 `src/lib/https-guard.ts` 文件头 |
-| **练手盘 / 玩具区跳到 `https://127.0.0.1:3000`** | 反代未透传 `Host` / `X-Forwarded-Host`,于是 308 拿了上游地址。⚠️ 308 是**永久**重定向、已被浏览器缓存,改完 nginx 还要清缓存(或换浏览器验证) |
 | 全站 POST 403 | `X-Forwarded-Host` 未透传;设 `ALLOWED_ORIGINS` 兜底 |
 | 图床 413 | nginx `client_max_body_size` ≤ 1MB;改成 12m |
-| 小鱼干相关接口报错 | 已无跨进程依赖可查（账户服务那档 503 不存在了）。业务拒绝（余额不足 / 参数非法）是 400、退出码 1；本地事务失败是真故障，500、退出码 2，此时未做任何变更、可重试。见 `docs/architecture.md` §6.3 |
 | 登录 500 Conversion failed | 只在接手历史库时遇到:时间戳是 SQLAlchemy 文本格式;跑 `npm run prepare:cutover --` |
 | `prisma migrate dev` 提议 reset | 生产**永远不要**跑 `prisma migrate dev` / `db push`；改用 `npm run migrate -- up` |
 | 本地写后 E2E 跑 readonly database | Playwright e2e 测试库名必须唯一(见 `playwright.config.ts` 注释) |
@@ -701,7 +651,7 @@ journalctl -u raricy-next -f      # 观察启动日志
 ## 14. 相关文档
 
 - `docs/architecture.md` —— 项目架构 / 路由 / 子系统
-- `docs/cli.md` —— 运维 CLI（提升权限、发扣鱼干）
+- `docs/cli.md` —— 运维 CLI（提升权限、内容检索与恢复）
 - `../README.md` —— 快速开始
 - `../CLAUDE.md` —— 关键约定
 

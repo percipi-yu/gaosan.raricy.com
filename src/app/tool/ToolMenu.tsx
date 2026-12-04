@@ -2,39 +2,23 @@
 
 // 工具箱菜单。
 // 搜索、过滤、分组与卡片均走 tool-new-* BEM 类。
-//
-// 【开发者工具入口在 2026-10 收敛成一个合集（/tool/dev）】
-// 原先「编码 / 解码」与「加密 / 安全」两组收在「更多开发者工具」手风琴里，现在连同
-// 新增的 JSON / 正则 / Diff / Cron / JWT / 时间戳 / 二维码 / 网络查询一起登记在
-// `src/lib/dev-tools/registry.ts`，由合集页统一陈列。这里只放一张合集卡 + 四张常用
-// 工具卡，**不再维护第二份清单** —— 旧的 CODEC / CRYPTO 数组已删，两份清单必然 drift。
+// 清单只有这一份：站务工具、文件处理、数学 / 几何三组，增删工具直接改下面的数组。
 import Link from 'next/link';
 import { useState } from 'react';
 import {
   ArrowRight,
   AudioLines,
-  Braces,
   Calculator,
   Clipboard,
-  Clock,
   FileCog,
-  FileJson,
   Image,
-  QrCode,
-  Regex,
   Search,
   Star,
   Vote,
   type LucideIcon,
 } from 'lucide-react';
-import {
-  DEV_TOOLS,
-  devToolHref,
-  findDevTool,
-  type DevToolSlug,
-} from '@/lib/dev-tools/registry';
 
-type Cat = 'site' | 'file' | 'math' | 'dev';
+type Cat = 'site' | 'file' | 'math';
 type Tool = {
   cat: Cat;
   kw: string;
@@ -101,9 +85,6 @@ const SITE: Tool[] = [
     // 「不对档位设条件（core 以下点了是就地 403）—— 入口不跟着藏」。
     // 换了个入口位置，这条口径不变。
   },
-  // 【本站删去了 Cattca 入口】它原本是「互动故事脚本编辑与运行」，属于故事区那一套。
-  // 本站把故事区改造成了知识库，工具区也不再挂 Cattca；`/tool/cattca` 与
-  // `/tool/cattca-guide` 两个路由保留（死代码），只是没有站内入口。
 ];
 
 const FILE_TOOLS: Tool[] = [
@@ -128,38 +109,6 @@ const MATH: Tool[] = [
     desc: '平面与空间距离、圆锥曲线交点、多项式求导与拉格朗日乘数法，结果精确输出',
     tags: ['几何', '符号计算', '本地处理'],
   },
-];
-
-/** 常用开发者工具：标题 / 说明 / 标签都从 registry 取，只有图标是本地给的。 */
-function devPick(slug: DevToolSlug, icon: LucideIcon): Tool {
-  const def = findDevTool(slug);
-  if (!def) throw new Error(`开发者工具清单里没有登记：${slug}`);
-  return {
-    cat: 'dev',
-    kw: def.keywords,
-    href: devToolHref(def),
-    icon,
-    title: def.title,
-    desc: def.desc,
-    tags: [...def.tags],
-  };
-}
-
-const DEV: Tool[] = [
-  {
-    cat: 'dev',
-    kw: '开发者 工具 dev json 正则 表达式 sql diff 文本对比 cron jwt 时间戳 uuid 二维码 条码 dns ip 子网 url 编码 加密 哈希 base hex aes 合集 collection 工具集',
-    href: '/tool/dev',
-    icon: Braces,
-    title: '开发者工具合集',
-    desc: `JSON、正则、Diff、Cron、JWT、时间戳、二维码、条码与网络查询等 ${DEV_TOOLS.length} 项工具`,
-    tags: ['合集', 'JSON', '网络'],
-    featured: true,
-  },
-  devPick('json', FileJson),
-  devPick('regex', Regex),
-  devPick('timestamp', Clock),
-  devPick('qrcode', QrCode),
 ];
 
 function ToolCard({ t }: { t: Tool }) {
@@ -223,7 +172,6 @@ export default function ToolMenu({ isCore }: { isCore: boolean }) {
     { key: 'site', title: '站务工具', items: site.filter(match) },
     { key: 'file', title: '文件处理', items: FILE_TOOLS.filter(match) },
     { key: 'math', title: '数学 / 几何', items: MATH.filter(match) },
-    { key: 'dev', title: '开发者工具', items: DEV.filter(match) },
   ];
 
   const total = blocks.reduce((n, b) => n + b.items.length, 0);
@@ -233,14 +181,12 @@ export default function ToolMenu({ isCore }: { isCore: boolean }) {
       <section className="tool-new-hero">
         <div className="container">
           <h1 className="tool-new-hero__title">工具箱</h1>
-          <p className="tool-new-hero__description">
-            编码、转换、计算、开发者工具与站内服务。
-          </p>
+          <p className="tool-new-hero__description">站内服务、文件转换与数学计算。</p>
           <div className="tool-new-hero__search">
             <input
               type="text"
               className="search-input"
-              placeholder="搜索工具或类别，例如：Base64、JSON、二维码…"
+              placeholder="搜索工具或类别，例如：剪贴板、格式转换、几何…"
               aria-label="搜索工具"
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -253,7 +199,6 @@ export default function ToolMenu({ isCore }: { isCore: boolean }) {
                 ['site', '站务工具'],
                 ['file', '文件处理'],
                 ['math', '数学 / 几何'],
-                ['dev', '开发者工具'],
               ] as Array<['all' | Cat, string]>
             ).map(([c, label]) => (
               <button

@@ -9,7 +9,7 @@ import { cookies } from 'next/headers';
 // POST /api/auth/login  { username, password }
 // 登录流程：校验密码（兼容旧版 werkzeug 哈希）→ 签发会话（携带 session_version 快照）。
 //
-// 【校验与限频在 credential-auth.ts】那是与鱼干市场无状态接口**共用**的实现：
+// 【校验与限频在 credential-auth.ts】密码校验与撞库限频都收在那份共享实现里；
 // 两个门口都是「未认证即可跑一次 scrypt」，防线各写一份必然 drift，
 // 而松的那一份就是绕过口。本路由只负责「校验通过之后」的事：签发 cookie + 记 lastLogin。
 export async function POST(req: Request) {

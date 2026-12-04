@@ -7,34 +7,29 @@
 // 边界，这里管「装到页面上之后还是对的」。
 //
 // 覆盖面：
-//   · 讨论：token → 行内名片（头像 + **头像框** + 用户名），整体是指向 /u/<id> 的链接
-//   · 「框在不在」之外还要量**几何**：头像 / 框贴图 / 头像盒三者重合，且正文那条
-//     通用 img 规则没漏进来 —— 见下面那条用例，2026-09 修的就是这个（框贴图带了
-//     不透明底色，把头像整个盖住）
+//   · 讨论：token → 行内名片（头像 + 用户名），整体是指向 /u/<id> 的链接
 //   · 评论：同一条管线（两个薄壳共用 RichContentBody）
 //   · **不算 @ 提及**：不产生通知，也不给气泡加提及高亮（正对照：真的 @ 会产生通知）
 //   · 工具栏入口：搜人 → token 插进输入框、**不发送**（草稿保住）
 //   · 查无此人 → 原样显示字面量
 //   · 接口契约：按 id 匿名可达、按名字要 core+；**中文用户名**那条路真的通（编码）
 //
-// 【头像框为什么在这里验】名片是**手搭 DOM** 的头像落点（用不了 <Avatar> 组件），
-// 而那正是「框会静默消失」的高危处 —— tests/unit/avatar-sites-guard.test.ts 只能静态
-// 拦「有没有写 avatar__frame」，真正显示出来只有真浏览器看得见。
+// 【名片为什么在这里验】名片是**手搭 DOM** 的头像落点（用不了 <Avatar> 组件），
+// 真正显示出来只有真浏览器看得见（单测管语法与安全边界）。
 //
 // 【造数纪律】大区是全站共用频道，定位一律用本轮 uniqueTag 的哨兵串锚定。
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { expect, test, type Page } from '@playwright/test';
 import { freshInvite, loginViaApi, registerFreshUser, uniqueTag } from './helpers';
-import { SEED_BLOG, SEED_FRAME_KEY, SEED_PASSWORD, SEED_USERS } from './seed';
+import { SEED_BLOG, SEED_PASSWORD, SEED_USERS } from './seed';
 
 const LOBBY = 'lobby';
 const BLOG_URL = `/blog/${SEED_BLOG.id}`;
 
-/** 种子里那个**戴着永久头像框**的 core 账号 —— 名片上的框就照它验。 */
-const FRAMED = SEED_USERS.framed;
-const FRAME_SRC = `/api/frames/${SEED_FRAME_KEY}`;
-const CARD_TOKEN = `[@用户/${FRAMED.username}]`;
+/** 种子里那个 core 账号 —— 名片就拿它验。 */
+const CARD_USER = SEED_USERS.core;
+const CARD_TOKEN = `[@用户/${CARD_USER.username}]`;
 
 /** 走接口发一条大区消息。 */
 async function postMessage(page: Page, content: string) {
@@ -59,7 +54,7 @@ async function mentionCount(page: Page): Promise<number> {
 
 test.describe('用户名片：渲染', () => {
   test('★ 讨论区：token 渲染成「头像 + 头像框 + 用户名」，点进主页', async ({ page }) => {
-    await loginViaApi(page, FRAMED.username);
+    await loginViaApi(page, CARD_USER.username);
     const marker = uniqueTag();
     await postMessage(page, `${marker} 来认识一下 ${CARD_TOKEN} 吧`);
     await page.goto(`/chat?channel=${LOBBY}`);
@@ -67,15 +62,13 @@ test.describe('用户名片：渲染', () => {
     const card = msgRow(page, marker).locator('.rich-user-ref');
     await expect(card).toHaveCount(1);
     // 整体是一个链接，指向主页
-    await expect(card).toHaveAttribute('href', `/u/${FRAMED.id}`);
+    await expect(card).toHaveAttribute('href', `/u/${CARD_USER.id}`);
     // 头像走站内那条恒定可推导的地址
     await expect(card.locator('img.avatar__img')).toHaveAttribute(
       'src',
-      `/api/avatar/${FRAMED.id}`
+      `/api/avatar/${CARD_USER.id}`
     );
-    // ★ 头像框真的画出来了 ★ —— 手搭 DOM 的那条路上，这一条没有任何接口或单测能替代
-    await expect(card.locator('img.avatar__frame')).toHaveAttribute('src', FRAME_SRC);
-    await expect(card.locator('.rich-user-ref__name')).toHaveText(FRAMED.username);
+    await expect(card.locator('.rich-user-ref__name')).toHaveText(CARD_USER.username);
     // 行内：文字与名片在同一个段落里，没被拆成块
     await expect(msgRow(page, marker).locator('.chat-msg__md p')).toHaveCount(1);
     // 原始 token 不该留在页面上
@@ -85,7 +78,7 @@ test.describe('用户名片：渲染', () => {
   test('★ 名片**不算 @ 提及**：气泡不加提及高亮', async ({ page }) => {
     // 自己发自己的名片：若有人把 token 当成提及，这里就会亮（isMentioned 与
     // extractMentions 是两条独立实现，这条钉的是前端那条）
-    await loginViaApi(page, FRAMED.username);
+    await loginViaApi(page, CARD_USER.username);
     const marker = uniqueTag();
     await postMessage(page, `${marker} ${CARD_TOKEN}`);
     await page.goto(`/chat?channel=${LOBBY}`);
@@ -95,7 +88,7 @@ test.describe('用户名片：渲染', () => {
   });
 
   test('评论区：同一条管线（评论正文里也画得出来）', async ({ page }) => {
-    await loginViaApi(page, FRAMED.username);
+    await loginViaApi(page, CARD_USER.username);
     const marker = uniqueTag();
     const res = await page.request.post(`/api/blogs/${SEED_BLOG.id}/comments`, {
       data: { content: `${marker} 推荐 ${CARD_TOKEN}` },
@@ -106,13 +99,12 @@ test.describe('用户名片：渲染', () => {
     const row = page.locator('.comment-item', { hasText: marker }).last();
     const card = row.locator('.rich-user-ref');
     await expect(card).toHaveCount(1);
-    await expect(card).toHaveAttribute('href', `/u/${FRAMED.id}`);
-    await expect(card.locator('img.avatar__frame')).toHaveAttribute('src', FRAME_SRC);
-    await expect(card.locator('.rich-user-ref__name')).toHaveText(FRAMED.username);
+    await expect(card).toHaveAttribute('href', `/u/${CARD_USER.id}`);
+    await expect(card.locator('.rich-user-ref__name')).toHaveText(CARD_USER.username);
   });
 
   test('查无此人 → 原样显示字面量（fail-closed，不报错也不留半张卡）', async ({ page }) => {
-    await loginViaApi(page, FRAMED.username);
+    await loginViaApi(page, CARD_USER.username);
     const marker = uniqueTag();
     await postMessage(page, `${marker} [@用户/并不存在的人]`);
     await page.goto(`/chat?channel=${LOBBY}`);
@@ -153,7 +145,7 @@ test.describe('用户名片：不发通知', () => {
 
 test.describe('用户名片：输入区入口', () => {
   test('工具栏搜人 → token 插进输入框、**不发送**', async ({ page }) => {
-    await loginViaApi(page, FRAMED.username);
+    await loginViaApi(page, CARD_USER.username);
     await page.goto(`/chat?channel=${LOBBY}`);
 
     const composer = page.locator('.chat-composer');
@@ -161,15 +153,12 @@ test.describe('用户名片：输入区入口', () => {
 
     const panel = page.locator('.user-picker');
     await expect(panel).toBeVisible();
-    await panel.getByPlaceholder('搜索用户名…').fill(FRAMED.username);
+    await panel.getByPlaceholder('搜索用户名…').fill(CARD_USER.username);
 
-    // 点搜索结果里那个人。
-    // ⚠️ 用户名的搜索是**子串**匹配（服务端 `contains`），所以还得**精确**认出那一格：
-    // `e2e_framed` 会同时搜出 `e2e_framed_idle` / `e2e_framed_expired` 几个种子号，
-    // 而列表按注册时间倒序，`.first()` 挑到的多半不是它。
+    // 用户名的搜索是**子串**匹配（服务端 `contains`），所以还得**精确**认出那一格：
     // 行内按钮的可访问名 = 它的文本 = 用户名（头像的 alt 是空的，不参与），
     // 于是 exact 匹配正好挑中那一格
-    await panel.getByRole('button', { name: FRAMED.username, exact: true }).click();
+    await panel.getByRole('button', { name: CARD_USER.username, exact: true }).click();
 
     // ① 面板关掉 ② token 进了输入框 ③ **没发出去**（草稿还在，这是「只插不发」的判据）
     await expect(panel).toHaveCount(0);
@@ -179,7 +168,7 @@ test.describe('用户名片：输入区入口', () => {
   test('★ 键盘打开选人面板：插入点跟随当前光标，不复用上一次的旧捕获（R3-124）', async ({ page }) => {
     // 真浏览器复现过：先鼠标插一次（捕获区间 A），把光标移到别处，再**用键盘**打开面板 ——
     // 旧实现只在 mousedown 捕获，键盘激活不触发 mousedown，于是沿用 A，token 插回旧位置。
-    await loginViaApi(page, FRAMED.username);
+    await loginViaApi(page, CARD_USER.username);
     await page.goto(`/chat?channel=${LOBBY}`);
 
     const composer = page.locator('.chat-composer');
@@ -194,8 +183,8 @@ test.describe('用户名片：输入区入口', () => {
     await input.press('ArrowRight');
     await button.click();
     await expect(panel).toBeVisible();
-    await panel.getByPlaceholder('搜索用户名…').fill(FRAMED.username);
-    await panel.getByRole('button', { name: FRAMED.username, exact: true }).click();
+    await panel.getByPlaceholder('搜索用户名…').fill(CARD_USER.username);
+    await panel.getByRole('button', { name: CARD_USER.username, exact: true }).click();
     const afterFirst = `AB${CARD_TOKEN}CD`;
     await expect(input).toHaveValue(afterFirst);
     await expect(panel).toHaveCount(0);
@@ -206,8 +195,8 @@ test.describe('用户名片：输入区入口', () => {
     await button.focus();
     await page.keyboard.press('Enter');
     await expect(panel).toBeVisible();
-    await panel.getByPlaceholder('搜索用户名…').fill(FRAMED.username);
-    await panel.getByRole('button', { name: FRAMED.username, exact: true }).click();
+    await panel.getByPlaceholder('搜索用户名…').fill(CARD_USER.username);
+    await panel.getByRole('button', { name: CARD_USER.username, exact: true }).click();
     await expect(input).toHaveValue(`${afterFirst}${CARD_TOKEN}`);
   });
 });
@@ -215,14 +204,14 @@ test.describe('用户名片：输入区入口', () => {
 test.describe('用户名片：接口契约', () => {
   // 按 id 匿名可达 / 按名字要 core+ 的整套档位阶梯由 tests/route/read-auth.test.ts:154,161,166,173
   // 逐条钉住（含「按名与按 id 载荷逐字相同」）；这里只留 route 断言不到的那一项：
-  // 用户载荷里**带着 frameUrl**（渲染层直接用服务层判定，不在前端重算）。
-  test('名片接口载荷带 frameUrl（框的判定已在服务层做完）', async ({ page }) => {
-    await loginViaApi(page, FRAMED.username);
-    const ok = await page.request.get(`/api/users/${FRAMED.username}`);
+  // 用户载荷里的 frameUrl 字段保留（既有读口形状不变），但头像框已退役、恒为 null。
+  test('名片接口载荷的 frameUrl 恒为 null（头像框已退役）', async ({ page }) => {
+    await loginViaApi(page, CARD_USER.username);
+    const ok = await page.request.get(`/api/users/${CARD_USER.username}`);
     expect(ok.status()).toBe(200);
     const body = (await ok.json()) as { user: { id: string; frameUrl: string | null } };
-    expect(body.user.id).toBe(FRAMED.id);
-    expect(body.user.frameUrl, '框的判定已在服务层做完，渲染层直接用').toBe(FRAME_SRC);
+    expect(body.user.id).toBe(CARD_USER.id);
+    expect(body.user.frameUrl).toBeNull();
   });
 
   test('★ 中文用户名那条路真的通（encode → 路由解码 → 按名查库）', async ({ page }) => {
@@ -239,7 +228,7 @@ test.describe('用户名片：接口契约', () => {
     expect(body.code, `中文用户名应当注册得出来：${JSON.stringify(body)}`).toBe(200);
 
     // 端到端：发一条含该用户名片的消息，看它有没有画出来（比断言接口更接近用户看到的东西）
-    await loginViaApi(page, FRAMED.username);
+    await loginViaApi(page, CARD_USER.username);
     const marker = uniqueTag();
     await postMessage(page, `${marker} [@用户/${username}]`);
     await page.goto(`/chat?channel=${LOBBY}`);

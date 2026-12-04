@@ -60,10 +60,8 @@
 // Markdown 编辑器外壳（博客 / 云剪贴板共用）。放在 components/ 里 —— 两个页面段
 // 都用它，且它的配色全在 cm-theme.ts，这里只有版面。
 @use 'components/markdown-editor';
-@use 'components/poster';
 @use 'components/progress';
-// 共用头像组件。放在 components/ 里（早于 pages/）—— 但它的框贴图规则刻意用了
-// (0,2,1) 的选择器，不靠这个顺序决胜，见 _avatar.scss 的注释。
+// 共用头像组件。放在 components/ 里（早于 pages/）。
 @use 'components/avatar';
 @use 'components/blog-timestamps';
 @use 'components/page-header';
@@ -75,27 +73,6 @@
 @use 'utilities/shape';
 
 @use 'pages/home';
-@use 'pages/game';
-@use 'pages/game/atamas';
-@use 'pages/game/twinshade';
-@use 'pages/game/lumen';
-@use 'pages/game/lumen2';
-@use 'pages/game/yiwen';
-@use 'pages/game/hinge';
-@use 'pages/game/hinge2';
-@use 'pages/game/hinge3';
-@use 'pages/game/craft';
-// 手工间三款游戏各自一份，共用的外壳留在 _craft.scss。
-// 拆开不只是"文件短一点"：三款游戏的美术是各自独立的，混在一个文件里改织布机
-// 极易顺手改坏剪纸的某条同名规则（.craft-toolbar 之类），拆开后作用域各归各的。
-@use 'pages/game/craft-loom';
-@use 'pages/game/craft-papercut';
-@use 'pages/game/craft-marbling';
-@use 'pages/game/wand';
-@use 'pages/game/wand2';
-@use 'pages/game/public-space';
-// 动效试验台（/game/motion）—— 挑曲线用的对照页，与任何一款玩具无关，单独一份。
-@use 'pages/game/motion';
 @use 'pages/blog/blog';
 @use 'pages/blog/reactive-md';
 // 博客评论区（文章详情页）。从 _blog.scss 拆出来单列 —— 它是一整套卡片版式，
@@ -107,11 +84,7 @@
 @use 'pages/auth';
 @use 'pages/notifications';
 @use 'pages/contact';
-@use 'pages/story';
 @use 'pages/tool-new';
-@use 'pages/tool-hex';
-@use 'pages/tool-cattca';
-@use 'pages/cattca-reader';
 @use 'pages/tool-geometry';
 @use 'pages/clipboard';
 @use 'pages/image-hosting';
@@ -138,34 +111,14 @@
 @use 'pages/admin/broadcast';
 @use 'pages/admin/oauth-admin';
 @use 'pages/audit-logs';
-@use 'pages/fish';
-@use 'pages/fish-market';
-@use 'pages/fish-pay';
-@use 'pages/fish-api';
-@use 'pages/fish-trade';
-@use 'pages/fish-trade-stats';
-@use 'pages/checkin';
-@use 'pages/daily-quote';
 @use 'pages/chat';
 // 知识库（/kb）—— 本站新增模块。选择器全部以 .kb- 开头，不写元素选择器、
 // 不改既有组件类，所以它不参与上面那份顺序清单里的任何一条同权竞争。
 @use 'pages/kb';
 @use 'pages/error';
 
-// 滑块人机验证演示页（/captcha-demo）—— 沙盒，接进签到前后都可整体删除
-@use 'pages/captcha-demo';
-
 // 格式转换器（/tool/convert）
 @use 'pages/tool-convert';
-
-// 开发者工具合集（/tool/dev）—— 外壳与共享原语，外加四个家族分片。
-// 分片按工具家族拆开，避免几十个工具的样式挤在一个文件里互相误伤（同 _craft-* 的做法）。
-@use 'pages/tool-dev';
-@use 'pages/tool-dev-data';
-@use 'pages/tool-dev-code';
-@use 'pages/tool-dev-time';
-@use 'pages/tool-dev-net';
-@use 'pages/game/quandi';
 
 // 数据字段的字体放在页面规则之后，覆盖控件原有的字体继承声明。
 @use 'utilities/numeric';

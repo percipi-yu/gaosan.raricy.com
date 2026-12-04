@@ -25,7 +25,6 @@ import { logAdminActionTx } from './admin-user-service';
 import { sendNotification } from './notification-service';
 import { validateContentForPublish } from './reactive/publish';
 import { rateLimit, RULES } from './rate-limit';
-import { frameUrlFor } from './frame-service';
 import type { KbSort } from './kb-sort';
 import { KB_CONTENT_MAX, KB_CONTENT_MIN, KB_PAGE_SIZE, KB_REASON_MAX, KB_SUMMARY_MAX, KB_TITLE_MAX } from './kb-limits';
 import {
@@ -118,7 +117,7 @@ export interface KbListItem {
   status: KbStatus;
   authorId: string;
   authorName: string;
-  /** 头像框地址（到期判定已在服务层做完，见 frame-service.ts）。 */
+  /** 头像框地址。已退役：恒为 null（字段保留，前端不再渲染）。 */
   authorFrameUrl: string | null;
   categoryId: number | null;
   categoryName: string | null;
@@ -176,8 +175,8 @@ function toListItem(row: ListRow): KbListItem {
       : 'pending',
     authorId: row.authorId,
     authorName: row.author.username,
-    // 装备两列换成**判定后**的 frameUrl：原始列不流到渲染层（同 blog-service）。
-    authorFrameUrl: frameUrlFor(row.author),
+    // 头像框已退役：恒为 null。
+    authorFrameUrl: null,
     categoryId: row.categoryId,
     categoryName: row.category
       ? row.category.parent

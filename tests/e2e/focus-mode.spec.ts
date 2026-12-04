@@ -29,8 +29,6 @@ async function setFocus(page: import('@playwright/test').Page, on: boolean) {
     data: {
       enabled: on,
       blockLobby: true,
-      blockGames: true,
-      blockFishTrade: true,
       hiddenCategoryIds: null,
     },
   });

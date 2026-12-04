@@ -50,7 +50,7 @@
 之外，**本文所有接口都要带上会话 cookie**：
 
 ```http
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 登录换 cookie（30 天，`HttpOnly`、`SameSite=Lax`）见 `docs/bot/chat-bot.md` §3。
@@ -71,7 +71,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 GET /api/users/me
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 ```json
@@ -105,7 +105,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 PATCH /api/users/me
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "bio": "这是一个机器人", "notifyLike": false, "focusMode": true }
@@ -120,12 +120,10 @@ Content-Type: application/json
 | `notifyEdit` | boolean | 你的文章因管理操作被编辑时，要不要发通知 |
 | `notifyDelete` | boolean | 你的内容因管理操作被删除时，要不要发通知 |
 | `notifyAdmin` | boolean | 是否接收受此开关控制的站务通知，包括定向通知与管理操作回执；强制通知不受此开关影响 |
-| `showRecentBlogs` | boolean | 主页**默认布局**是否自动展示最近文章（尚未布置主页时的兜底） |
-| `showRecentComments` | boolean | 资料接口 `GET /api/users/:id` 是否返回最近评论（主页本身不展示评论） |
+| `showRecentBlogs` | boolean | 历史字段，仍可读写；个人主页已固定展示公开提问，不再由它控制布局 |
+| `showRecentComments` | boolean | 历史字段，仍可读写；控制资料接口 `GET /api/users/:id` 是否返回最近评论（主页本身不展示评论） |
 | `focusMode` | boolean | 专注模式总开关，见 §4 |
 | `focusBlockLobby` | boolean | 专注模式里是否屏蔽讨论大区（默认 `true`） |
-| `focusBlockGames` | boolean | 专注模式里是否屏蔽玩具区（默认 `true`） |
-| `focusBlockFishTrade` | boolean | 专注模式里是否屏蔽鱼干练手盘（默认 `true`） |
 | `focusHideCategories` | number[] \| null | 专注模式要屏蔽的博客栏目 id；`null` = 站长默认集合，`[]` = 一个都不屏蔽。**形状不对（非数组 / 含非正整数）整包 400 `请求体格式错误`**，不是静默忽略 |
 
 成功：
@@ -143,8 +141,6 @@ Content-Type: application/json
   "showRecentComments": true,
   "focusMode": true,
   "focusBlockLobby": true,
-  "focusBlockGames": true,
-  "focusBlockFishTrade": true,
   "focusHideCategories": null
 }
 ```
@@ -177,25 +173,23 @@ Content-Type: application/json
 
 ---
 
-## 4. 专注模式（可逐项配置）
+## 4. 专注模式（总开关 + 大区屏蔽 + 栏目隐藏）
 
-总开关是 `focusMode`。打开后是「我今天只想安静看东西」，但**屏蔽哪些东西可以逐项选**：
+总开关是 `focusMode`。打开后是「我今天只想安静看东西」，屏蔽范围分两层：
 
 | 子项 | 字段 | 屏蔽效果 |
 |------|------|----------|
 | 讨论大区 | `focusBlockLobby` | 大区对你不进未读、不推 SSE；私聊照常。（顶栏红点**本来就不计大区** —— 产品上已删掉大区入口，红点只认私聊未读） |
-| 玩具区 | `focusBlockGames` | `/game` 与游戏直达页换成设置提示，四个 `launch` 接口 403 |
-| 鱼干练手盘 | `focusBlockFishTrade` | 三页 403（`/fish/trade`、`/fish/trade/stats`、`/fish/trade/history`）、四个接口一律 403（含只读的 `quote` / `candles`）；鱼干商城与转账不受影响 |
 | 博客栏目 | `focusHideCategories` | 博客列表 / 侧栏 / 搜索隐藏所选栏目及其子栏目的文章 |
 
-三个布尔子项的默认值都是 `true`，`focusHideCategories` 默认 `null` ——
-**不配置时的行为与旧版完全一致**。子项只在总开关打开时生效（关着也保留你的选择）。
+`focusBlockLobby` 默认 `true`，`focusHideCategories` 默认 `null`。
+子项只在总开关打开时生效（关着也保留你的选择）。
 
 ### 4.1 读配置
 
 ```http
 GET /api/users/me/focus
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 ```json
@@ -204,9 +198,7 @@ Cookie: raricy_session=<JWT>
   "message": "ok",
   "settings": {
     "enabled": true,
-    "blockLobby": true,
-    "blockGames": false,
-    "blockFishTrade": true
+    "blockLobby": true
   },
   "categories": [
     { "id": 3, "name": "水区", "parentId": null, "isActive": true, "focusHidden": true }
@@ -218,7 +210,7 @@ Cookie: raricy_session=<JWT>
 
 | 字段 | 说明 |
 |------|------|
-| `settings` | 总开关与三个子项的**原值**（不与总开关做 AND） |
+| `settings` | 总开关与大区屏蔽的**原值**（不与总开关做 AND） |
 | `categories` | 可勾选的栏目：启用中的，加上**你已选中的停用栏目**（`isActive: false`） |
 | `selected` | 当前生效的屏蔽集合，**已展开子栏目**（选根 = 连同子栏目） |
 | `customized` | `false` = 未自定义，`selected` 是站长标记的默认集合；`true` = 按你的选择 |
@@ -227,34 +219,34 @@ Cookie: raricy_session=<JWT>
 
 ```http
 PATCH /api/users/me/focus
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
-{ "enabled": true, "blockGames": false, "hiddenCategoryIds": [3, 7] }
+{ "enabled": true, "blockLobby": true, "hiddenCategoryIds": [3, 7] }
 ```
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `enabled` | boolean | 总开关 |
-| `blockLobby` / `blockGames` / `blockFishTrade` | boolean | 三个子项 |
+| `blockLobby` | boolean | 是否屏蔽讨论大区 |
 | `hiddenCategoryIds` | number[] \| null | `null` = 恢复站长默认集合；`[]` = 一个都不屏蔽；数组 = 你的选择（服务端会再展开子栏目） |
 
 - 全部字段可选，只改传入的；**一个有效字段都没有 → `400`**。
 - 类型不对 / 数组里有非正整数 → `400`（不会静默忽略，避免「点了保存却没生效」）。
 - 返回体与 §4.1 的 GET 同形（含 `message: "专注模式设置已保存"`）。
-- 兼容：`PATCH /api/users/me` 仍接受 `focusMode` / 三个子项 / `focusHideCategories`（§3.2），
+- 兼容：`PATCH /api/users/me` 仍接受 `focusMode` / `focusBlockLobby` / `focusHideCategories`（§3.2），
   效果与这里一致 —— 新代码建议用本接口。
 
 ### 4.3 副作用
 
 > ⚠️ **改变大区可见性时会踢掉你已建立的讨论 SSE 连接**：总开关或 `blockLobby` 变化会
-> 踢一次（重连时按新值决定收不收大区广播）。只改玩具区 / 练手盘 / 博客栏目**不会**踢流。
+> 踢一次（重连时按新值决定收不收大区广播）。只改博客栏目**不会**踢流。
 > 机器人收到断连后**要重连**，而不是以为接口坏了。
 >
 > 📌 顶栏那条 SSE（§5.7）**不**被踢 —— 会话没废，铃铛照常收推送；红点值会另行推送。
 
 > 📌 网页端按**被屏蔽的项**分别整段不渲染对应入口（不是置灰）。频道列表接口仍返回
-> `disabled: true` 的大区行，练手盘 / 游戏接口照旧 403 —— 入口消失只是展示层，不是权限层。
+> `disabled: true` 的大区行 —— 入口消失只是展示层，不是权限层。
 
 ---
 
@@ -264,7 +256,7 @@ Content-Type: application/json
 
 ```http
 GET /api/notifications?page=1&unread_only=true
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 | 参数 | 说明 |
@@ -294,8 +286,8 @@ Cookie: raricy_session=<JWT>
 }
 ```
 
-> ⚠️ **`actor` 里没有「头像 URL」之外的图片字段**：`frameUrl` 是服务端按当前装备算出的
-> 头像框贴图地址（未装备 / 过期 / 素材缺失时为 `null`），不是「头像本身」；actor 已注销时为
+> ⚠️ **`actor` 里没有「头像 URL」之外的图片字段**：`frameUrl` 是历史字段，恒为 `null`
+> （字段保留，避免既有读口少一个键）；actor 已注销时为
 > `{ "id": null, "username": "system", "frameUrl": null }`。
 >
 > ⚠️ `object` 是**嵌套对象**（`{type, id}`），不是两个平铺字段。
@@ -308,7 +300,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 POST /api/notifications/<通知 id>/read
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 没有请求体。成功 `{ "code": 200, "message": "通知已标记为已读" }`；
@@ -391,7 +383,7 @@ GET /api/notifications/count
 
 ```http
 GET /api/notifications/stream
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Accept: text/event-stream
 ```
 
@@ -417,7 +409,7 @@ Accept: text/event-stream
 GET /api/users/u_xxx
 ```
 
-**刻意不设档** —— `/u/:id` 是匿名可达的公开主页（主页画报的二维码要把站外人引到那里）。
+**刻意不设档** —— `/u/:id` 是匿名可达的公开主页（个人主页链接会被贴到站外）。
 但**能读不等于什么都能读**，内容按查看者收敛：
 
 ```json
@@ -444,16 +436,13 @@ GET /api/users/u_xxx
 | 字段 | 谁能看到 |
 |------|----------|
 | `id` / `username` / `avatarPath` / `bio` / `createdAt` | **所有人**（含游客） |
-| `frameUrl` | 所有人；头像框贴图地址（`null` = 没戴框或已过期）。**已含到期判定**，别自己再算 |
-| `heroTone` | 所有人；个人主页身份条底色，合法 id（`blue` / `mint` / `apricot` / `violet` / `rose`）或 `null`（默认纸白）。公开外观字段，不是本人资料；库列名是 `profile_hero_tone` |
+| `frameUrl` | 所有人；历史字段，**恒为 `null`**（字段保留，避免既有读口少一个键） |
+| `heroTone` | 所有人；历史字段，**恒为 `null`**（字段保留，库列 `profile_hero_tone` 不删） |
 | `showRecentBlogs` / `showRecentComments` | 所有人（这是资料接口自己的字段） |
 | `role` | **仅本人或 core+**；否则是 `null` |
 | `recentBlogs` / `recentComments` | **仅本人或 core+**；否则是空数组 |
 
-> ⚠️ **主页页面与这份接口不是同一份数据**（2026-10 起）：`/u/:id` 由作者自己布置成
-> 积木墙（只挂本来就对外可读的文章 / 公开图 / 公开音频，另有文字、链接、统计块），
-> 没有对应的 JSON 接口。这份接口仍按旧口径返回最近文章与最近评论，供第三方展示资料
-> 卡片用 —— 别拿它推断主页页面上有什么。
+> 📌 **主页页面是固定的公开名片**（2026-12 起）：`/u/:id` 只展示头像、用户名、角色标识（按查看者档位）、简介、注册时间，以及本来就对外公开的提问列表；没有自行布置 / 主题 / 装饰编辑。这份接口仍按旧口径返回最近文章与最近评论，供第三方展示资料卡片用 —— 别拿它推断主页页面上有什么。
 
 > ⚠️ **`role: null` 不代表「这人是普通用户」—— 它代表「你没资格知道」。**
 > 别拿它当角色判断用。
@@ -491,7 +480,7 @@ GET /api/users/u_xxx
 
 ```http
 GET /api/users/u_xxx/ban-history
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 **需 core+**（不是站长专属）。未登录或非 core → `403 需要认证用户权限`
@@ -509,7 +498,7 @@ Cookie: raricy_session=<JWT>
   },
   "ban_history": [
     {
-      "id": 1, "user_id": "u_xxx", "admin_id": "u_admin", "admin_username": "raricy",
+      "id": 1, "user_id": "u_xxx", "admin_id": "u_admin", "admin_username": "gaosan",
       "banned_at": "…", "ban_until": "…", "reason": "刷屏",
       "is_lifted": false, "lifted_at": null, "lifted_by": null
     }
@@ -560,7 +549,7 @@ Content-Type: application/json
 
 ```http
 POST /api/auth/change-password
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "current_password": "…", "new_password": "…", "confirm_password": "…" }
@@ -576,8 +565,7 @@ Content-Type: application/json
 > 所有签发过的 cookie 一起作废，**包括你当前这条** —— 接口会顺手清掉你的 cookie）。
 > 机器人必须实现「改密后重新登录」，否则会一直撞 `401`。
 >
-> ⚠️ 改了密码，`docs/bot/fish-bot.md` 那套**凭据式**（body 里带 username/password）
-> 的调用也要同步更新 —— 那是同一份密码。
+> ⚠️ 改了密码后，任何用同一份密码换取会话的脚本或凭据都要同步更新。
 
 | 情形 | 返回 |
 |------|------|
@@ -596,7 +584,7 @@ Content-Type: application/json
 
 ```http
 POST /api/auth/logout
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 没有请求体。成功 `{ "code": 200, "message": "已退出登录" }`，并清掉会话 cookie。
@@ -664,14 +652,14 @@ Cookie: raricy_session=<JWT>
 ## 13. 最小可用流程
 
 ```js
-const BASE = 'https://raricy.com';
-const cookie = 'raricy_session=<JWT>';    // 登录见 chat-bot.md §3
+const BASE = 'https://gaosan.raricy.com';
+const cookie = 'gaosan_session=<JWT>';    // 登录见 chat-bot.md §3
 const H = { cookie, 'content-type': 'application/json' };
 
 // 1. 把自己的一份资料改好（只传要改的字段）
 const saved = await (await fetch(`${BASE}/api/users/me`, {
   method: 'PATCH', headers: H,
-  body: JSON.stringify({ bio: '这是一个机器人，由 @raricy 运行' }),
+  body: JSON.stringify({ bio: '这是一个机器人，由 @gaosan 运行' }),
 })).json();
 console.log(saved.code, saved.message, saved.bio);   // 回显里核对真的生效了
 

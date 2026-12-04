@@ -8,7 +8,7 @@
 //   · BlogDeleteDialog：Blog 软删 + 审计，唯一写者是 DELETE /api/blogs/:id
 //     （管理员删他人文章需填原因，见 admin-blog-service）。
 // 两者都只对 canManage/canEdit 渲染；取消回到「管理提问」目录（不是直接关闭），
-// 与壳层 FeedButton 的 overlay 编排一致。
+// 与壳层 BlogInteractions 的 overlay 编排一致。
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';

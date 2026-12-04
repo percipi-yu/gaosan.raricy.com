@@ -157,7 +157,6 @@ export type GroupId =
   | 'votes'
   | 'images'
   | 'invites'
-  | 'fish'
   | 'audit'
   | 'appeals'
   | 'oauth'
@@ -173,7 +172,6 @@ export const GROUP_LABELS: Record<GroupId, string> = {
   votes: '投票',
   images: '图床',
   invites: '邀请码',
-  fish: '小鱼干',
   audit: '审计日志',
   appeals: '申诉',
   oauth: 'OAuth 应用',

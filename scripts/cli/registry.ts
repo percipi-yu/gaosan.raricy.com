@@ -20,13 +20,10 @@ import { clipCommands } from './commands/clips';
 import { voteCommands } from './commands/votes';
 import { imageCommands } from './commands/images';
 import { inviteCommands } from './commands/invites';
-import { fishCommands } from './commands/fish';
 import { auditCommands } from './commands/audit';
 import { appealCommands } from './commands/appeals';
 import { statsCommands } from './commands/stats';
 import { oauthCommands } from './commands/oauth';
-import { frameCommands } from './commands/frames';
-import { bubbleCommands } from './commands/bubbles';
 
 export const COMMANDS: CommandSpec[] = [
   ...userCommands,
@@ -38,13 +35,10 @@ export const COMMANDS: CommandSpec[] = [
   ...voteCommands,
   ...imageCommands,
   ...inviteCommands,
-  ...fishCommands,
   ...auditCommands,
   ...appealCommands,
   ...statsCommands,
   ...oauthCommands,
-  ...frameCommands,
-  ...bubbleCommands,
 ];
 
 /**
@@ -61,16 +55,9 @@ export const LEGACY_COMMANDS: string[] = [
   'demote-core',
   'promote-owner',
   'demote-owner',
-  'fish grant',
-  'fish deduct',
-  'fish balance',
-  // 'fish sync-retry' 已随账户微服务一起撤销（账户搬进站内后不再有「本地已提交、
-  // 远端没落地」的行可重放）。这是**刻意**去掉的一条，不是重构中弄丢了 ——
-  // 上面那条纪律说的就是这种情况。'fish pending' 同理（它从来不在历史名单里）。
-  'fish credential-list',
-  'fish credential-revoke',
-  'fish webhooks',
-  'fish webhook-retry',
+  // 鱼干相关命令已随鱼干体系整体退役（`fish grant` / `deduct` / `balance` /
+  // credential-* / webhooks / webhook-retry 全部下线，代码删除）。这是**刻意**
+  // 去掉的一组，不是重构中弄丢了 —— 上面那条纪律说的就是这种情况。
   'oauth create-app',
   'oauth list-apps',
   'oauth disable-app',

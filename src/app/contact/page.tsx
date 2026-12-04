@@ -35,7 +35,7 @@ export default function ContactPage() {
           </div>
           <a
             className="contact-row__action"
-            href="https://github.com/percipi-yu/gaosan.raricy.com"
+            href="https://github.com/raricycms/gaosan.raricy.com"
             target="_blank"
             rel="noreferrer"
           >

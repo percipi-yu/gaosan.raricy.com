@@ -126,14 +126,12 @@ export const userCommands: CommandSpec[] = [
           archivedAt: true,
           archiveReason: true,
           archivedBy: true,
-          driedFish: true,
           _count: { select: { blogs: true, comments: true } },
         },
       });
       if (!user) throw new CliError(`错误：用户 ${username} 不存在`);
 
       const { isCurrentlyBanned } = await import('../../../src/lib/auth');
-      const { unitsToFish } = await import('../../../src/lib/fish-units');
       const banned = isCurrentlyBanned(user);
       // banUntil 为 null 而 isBanned=true 是历史数据（正常路径 banUser 一定写到期时间）；
       // ymdhms(null) 会打印成「禁言中（至 null）」，这里如实说「无到期」。
@@ -155,7 +153,6 @@ export const userCommands: CommandSpec[] = [
         ['归档原因', user.archiveReason],
         ['归档操作人 ID', user.archivedBy],
         ['禁言原因', user.banReason],
-        ['鱼干余额', unitsToFish(user.driedFish)],
         ['文章数', user._count.blogs],
         ['评论数', user._count.comments],
         ['注册时间', ymdhms(user.createdAt)],
@@ -165,7 +162,7 @@ export const userCommands: CommandSpec[] = [
 
       return {
         lines,
-        json: { ...user, driedFish: unitsToFish(user.driedFish), currentlyBanned: banned },
+        json: { ...user, currentlyBanned: banned },
       };
     },
   },
@@ -473,7 +470,7 @@ export const userCommands: CommandSpec[] = [
         email: ctx.args.email ? String(ctx.args.email) : null,
         reason: ctx.args.reason ? String(ctx.args.reason) : null,
       });
-      // 意外故障用 exit 2（与 fish grant/deduct 的既有语义一致）——
+      // 意外故障用 exit 2（与其它写命令的既有语义一致）——
       // 建号与网页注册共用内核，用户行在一个事务里写入，任何异常整体回滚、不留半截用户。
       // 503 是这条路径上通用的故障兜底码，与已撤销的账户服务无关。
       if (!r.ok) throw new CliError(`错误：${r.message}`, r.code === 503 ? 2 : 1);

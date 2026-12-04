@@ -26,7 +26,7 @@ const YES_ALIASES = ['--yes', '-y'];
 /**
  * 取命令的展示用主 flag 名（长的那个），错误信息里用它。
  *
- * 纯位置参数（`fish grant` 的 amount、`appeal decide` 的 id）**没有 flags 数组**，
+ * 纯位置参数（`user archive` 的 reason、`appeal decide` 的 id）**没有 flags 数组**，
  * 退回 `<name>` 而不是 undefined —— 否则报错会变成
  * 「错误：undefined 需要一个整数，收到 abc」，等于没说清是哪个参数。
  */

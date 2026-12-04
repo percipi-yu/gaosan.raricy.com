@@ -144,7 +144,6 @@ export default function UserPicker({
                   >
                     <Avatar
                       userId={u.id}
-                      frameUrl={u.frame_url}
                       // 名字就在右边，头像图是装饰（与 Avatar 那一处「屏读器再念一遍
                       // 是噪音」的口径一致）
                       alt=""

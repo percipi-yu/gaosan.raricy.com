@@ -8,7 +8,7 @@
 @use '../abstracts/variables' as v;
 @use '../abstracts/mixins' as m;
 
-/* ── 详情页的收藏按钮（参照 .like-btn / .fish-btn 的 pill 形态）─────────────
+/* ── 详情页的收藏按钮（参照 .like-btn 的 pill 形态）─────────────
  * ⚠️ 星标**未收藏时不亮**：走 .icon 的 `background-color: currentColor`（与心形 /
  * 小鱼同一个机制）—— 未收藏时跟着文字是灰的，hover 或已收藏的停手态用浅底黄星。
  * 已收藏时悬停与按下都用黄色实底白星。三颗按钮的状态样式共用 _blog.scss。

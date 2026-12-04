@@ -9,7 +9,6 @@ import BlogTimestamps from '@/app/components/BlogTimestamps';
 import { COOKIE_NAME } from '@/lib/blog-sort-pref';
 import { listBlogs, getBlogDirectorySummary, parseSortParam, ALL_SEARCH_FIELDS } from '@/lib/blog-service';
 import { BLOG_SCOPES, parseBlogScope } from '@/lib/blog-directory';
-import { frameUrlFor } from '@/lib/frame-service';
 // 客户端与服务端共用同一份短标记文案（零依赖模块）—— 不在 JSX 里写死档名。
 import { VISIBILITY_BADGE } from '@/lib/blog-visibility';
 import { prisma } from '@/lib/db';
@@ -195,7 +194,7 @@ export default async function BlogListPage({
       <div className="container">
         <div className="blog-layout blog-directory">
           <BlogPersonalSidebar
-            user={{ id: viewer.id, username: viewer.username, frameUrl: frameUrlFor(viewer) }}
+            user={{ id: viewer.id, username: viewer.username }}
             summary={await summary}
             scope={scope}
           />
@@ -298,7 +297,6 @@ async function BlogListSection({
                   >
                     <Avatar
                       userId={b.authorId}
-                      frameUrl={b.author?.frameUrl}
                       alt={b.author?.username ?? ''}
                     />
                     <span>{b.author?.username}</span>

@@ -10,7 +10,7 @@
 // 了（可见性字段真的能落库），比往库里塞行更接近真实。
 //
 // 【断言「不存在」才是这里的价值】访客视图的正确性主要不在于「显示了什么」，而在于
-// **没显示什么**：评论区、点赞/投喂/收藏/编辑入口、三个计数数字，一个都不该出现。
+// **没显示什么**：评论区、点赞/收藏/编辑入口、两个计数数字，一个都不该出现。
 // 这类断言必须在真浏览器里做 —— 单测渲染不出来。
 
 import { test, expect } from '@playwright/test';
@@ -98,8 +98,8 @@ test.describe('文章对外可见性', () => {
     await expect(page.getByText(BODY_MARKER)).toBeVisible({ timeout: 10_000 });
 
     // ── 反向断言：访客视图不该有的东西 ──
-    // 点赞 / 投喂 / 收藏 / 编辑 / 管理入口，以及三个计数数字，全挂在 FeedButton 上
-    await expect(page.locator('#read-controls'), '访客不该看到点赞/投喂/管理入口').toHaveCount(0);
+    // 点赞 / 收藏 / 编辑 / 管理入口，以及计数数字，全挂在 BlogInteractions 上
+    await expect(page.locator('#read-controls'), '访客不该看到点赞/管理入口').toHaveCount(0);
     await expect(page.locator('#comment-section'), '访客不该看到评论区').toHaveCount(0);
     await expect(page.locator('#comment-form'), '访客不该看到评论输入框').toHaveCount(0);
   });

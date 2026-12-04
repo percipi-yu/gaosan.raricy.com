@@ -17,7 +17,7 @@ import { performance } from 'node:perf_hooks';
 
 const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
-const dir=fs.mkdtempSync(path.join(os.tmpdir(),'raricy-public-search-'));
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gaosan-public-search-'));
 const file=path.join(dir,'benchmark.db');
 process.env.DATABASE_URL = 'file:' + file.replace(/\\/g, '/');
 const { searchTerms, searchPublicBlogIds, PUBLIC_SEARCH_VERSION } = await import('../src/lib/public-blog-search');

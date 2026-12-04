@@ -40,7 +40,6 @@ export default function ChatGenerationItem({
       <Avatar
         userId={generation.author.id}
         src={generation.author.avatar_url}
-        frameUrl={generation.author.frame_url}
         alt={generation.author.username}
         loading="lazy"
         className="chat-msg__avatar"
@@ -57,7 +56,7 @@ export default function ChatGenerationItem({
           <span className="chat-msg__time chat-msg__time--generating">正在生成…</span>
         </div>
         <div className="chat-msg__own-blocks">
-          <ChatBubble bubbleKey={generation.author.bubble_key}>
+          <ChatBubble>
             {generation.source.trim() ? (
               <ChatRmdMessage
                 messageKey={`gen:${generation.generationId}`}

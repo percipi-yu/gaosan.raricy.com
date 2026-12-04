@@ -1,20 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeBlog, makeCategory, makeUser, prisma, resetDb } from '../helpers/db';
 import { getBlogDirectorySummary, listBlogs } from '@/lib/blog-service';
-import { fishToUnits } from '@/lib/fish-units';
 import { nowForDb } from '@/lib/db-time';
 
 beforeEach(resetDb);
 
 describe('博客目录个人范围', () => {
-  it('点赞排除已撤销记录，投喂排除零额记录，所有范围排除软删文章且按本人取数', async () => {
+  it('点赞排除已撤销记录，所有范围排除软删文章且按本人取数', async () => {
     const me = await makeUser();
     const other = await makeUser();
     const own = await makeBlog({ authorId: me.id });
     const liked = await makeBlog({ authorId: other.id });
     const removedLike = await makeBlog({ authorId: other.id });
-    const fed = await makeBlog({ authorId: other.id });
-    const zeroFeed = await makeBlog({ authorId: other.id });
     const ignored = await makeBlog({ authorId: me.id, ignore: true });
     await prisma.blogLike.createMany({ data: [
       { userId: me.id, blogId: liked.id },
@@ -22,13 +19,7 @@ describe('博客目录个人范围', () => {
       { userId: me.id, blogId: ignored.id },
       { userId: other.id, blogId: own.id },
     ] });
-    await prisma.blogFeed.createMany({ data: [
-      { userId: me.id, blogId: fed.id, amount: fishToUnits(2) },
-      { userId: me.id, blogId: zeroFeed.id, amount: 0 },
-      { userId: me.id, blogId: ignored.id, amount: fishToUnits(1) },
-      { userId: other.id, blogId: own.id, amount: fishToUnits(1) },
-    ] });
-    for (const [kind, expected] of [['mine', own], ['liked', liked], ['fed', fed]] as const) {
+    for (const [kind, expected] of [['mine', own], ['liked', liked]] as const) {
       const result = await listBlogs({ viewerRole: 'owner', personalScope: { kind, userId: me.id } });
       expect(result.blogs.map((blog) => blog.id)).toEqual([expected.id]);
       expect(result.total).toBe(1);
@@ -58,16 +49,15 @@ describe('博客目录个人范围', () => {
     const excluded = await makeCategory({ excludeFromAll: true });
     const hidden = await makeCategory({ focusHidden: true });
     const own = await makeBlog({ authorId: me.id, categoryId: excluded.id });
-    await prisma.blog.update({ where: { id: own.id }, data: { likesCount: 7, commentsCount: 9, fishCount: 3 } });
+    await prisma.blog.update({ where: { id: own.id }, data: { likesCount: 7, commentsCount: 9 } });
     await makeBlog({ authorId: me.id, categoryId: hidden.id });
     const ignored = await makeBlog({ authorId: me.id, ignore: true });
-    await prisma.blog.update({ where: { id: ignored.id }, data: { likesCount: 100, commentsCount: 100, fishCount: 100 } });
+    await prisma.blog.update({ where: { id: ignored.id }, data: { likesCount: 100, commentsCount: 100 } });
     await prisma.blogLike.create({ data: { blogId: own.id, userId: me.id } });
-    await prisma.blogFeed.create({ data: { blogId: own.id, userId: me.id, amount: fishToUnits(1) } });
     await prisma.blogComment.create({ data: { id: 'focus-comment', blogId: own.id, authorId: me.id, content: '评论' } });
     const summary = await getBlogDirectorySummary(me.id, [hidden.id], 'owner');
-    expect(summary).toEqual({ counts: { all: 0, mine: 1, liked: 1, commented: 1, fed: 1 }, likesReceived: 7, commentsReceived: 9, fishReceived: 3 });
-    for (const kind of ['mine', 'liked', 'commented', 'fed'] as const) {
+    expect(summary).toEqual({ counts: { all: 0, mine: 1, liked: 1, commented: 1 }, likesReceived: 7, commentsReceived: 9 });
+    for (const kind of ['mine', 'liked', 'commented'] as const) {
       expect((await listBlogs({ viewerRole: 'owner', focusHiddenCategoryIds: [hidden.id], personalScope: { kind, userId: me.id } })).total).toBe(summary.counts[kind]);
     }
     expect((await listBlogs({ viewerRole: 'owner', focusHiddenCategoryIds: [hidden.id] })).total).toBe(summary.counts.all);

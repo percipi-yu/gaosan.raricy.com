@@ -74,7 +74,7 @@ interface CommentAttachmentBlog {
 
 interface CommentNode {
   id: string;
-  // 手抄服务端 CommentBaseDTO.author 的形状（见 FeedButton 里那段说明）
+  // 手抄服务端 CommentBaseDTO.author 的形状（见 BlogInteractions 里那段说明）
   author: {
     id: string | null;
     username: string | null;
@@ -692,7 +692,6 @@ function CommentItem({
     <Avatar
       src={node.author.avatar_url}
       userId={node.author.id}
-      frameUrl={node.author.frame_url}
       alt={authorName}
       imgClassName="comment-author-avatar"
     />
