@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test';
 import { SEED_BLOG, SEED_USERS } from './seed';
 import { loginViaApi } from './helpers';
 
-const ENDPOINTS = ['likers', 'feeders'] as const;
+const ENDPOINTS = ['likers'] as const;
 
 for (const ep of ENDPOINTS) {
   test(`/api/blogs/:id/${ep} 作者本人 → 200（路由存在，不是 404）`, async ({ page }) => {
@@ -52,3 +52,10 @@ for (const ep of ENDPOINTS) {
   });
 
 }
+
+// 投喂者列表随鱼干一起退役（中间件 410）；保留这一段钉住「退役后不再可达」。
+test('/api/blogs/:id/feeders 已随鱼干退役 → 410', async ({ page }) => {
+  await loginViaApi(page, SEED_USERS.core.username);
+  const res = await page.request.get(`/api/blogs/${SEED_BLOG.id}/feeders`);
+  expect(res.status()).toBe(410);
+});

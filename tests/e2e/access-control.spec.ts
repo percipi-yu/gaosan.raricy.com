@@ -11,12 +11,9 @@ import { SEED_USERS, SEED_BLOG } from './seed';
 import { loginViaApi } from './helpers';
 
 test.describe('未登录访问受控页面', () => {
-  test('/checkin 跳转登录页，并带上回跳地址', async ({ page }) => {
-    await page.goto('/checkin');
-    // 带 ?next= 才能在登录后回到这里。
-    // Next 侧一度只跳 '/login'、登录后一律回首页 —— 那是行为回归。
-    await expect(page).toHaveURL('/login?next=%2Fcheckin');
-    await expect(page.locator('#loginForm')).toBeVisible();
+  test('退役的 /checkin 返回 410（不再跳登录页）', async ({ page }) => {
+    const res = await page.goto('/checkin');
+    expect(res?.status(), '签到已退役，闸门在中间件').toBe(410);
   });
 
   test('/admin 跳转登录页，并带上回跳地址', async ({ page }) => {
@@ -72,11 +69,11 @@ test.describe('角色门控', () => {
     );
   });
 
-  test('普通用户（role=user）访问 /checkin 得到 403（签到是鱼干的赚取渠道，core+ 档）', async ({ page }) => {
+  test('普通用户（role=user）访问 /clipboard 得到 403（core+ 档）', async ({ page }) => {
     await loginViaApi(page, SEED_USERS.plain.username);
 
-    const res = await page.goto('/checkin');
-    expect(res?.status(), '签到给未认证账号开了自助领鱼干的口子').toBe(403);
+    const res = await page.goto('/clipboard');
+    expect(res?.status(), '剪贴板是 core+ 档，普通用户不该进').toBe(403);
     await expect(page.locator('.rainbow-error__code')).toHaveText('403');
   });
 
@@ -194,15 +191,13 @@ test.describe('核心用户门槛（接口层）', () => {
   //
   // 【只留 route 层没覆盖的】点赞 / 投喂 / 评论点赞等博客域 handler 的三连
   // （匿名 401 / 非 core 403 / core 放行）已由 tests/route/blog-auth.test.ts:146,148,150
-  // 逐条钉住；投票在 tests/route/vote-auth.test.ts:123-124；签到状态的角色闸在
-  // checkin.spec.ts:192（同一个文件里另有发鱼不变量）。这些在 route 层跑得更快、
+  // 逐条钉住；投票在 tests/route/vote-auth.test.ts:123-124。签到接口已随功能退役
+  // （中间件 410），不再有角色闸可测。这些在 route 层跑得更快、
   // 还能断言文案，e2e 里不再复述。留下来的是**没有 route 用例**的三个读/写口：
   // 剪贴板列表、建剪贴板、图床列表 —— 删掉它们，"页面挡了、接口没挡" 这个漏洞形状
   // 就只剩页面那一半的覆盖。
   //
-  // ⚠️ 不碰种子账号的余额：签到写接口（POST /api/checkin）刻意不在此列 —— core 那一轮
-  //    会真的发鱼、改掉种子账号的余额并把别的用例绊倒；它的角色闸与发鱼不变量在
-  //    checkin.spec.ts:192 里用临时注册的账号验（那里也不碰种子）。
+  // ⚠️ 退役的签到写接口（POST /api/checkin）已由中间件统一 410，不在此列。
   const CASES: Array<{ name: string; method: 'GET' | 'POST'; path: string; body?: object }> = [
     { name: '剪贴板列表', method: 'GET', path: '/api/clipboard' },
     { name: '建剪贴板', method: 'POST', path: '/api/clipboard', body: { title: 't', content: 'c', publicity: true } },
@@ -254,11 +249,14 @@ test.describe('核心用户门槛（接口层）', () => {
 // 这一组用例把两半都钉住，免得下次又有人「顺手对齐」把它藏回去。
 // ─────────────────────────────────────────────────────────────────────────────
 test.describe('入口保留：非核心用户看得到讨论入口，但进不去', () => {
-  test('匿名访客：顶栏保留讨论，首页使用玩具卡', async ({ page }) => {
+  test('匿名访客：顶栏保留讨论，玩具区已退役（首页无卡片、URL 410）', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.site-nav a[href="/chat"]')).toHaveCount(1);
-    await expect(page.locator('.home-grid a[href="/game"]')).toBeVisible();
+    await expect(page.locator('.home-grid a[href="/game"]')).toHaveCount(0);
     await expect(page.locator('.home-grid a[href="/chat"]')).toHaveCount(0);
+
+    const res = await page.goto('/game');
+    expect(res?.status(), '玩具区已退役：页面统一 410').toBe(410);
   });
 
   test('普通用户（role=user）：入口在，/chat 原地 403', async ({ page }) => {

@@ -24,8 +24,7 @@ export default function Footer({ children }: { children?: ReactNode }) {
               </Link>
               <span style={{ margin: '0 0.5rem', color: 'var(--color-text-tertiary)' }}>|</span>
               {/* 【文档入口在底栏，不在顶栏】文档是「想查的时候才找」的东西，不该占主线
-                  导航的一格。内容来自 `content/site-docs/*.md`（见 src/lib/site-docs.ts），
-                  现在还没有正文，页面是空态。 */}
+                  导航的一格。内容来自 `content/site-docs/*.md`（见 src/lib/site-docs.ts）。 */}
               <Link href="/docs" style={{ color: 'var(--color-text-secondary)', textDecoration: 'none' }}>
                 文档
               </Link>

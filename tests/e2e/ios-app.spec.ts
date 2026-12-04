@@ -1,10 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// ios-app.spec.ts —— iOS Safari「添加到主屏幕」的三件行为事实
+// ios-app.spec.ts —— iOS Safari「添加到主屏幕」的两件行为事实
 //
 // 只保留「源码里看着对、只有真浏览器才说得清」且不是外观的部分：
 //   1. 根文档带 manifest + Apple 主屏元数据，声明的图标**真的取得回来**；
-//   2. standalone（已从主屏图标打开）时安装引导隐藏；
-//   3. 文章页「返回上页」在没有上一页时落到站内列表，而不是变成死键。
+//   2. 文章页「返回上页」在没有上一页时落到站内列表，而不是变成死键。
+// 设置页的安装引导卡片已随设置页精简移除，对应用例删除。
 //
 // 触屏字段字号、theme-color 具体色值、安全区让位的像素几何属于外观，
 // 按仓库纪律退出 e2e —— 由受影响页面与真机的实际检查负责。
@@ -62,44 +62,6 @@ test('根文档：manifest、Apple 主屏元数据与图标都齐', async ({ pag
   expect(vp, 'viewport 不能锁死最大缩放（maximum-scale=1）').not.toMatch(
     /maximum-scale\s*=\s*1(\.0)?\b/i
   );
-});
-
-test('standalone 下不渲染「添加到主屏幕」引导', async ({ page }) => {
-  await loginViaApi(page, SEED_USERS.core.username);
-  await page.goto('/settings');
-
-  // 普通窗口必须显示引导，独立窗口必须隐藏；缺失本身也是回归。
-  const heading = page.getByRole('heading', { name: '添加到主屏幕' });
-  await expect(heading).toBeVisible();
-
-  // 模拟 iOS standalone：navigator.standalone 与 display-mode 两条判据都置真
-  // （组件两条取并集，见 AddToHomeScreenGuide 的 detectStandalone）。
-  await page.addInitScript(() => {
-    try {
-      Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
-    } catch {
-      // 定义不上也不要紧：下面那条 display-mode 判据是并集的另一支。
-    }
-    const orig = window.matchMedia.bind(window);
-    window.matchMedia = ((q: string) => {
-      if (/display-mode:\s*standalone/.test(q)) {
-        return {
-          matches: true,
-          media: q,
-          onchange: null,
-          addListener: () => {},
-          removeListener: () => {},
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          dispatchEvent: () => false,
-        } as unknown as MediaQueryList;
-      }
-      return orig(q);
-    }) as typeof window.matchMedia;
-  });
-  await page.reload();
-
-  await expect(heading, 'standalone 下不该再提示「添加到主屏幕」').toHaveCount(0);
 });
 
 test('返回上页：有上一页原样返回，没有则落回站内列表', async ({ page }) => {

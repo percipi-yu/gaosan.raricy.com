@@ -15,19 +15,30 @@
 // 断了就等于整块功能只剩手敲 URL 能到。
 
 import { test, expect } from '@playwright/test';
-import { DOC_ENTRIES, DOC_GROUPS, GUIDE_CANONICAL_ROUTES, docHref } from '../../src/lib/docs-catalog';
+import { DOC_ENTRIES, GUIDE_CANONICAL_ROUTES, docHref } from '../../src/lib/docs-catalog';
+import { listSiteDocs } from '../../src/lib/site-docs';
+import { isRetiredDocSlug } from '../../src/lib/retired-features';
 
 /** 拿一份中文 slug 的文档与一份 ASCII slug 的文档 —— 两条 URL 路径都要走到。 */
-const ZH = DOC_ENTRIES.find((e) => /[一-龥]/.test(e.slug))!;
-const ASCII = DOC_ENTRIES.find((e) => !/[一-龥]/.test(e.slug) && !GUIDE_CANONICAL_ROUTES[e.slug])!;
+const ZH = DOC_ENTRIES.find(
+  (e) => /[一-龥]/.test(e.slug) && !GUIDE_CANONICAL_ROUTES[e.slug] && !isRetiredDocSlug(e.slug)
+)!;
+const ASCII = DOC_ENTRIES.find(
+  (e) =>
+    !/[一-龥]/.test(e.slug) &&
+    !GUIDE_CANONICAL_ROUTES[e.slug] &&
+    !isRetiredDocSlug(e.slug)
+)!;
 
-test('索引页列出全部登记文档，并按受众与用途分组', async ({ page }) => {
+test('索引页列出全部站点文档（开发者文档不再进索引）', async ({ page }) => {
   await page.goto('/docs');
 
-  await expect(page.locator('.docs-item')).toHaveCount(DOC_ENTRIES.length);
-  await expect(page.locator('.docs-group')).toHaveCount(DOC_GROUPS.length);
-  for (const group of DOC_GROUPS) {
-    await expect(page.locator('.docs-group__title', { hasText: group.title })).toHaveCount(1);
+  const siteDocs = listSiteDocs();
+  await expect(page.locator('.docs-item')).toHaveCount(siteDocs.length);
+  // 不再渲染开发者文档的「受众分组」。
+  await expect(page.locator('.docs-group')).toHaveCount(0);
+  for (const doc of siteDocs) {
+    await expect(page.locator('.docs-item__title', { hasText: doc.title })).toHaveCount(1);
   }
 });
 
@@ -98,7 +109,7 @@ test('指向源码的相对链接改写成仓库地址，且来源行给出仓�
 
   const repoLink = page.locator('.docs-content a', { hasText: 'src/app/layout.tsx' }).first();
   expect(await repoLink.getAttribute('href')).toBe(
-    'https://github.com/raricycms/raricy.com/blob/main/src/app/layout.tsx'
+    'https://github.com/percipi-yu/gaosan.raricy.com/blob/main/src/app/layout.tsx'
   );
 
   await expect(page.locator('.docs-source code')).toHaveText('docs/frontend-styles.md');

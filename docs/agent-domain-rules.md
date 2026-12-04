@@ -473,19 +473,24 @@ public / link，获赞只累加这些文章，签到为累计天数）。**签�
   都在**同一个事务**里写日志。分开写会得到「档位改了但没账」，而那只能靠人工比对发现。
   `updateBlog` 的 `actorId` 是**必传**的 —— 新增加可见性写路径时别忘了。（`public` 不可逆，
   这是它唯一的账。）
-- ⚠️ **别往 `/api/spider/*` 加可见性过滤**：它是 **core+ 网关下的只读命名空间**，机器人能调
-  是因为机器人手里就是一个 core+ 账号 —— 它没有绕过任何东西，`internal` 本来就该被 core+ 读到。
-  而且 `/api/spider/favorites/:id` 同时是**我们自家前端**的数据源（`[@六位]` 卡片）。
-- **不给 `listBlogs` 加可见性过滤**（它是**站内**列表，调用方都是 core+）。对外列表
-  **已经另起了入口**（`listPublicBlogs`）—— 已有一条钉现状的用例，谁加了过滤会当场红。
+- ⚠️ **`/api/spider/*` 的读口必须按查看者过滤可见性**：它是 core+ 网关下的只读命名空间，
+  但「能进这个命名空间」不等于「能读每一篇」。评论 / 博客的读口一律把
+  `{ id, role }` 传给 spider-service，由它按 `readableVisibilities` 与作者身份过滤；
+  `link` 档在 spider 只放行作者本人 —— 这条接口没有「手里有没有那串 URL」的上下文，
+  整档放出去等于把所有凭链接可读的文章交给任意 core+。
+  另：`/api/spider/favorites/:id` 同时是**我们自家前端**的数据源（`[@六位]` 卡片）。
+- **`listBlogs` 按 `viewerRole` 过滤可见性**（`readableVisibilities`）。它是**站内**列表，
+  但站内也有核心用户：调用方不传角色时会退化成游客，把 `core` / `volunteer` 档整批漏掉。
+  对外列表另走 `listPublicBlogs`（只 public），两条路别合并。
 - **对外正文仅经公开索引检索**（`public-blog-search.ts`）：不往匿名查询添加原始正文
   LIKE。FTS 候选、计数、分页与片段都受当前 public 白名单约束。原文、`syntax_version`、可见性与软删除
   改动先由 SQL 触发器撤旧索引，服务写入后重建；历史数据的索引回填与修复使用 `npm run search:rebuild`，
   不把正文编译或索引回填绑回 SQL 迁移入口。
   索引不完整时明确降级为元数据查询，绝不索引引用资源、隐藏数据或失败的 Reactive 源码。
-- 词汇（三档的名字 / 白名单 / 解析 / **文案表**）住在 `src/lib/blog-visibility.ts`，
-  那是个**零依赖**模块：发文表单与文章卡片都是客户端组件，而 `blog-service` 拖着 prisma
-  进不了客户端包。文案表都是 `Record<BlogVisibility, string>`，加第四档时 tsc 会因缺键报错。
+- 词汇（四档的名字 / 白名单 / 解析 / **文案表**）住在 `src/lib/visibility.ts`，
+  `src/lib/blog-visibility.ts` 是文章域的薄适配层（保留旧导出名）。两处都是**零依赖**模块：
+  发文表单与文章卡片都是客户端组件，而 `blog-service` 拖着 prisma 进不了客户端包。
+  文案表都是穷尽 `Record`，加档时 tsc 会因缺键报错。
 - **访客的「博客」入口按档位分流**（core+ → `/blog`，其余 → `/explore`）。这**不违反**
   本文「跨模块边界」中的「入口不跟着藏」—— 那条反对的是「因档位不够就把入口藏掉」；这里入口照旧对所有人
   渲染。**别把它「统一」回 `/blog`**，那等于让访客点进一张登录页。

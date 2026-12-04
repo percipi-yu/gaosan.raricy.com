@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { loginViaApi, registerFreshUser, uniqueTag } from './helpers';
-import { SEED_PASSWORD, SEED_USERS, SEED_BLOG } from './seed';
+import { SEED_PASSWORD, SEED_USERS } from './seed';
 
 test('自助改密立即关闭旧讨论/顶栏流，旧 cookie 失效且收不到后续私聊', async ({ page, browser, baseURL }) => {
   await loginViaApi(page, SEED_USERS.core.username);
@@ -35,7 +35,7 @@ test('自助改密立即关闭旧讨论/顶栏流，旧 cookie 失效且收不�
     const result = await page.request.post('/api/auth/change-password', { data: { current_password: SEED_PASSWORD, new_password: newPassword, confirm_password: newPassword } });
     expect(result.status()).toBe(200);
     changed = true;
-    expect((await fetch(new URL('/api/checkin', baseURL), { headers: { cookie } })).status).toBe(401);
+    expect((await fetch(new URL('/api/blogs', baseURL), { headers: { cookie } })).status).toBe(401);
     const marker = `after-password-change-${uniqueTag()}`;
     expect((await speaker.request.post(`/api/chat/channels/${channelId}/messages`, { data: { content: marker } })).status()).toBe(200);
     for (const text of await Promise.all(streams.map((stream) => stream.done))) expect(text).not.toContain(marker);
@@ -47,16 +47,6 @@ test('自助改密立即关闭旧讨论/顶栏流，旧 cookie 失效且收不�
     }
     await other.close();
   }
-});
-
-test('作者不能自投喂，页面保留计数并禁用按钮，接口同样拒绝', async ({ page }) => {
-  await loginViaApi(page, SEED_USERS.core.username);
-  await page.goto(`/blog/${SEED_BLOG.id}`);
-  await expect(page.locator('#feed-fish-btn')).toBeDisabled();
-  const response = await page.request.post(`/api/blogs/${SEED_BLOG.id}/feed`, { data: { amount: 5 } });
-  expect(response.status()).toBe(400);
-  const feeders = await page.request.get(`/api/blogs/${SEED_BLOG.id}/feeders`);
-  expect((await feeders.json()).total).toBe(0);
 });
 
 test('停用 OAuth 应用立即阻断 userinfo，重新启用也不复活旧令牌', async ({ page, browser, baseURL }) => {

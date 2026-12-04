@@ -4,8 +4,8 @@
 
 范围：`src/lib` 根目录下全部 `*.ts`，不含 `md-editor/`、`reactive/` 等子目录。
 
-- 文件数：162
-- 合计行数：36696（含空行）
+- 文件数：163
+- 合计行数：36862（含空行）
 
 | 文件 | 行数 | 导出数 | 一句话职责 |
 | --- | ---: | ---: | --- |
@@ -14,7 +14,7 @@
 | `admin-blog-service.ts` | 262 | 7 | 文章管理业务逻辑 |
 | `admin-category-service.ts` | 223 | 8 | 栏目管理业务逻辑 |
 | `admin-clipboard-service.ts` | 177 | 6 | 云剪贴板的管理端检索与恢复（**含已软删 / 已隐藏**） |
-| `admin-comment-service.ts` | 109 | 3 | 评论的管理端检索（**含已软删**） |
+| `admin-comment-service.ts` | 113 | 3 | 评论的管理端检索（**含已软删**） |
 | `admin-dm-service.ts` | 167 | 6 | 管理员**批量私聊**（给多个用户各发一条相同的私聊消息） |
 | `admin-image-service.ts` | 161 | 5 | 图床的管理端检索与恢复 |
 | `admin-log-extra.ts` | 60 | 3 | `admin_action_logs.extra` 的唯一读写入口 |
@@ -36,7 +36,7 @@
 | `blog-excerpt.ts` | 313 | 6 | 把 Markdown / ReactiveMD 正文压成一段纯文本摘要（纯函数） |
 | `blog-limits.ts` | 20 | 3 | 博客“标题 / 描述 / 正文”长度上限的**唯一定义** |
 | `blog-public-scope.ts` | 70 | 5 | 「公开文章集合」的**唯一定义**（可索引 = visibility public） |
-| `blog-service.ts` | 1719 | 49 | 博客业务逻辑（纯函数 + 显式参数；软删除：Blog.ignore = true 一律排除） |
+| `blog-service.ts` | 1721 | 49 | 博客业务逻辑（纯函数 + 显式参数；软删除：Blog.ignore = true 一律排除） |
 | `blog-sort-pref.ts` | 18 | 3 | 博客列表排序偏好的存储键（零依赖，server/client 共用） |
 | `blog-visibility.ts` | 33 | 1 | 文章可见性的**适配层**（零依赖） |
 | `broadcast-groups.ts` | 24 | 3 | 群发通知的目标用户组（**单一真相源**） |
@@ -59,7 +59,7 @@
 | `clipboard-query.ts` | 93 | 3 | 云剪贴板的**只读**查询（含公开性判定） |
 | `clipboard-service.ts` | 263 | 18 | 云剪贴板业务逻辑 |
 | `comment-markdown.ts` | 49 | 1 | 评论正文的 Markdown → 安全 HTML |
-| `comment-service.ts` | 1056 | 21 | 评论业务逻辑 |
+| `comment-service.ts` | 1091 | 21 | 评论业务逻辑 |
 | `comment-shared.ts` | 27 | 2 | 评论区「纯常量」，供服务端与客户端共享。 |
 | `content-format.ts` | 42 | 8 | 正文语言的**派生标签**与请求值白名单。 |
 | `content-refs.ts` | 370 | 23 | `[@<内容ID>]` 引用语法的**纯逻辑**（识别 / 替换 / 截断） |
@@ -68,7 +68,7 @@
 | `daily-quote.ts` | 154 | 20 | 客户端与服务端共用的每日一言词表、长度与展示契约；不引入数据库或 Node 模块。 |
 | `db-time.ts` | 83 | 6 | 写库时间戳的统一约定 |
 | `db.ts` | 43 | 1 | （文件头未注明职责） |
-| `docs-catalog.ts` | 693 | 14 | 站内文档页（/docs）的**登记表**与 URL 口径 |
+| `docs-catalog.ts` | 699 | 14 | 站内文档页（/docs）的**登记表**与 URL 口径 |
 | `docs-service.ts` | 218 | 4 | 把一份登记在案的文档读出来、渲染成 HTML（服务端专用） |
 | `emoji-faces.ts` | 90 | 9 | 内置「黄脸表情」合集的清单与地址 |
 | `favorite-refs.ts` | 92 | 8 | 收藏夹引用语法 `[@<六位收藏夹ID>]` 的**纯逻辑**（id 词汇 + 盖码） |
@@ -143,6 +143,7 @@
 | `realtime-ticket-service.ts` | 62 | 5 | （文件头未注明职责） |
 | `realtime-url.ts` | 22 | 1 | （文件头未注明职责） |
 | `request-ip.ts` | 23 | 1 | 客户端 IP 只读取入口 nginx 覆盖的 X-Real-IP，绝不回退到客户端可控的 |
+| `retired-features.ts` | 80 | 6 | 已退役功能的**唯一路径清单**（零 import，Edge 中间件可用） |
 | `rich-text.ts` | 328 | 6 | 用户输入正文 → 安全 HTML 的**共享管线**（marked → DOMPurify → 后处理） |
 | `safe-url.ts` | 73 | 3 | 登录回跳地址的安全校验 |
 | `saved-message-service.ts` | 408 | 14 | 私聊消息保存箱 |
@@ -154,7 +155,7 @@
 | `short-id.ts` | 20 | 1 | 短 ID 生成 |
 | `site-docs.ts` | 231 | 4 | **站点文档**（面向站内读者的说明页） |
 | `site-url.ts` | 98 | 3 | 站点对外地址的**唯一**解析处 |
-| `spider-service.ts` | 207 | 6 | 机器人（站外爬虫 / 聚合器）只读 API 业务逻辑 |
+| `spider-service.ts` | 245 | 7 | 机器人（站外爬虫 / 聚合器）只读 API 业务逻辑 |
 | `sse.ts` | 51 | 5 | SSE 传输契约的唯一出处（响应头 + 帧格式 + 重连/背压常量） |
 | `sticker-refs.ts` | 333 | 13 | 表情包引用语法 `[@合集/表情]` 的纯逻辑 |
 | `sticker-service.ts` | 352 | 9 | 表情包素材的扫盘 / manifest / 查找（**server-only**） |
@@ -165,7 +166,7 @@
 | `upload-quota.ts` | 34 | 3 | 网络上传落库时的存储配额拒绝；路由映射为现有的 400 文案。 |
 | `user-archive-service.ts` | 107 | 2 | 归档/恢复仅限后台 CLI。状态、清余额、撤赞、撤凭据与审计必须一次提交。 |
 | `user-refs.ts` | 288 | 12 | 用户名片引用语法 [@用户/<用户名>] 的**纯逻辑**（零依赖，可直接单测） |
-| `user-service.ts` | 356 | 7 | 用户公开资料 / 本人资料更新。 |
+| `user-service.ts` | 357 | 7 | 用户公开资料 / 本人资料更新。 |
 | `visibility.ts` | 178 | 18 | 内容可见性的**唯一词表**（零依赖，服务端与客户端共用） |
 | `vote-service.ts` | 323 | 14 | 投票业务逻辑 |
 | `webhook-drainer.ts` | 102 | 4 | 回调投递的**进程内**定时驱动 |

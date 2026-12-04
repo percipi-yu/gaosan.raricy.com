@@ -53,7 +53,23 @@ export default function robots(): MetadataRoute.Robots {
         // /auth/ 是鉴权回跳路径，/admin 与 /chat 是登录后的内部工作台，一律不索引。
         // /zhh 是邀请码网页发码入口的旧地址（2026-11-07 P01 起已退役，固定 410 Gone；
         // 邀请码改由运维 CLI 签发），仍不列入任何索引清单。
-        disallow: ['/api/', '/auth/', '/admin/', '/chat', '/login', '/zhh', '/blog'],
+        disallow: [
+          '/api/',
+          '/auth/',
+          '/admin/',
+          '/chat',
+          '/login',
+          '/zhh',
+          '/blog',
+          // 已退役的功能（鱼干 / 练手盘 / 签到 / 每日一言 / 玩具区 / 故事区）：
+          // 页面由中间件统一 410，这里再挡一层，避免旧外链把已退役的 URL 带进索引。
+          '/fish',
+          '/game',
+          '/checkin',
+          '/quotes',
+          '/story',
+          '/favorite/quotes',
+        ],
       },
     ],
     sitemap: `${base}/sitemap.xml`,

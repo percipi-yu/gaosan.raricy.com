@@ -9,7 +9,7 @@ import {
 } from './helpers';
 import { SEED_PASSWORD, SEED_USERS } from './seed';
 
-test('邀请注册必填，成功直接登录并返回原任务；一言无文章时保留导航', async ({ page }) => {
+test('邀请注册必填，成功直接登录并返回原任务', async ({ page }) => {
   const invite = await freshInvite(page);
   await page.context().clearCookies();
   const tag = uniqueTag();
@@ -18,7 +18,7 @@ test('邀请注册必填，成功直接登录并返回原任务；一言无文�
     const denied = await page.request.post('/api/auth/register', { data: { ...data, invite_code } });
     expect(denied.status()).toBe(400);
   }
-  await page.goto('/register?next=' + encodeURIComponent('/quotes/history?page=2'));
+  await page.goto('/register?next=' + encodeURIComponent('/settings'));
   // 注册表单是受控客户端组件：水合前 fill 会被 React 首次渲染重置回空（移动端更明显），
   // 于是提交空邀请码、URL 原地不动。等水合再填。
   await waitForHydrated(page, '#inviteCode');
@@ -30,15 +30,8 @@ test('邀请注册必填，成功直接登录并返回原任务；一言无文�
   await page.locator('#confirmPassword').fill(data.password);
   await page.locator('#agreeTerms').check();
   await page.locator('#submitBtn').click();
-  await expect(page).toHaveURL('/quotes/history?page=2');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('往期一言');
-  await expect(page.getByRole('navigation', { name: '每日一言' }).locator('a, [aria-current]')).toHaveCount(4);
-  await expect(page.locator('.daily-quote-state')).toBeVisible();
-  for (const [old, target] of [['/checkin/quotes?page=3', '/quotes/history?page=3'], ['/favorite/quotes?page=2', '/quotes/saved?page=2'], ['/checkin/submissions', '/quotes/submissions']]) {
-    await page.goto(old);
-    await expect(page).toHaveURL(target);
-    await expect(page.getByRole('navigation', { name: '每日一言' })).toBeVisible();
-  }
+  await expect(page).toHaveURL('/settings');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('设置');
 });
 
 test('顶栏用户菜单：Esc 关闭并把焦点还给触发钮', async ({ page, isMobile }) => {
@@ -73,7 +66,7 @@ test('顶栏用户菜单：Esc 关闭并把焦点还给触发钮', async ({ page
   await expect(toggle, 'Esc 关闭后焦点必须回到触发钮').toBeFocused();
 });
 
-test('设置按任务分组，旧市场锚点兼容', async ({ page }) => {
+test('设置按任务分组', async ({ page }) => {
   await registerFreshUser(page, { core: true });
   await page.goto('/settings');
   const nav = page.getByRole('navigation', { name: '设置分组' });
@@ -81,32 +74,14 @@ test('设置按任务分组，旧市场锚点兼容', async ({ page }) => {
   await expect(nav.locator('a')).toHaveCount(2);
   await nav.getByRole('link', { name: '安全与应用', exact: true }).click();
   await expect(page).toHaveURL('/settings#security');
-  await page.goto('/fish/market#shop');
-  await expect(page).toHaveURL('/fish/shop#shop');
-  await expect(page.locator('.market-card').filter({ hasText: '收款人' })).toHaveCount(0);
-  await page.goto('/fish');
-  await page.context().clearCookies();
-  await page.goto('/fish/shop?category=bubble');
-  await expect(page.locator('#loginForm')).toBeVisible();
-  expect(new URL(page.url()).searchParams.get('next')).toBe('/fish/shop?category=bubble');
 });
 
-test('文档按受众定位，重复指南与旧手工间路径跳转至规范地址', async ({ page }) => {
-  await page.goto('/docs');
-  await expect(page.getByRole('navigation', { name: '文档受众' }).locator('a')).toHaveCount(3);
-  await page.getByRole('navigation', { name: '文档受众' }).locator('a').last().click();
-  await expect(page).toHaveURL('/docs#docs-dev');
+test('文档指南旧地址跳转仍可用', async ({ page }) => {
+  // 文档索引只列站点文档，但开发者文档的旧 URL 仍可直达；
+  // 指南页的规范地址跳转保留。
   await page.goto('/docs/guide/' + encodeURIComponent('云剪贴板使用指南'));
   await expect(page).toHaveURL('/clipboard/guide');
   await expect(page.getByRole('link', { name: /返回/ }).first()).toHaveAttribute('href', '/clipboard');
-  await page.goto('/game');
-  await expect(page.locator('.game-collection')).toHaveCount(1);
-  await page.goto('/game/collections/test');
-  await expect(page.locator('a.game-collection[href="/game/collections/test/craft"]')).toBeVisible();
-  // 手工间曾独立陈列在顶层，旧地址跳到现在的父链路径。
-  await page.goto('/game/collections/craft');
-  await expect(page).toHaveURL('/game/collections/test/craft');
-  await expect(page.locator('.game-card')).toHaveCount(3);
 });
 
 test('评论输入只留一次快捷键，字数临近时提示并关联输入框', async ({ page, isMobile }) => {
@@ -179,7 +154,7 @@ test('public 与 link 的两种正文格式：有无 JavaScript 都不泄露站�
     expect(response.status()).toBe(200);
     clips.push((await response.json()).id);
   }
-  await page.goto('/quotes');
+  await page.goto('/');
   const origin = new URL(page.url()).origin;
   for (const format of ['markdown', 'reactive']) {
     for (const visibility of ['public', 'link']) {

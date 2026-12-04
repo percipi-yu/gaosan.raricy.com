@@ -7,8 +7,10 @@
 
 - raricy.com（聪明山）：Next.js 15 App Router + React 19 + TypeScript，Prisma 6 + SQLite。
 - 开发库为 `instance/database/dev.db`，生产库路径以部署环境配置为准；不要混用。
-- 主站业务与鱼干账目保持单进程自洽；同仓 `services/realtime/` 是独立实时进程，
-  由 `npm run dev` / `npm start` 与主站共同启停。服务边界见 `docs/realtime.md`。
+- 主站业务保持单进程自洽；鱼干 / 行情 / 签到 / 每日一言 / 玩具区 / 故事已退役
+  （入口一律 410，代码与库内数据保留，见 `src/lib/retired-features.ts`）。
+  同仓 `services/realtime/` 是独立实时进程，由 `npm run dev` / `npm start` 与主站共同启停；
+  站内已无游戏入口，但进程仍会启动。服务边界见 `docs/realtime.md`。
 - JWT 会话使用 `session_version` 失效机制；SQL 迁移走手写脚本，不用 `prisma migrate`。
 - 不恢复已删除的 Flask 实现。注释应解释当前规则与理由，不引用已删除实现来解释业务决策。
   仍在数据库中的历史格式约束见 `docs/legacy-constraints.md`。
@@ -98,7 +100,8 @@
 - 数据默认软删除，物理删除仅限站长明确要求；不对含数据变换的迁移手工重复执行。
 - 库内时间使用 `src/lib/db-time.ts`：取当前值用 `nowForDb()`，读写与展示保持其时区语义。
   真实 UTC 行情时间与客户端计时不套数据库时钟，不能混用相减；范围见 `tests/unit/db-time-guard.test.ts`。
-- 不在 SQLite 事务内等待外部 HTTP；鱼干写账走 `postEntry`，不绕开服务层直接改余额。
+- 不在 SQLite 事务内等待外部 HTTP；鱼干写账仍只走 `postEntry`，不绕开服务层直接改余额
+  （该功能已退役，但代码保留，恢复时这条不变量照旧成立）。
 - 本站刻意允许第三方 iframe：不添加 `X-Frame-Options` / CSP `frame-ancestors`，不因此改 cookie 为 `SameSite=None`。
 - 评论 / 讨论不把 `img` 加进净化白名单；对外资源读口维持权限与可见性白名单，匿名身份不泄露到通知或审计。
 - 第三方素材只有授权允许再分发才入库；自行创作的素材可入库，运行时数据与私密部署信息不入库。
@@ -116,7 +119,7 @@
 | --- | --- |
 | 权限、会话、CSRF、专注模式 | 子系统手册的跨模块边界、认证与角色、CSRF / 中间件；`docs/architecture.md` §8 |
 | 数据库、时间、迁移 | `src/lib/db-time.ts`；`docs/deploy.md` 的修改 schema 说明 |
-| 鱼干、练手盘、行情与结算 | 子系统手册的鱼干写路径、鱼干练手盘；相关 service 文件头 |
+| 已退役功能（鱼干、行情、签到、每日一言、玩具区、故事） | `src/lib/retired-features.ts` 的路径与文档清单；`src/middleware.ts` 的 410 闸门；相关 service 文件头 |
 | 讨论、顶栏、通知、SSE | 子系统手册的推送边界与讨论小节；`src/lib/chat-service.ts`、`src/lib/topbar-bus.ts` |
 | 实时游戏服务 | `docs/realtime.md`；`services/realtime/` |
 | 内容渲染、表情、音频、用户名片 | 子系统手册的 Markdown / 内容渲染与对应引用类型小节；`src/lib/reactive/` |

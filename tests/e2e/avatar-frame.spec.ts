@@ -9,9 +9,8 @@
 //  2. 「到期后框不消失」。判定做在服务层（frameUrlFor），但**渲染层有没有真的用它**
 //     只有看到 DOM 才算数。漏判的话同样完全静默。
 //
-// 所以这里的用例按**尺寸**分组覆盖：每个尺寸背后是一条不同的 DTO + 不同的组件
-// （20px 博客列表 / 24px 评论 / 32px 顶栏 / 34px 讨论 / 120px 个人主页）。
-// 只测一处的话，另外四条路上漏传 prop 都不会被发现。
+// 装备面板已从设置页移除（头像框只能由站长发放，设置页只保留资料 / 安全），
+// 所以这里只验「画出来 / 到期消失」的渲染链。
 //
 // 【造数纪律】大区是全站共用频道，博客列表也是全站共用 —— 所有定位一律按本轮
 // uniqueTag 的哨兵串锚定，**绝不断言「列表里有几条」**（与 chat-avatar-menu 同款）。
@@ -24,15 +23,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loginViaApi, uniqueTag } from './helpers';
 import { SEED_FRAME_KEY, SEED_USERS, SEED_BLOG } from './seed';
-import { FRAMES } from '../../src/lib/frame-refs';
-
-/** 种子那款框的显示名 —— 取白名单，不写死字符串（换框时用例不会跟着坏）。 */
-const FRAME_LABEL = FRAMES[SEED_FRAME_KEY].label;
 
 const FRAME_SRC = `/api/frames/${SEED_FRAME_KEY}`;
 
 /** 本轮造出来的内容，beforeAll 里填。 */
-const made = { blogId: '', blogMarker: '', commentMarker: '', chatMarker: '' };
+const made = { blogId: '', blogMarker: '', commentMarker: '', chatMarker: '', chatChannelId: '' };
 
 test.beforeAll(async ({ browser }) => {
   const tag = uniqueTag();
@@ -51,7 +46,7 @@ test.beforeAll(async ({ browser }) => {
         title: made.blogMarker,
         description: '头像框用例',
         content: `正文 ${made.blogMarker}`,
-        visibility: 'internal',
+        visibility: 'core',
       },
     });
     expect(blogRes.ok(), `发文失败：${blogRes.status()} ${await blogRes.text()}`).toBeTruthy();
@@ -62,7 +57,13 @@ test.beforeAll(async ({ browser }) => {
     });
     expect(cRes.status(), `发评论失败：${await cRes.text()}`).toBe(200);
 
-    const mRes = await page.request.post('/api/chat/channels/lobby/messages', {
+    // 讨论大区已从产品里删除；讨论消息头像走一条真实私聊（chat-service 的 DTO 同一条）。
+    const chRes = await page.request.post('/api/chat/channels', {
+      data: { user_id: SEED_USERS.admin.id },
+    });
+    expect(chRes.status(), `建私聊失败：${await chRes.text()}`).toBe(200);
+    made.chatChannelId = ((await chRes.json()) as { channel: { id: string } }).channel.id;
+    const mRes = await page.request.post(`/api/chat/channels/${made.chatChannelId}/messages`, {
       data: { content: made.chatMarker },
     });
     expect(mRes.status(), `发消息失败：${await mRes.text()}`).toBe(200);
@@ -128,7 +129,7 @@ test.describe('戴着永久框的账号：各尺寸的落点都真的画出了�
 
   test('34px · 讨论消息作者头像（chat-service 的 DTO）', async ({ page }) => {
     await loginViaApi(page, SEED_USERS.framed.username);
-    await page.goto('/chat');
+    await page.goto(`/chat?channel=${made.chatChannelId}`);
 
     const row = page.locator('.chat-msg', { hasText: made.chatMarker });
     await expect(row).toHaveCount(1);
@@ -180,46 +181,4 @@ test.describe('没有框的账号：一个框元素都不该渲染', () => {
   });
 });
 
-test.describe('★ 装备面板（/settings）：从没用过的人点一下就戴上', () => {
-  // 【为什么必须 E2E】装配是 PUT + router.refresh() 两步的组合，而框画在**服务端渲染**
-  // 的顶栏上 —— 少了 refresh 的话 PUT 成功、按钮文字变了、顶栏却还是旧的。
-  // 那个缺口单测与路由测试都碰不到（它们只看到 200）。
-  test('未戴 → 点「戴上」→ 顶栏出现框 → 点「摘下」→ 消失', async ({ page }) => {
-    await loginViaApi(page, SEED_USERS.framedIdle.username);
-    await page.goto('/settings#avatar-frame');
 
-    const panel = page.locator('.frame-panel');
-    await expect(panel).toBeVisible();
-
-    // 起点：持有但没戴
-    await expect(panel.locator('.frame-panel__current-state')).toContainText('还没有戴');
-
-    await panel.locator('.frame-panel__item', { hasText: FRAME_LABEL }).getByRole('button', { name: '戴上' }).click();
-
-    // 面板自身要更新（戴上那个按钮变成「佩戴中」）
-    await expect(panel.locator('.frame-panel__on-tag')).toHaveText('佩戴中');
-    // ★ 而且**顶栏也要跟着变** —— 这才是 router.refresh() 那条断言
-    await expect(frameIn(page, '.site-user-avatar')).toHaveAttribute('src', FRAME_SRC);
-
-    // 再摘下来，两边都要回到原样
-    await panel.getByRole('button', { name: '摘下' }).click();
-    await expect(panel.locator('.frame-panel__on-tag')).toHaveCount(0);
-    await expect(frameIn(page, '.site-user-avatar')).toHaveCount(0);
-  });
-
-  test('没持有任何框 → 面板给一句人话 + 商城的去处，而不是一张空网格', async ({ page }) => {
-    await loginViaApi(page, SEED_USERS.notif.username);
-    await page.goto('/settings#avatar-frame');
-
-    const panel = page.locator('.frame-panel');
-    await expect(panel.locator('.frame-panel__current-state')).toHaveText('还没有戴任何头像框');
-    await expect(panel.locator('.frame-panel__item')).toHaveCount(0);
-    // ★ 空态必须指出「自己也能搞到一款」的**去处** —— 这句话曾经是
-    //   「头像框由站长发放，不需要你申请」，鱼干商城上线后它就不对了：
-    //   有一款框是用户自己租的，而空态是唯一会告诉一个从没拥有过框的人「去哪拿」的地方。
-    await expect(page.locator('#avatar-frame a.frame-panel__hint-link')).toHaveAttribute(
-      'href',
-      '/fish/shop?category=frame#shop'
-    );
-  });
-});

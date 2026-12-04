@@ -171,7 +171,16 @@ describe('闸门覆盖面：matcher 与文件系统双向对账', () => {
       config.matcher,
       'matcher 与 guardFor 是一对必须同时改的东西：matcher 决定中间件会不会被调用，' +
         'guardFor 决定被调用时管不管这条路径。改了一边没改另一边 = 闸静默失效。'
-    ).toEqual(['/api/:path*', '/fish/trade/:path*', '/game/:path*']);
+    ).toEqual([
+      '/api/:path*',
+      '/fish/:path*',
+      '/game/:path*',
+      '/checkin/:path*',
+      '/quotes/:path*',
+      '/story/:path*',
+      '/favorite/quotes/:path*',
+      '/admin/daily-quotes/:path*',
+    ]);
   });
 
   it('★ 每个 /api/fish/trade/<x>/route.ts 都必须在 GUARDED_APIS 里', () => {

@@ -26,7 +26,6 @@ export default async function FavoritePage() {
           位置照同族：标题下方、主操作旁，不加装饰性文案。 */}
       <p style={{ marginBottom: '1.25rem', display: 'flex', gap: 'var(--fd-space-3)', alignItems: 'center', flexWrap: 'wrap' }}>
         <GuidePill href="/favorite/guide" />
-        <Link href="/quotes/saved" className="read-btn">一言收藏 →</Link>
       </p>
 
       <FavoriteMenu

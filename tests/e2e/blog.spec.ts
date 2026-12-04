@@ -247,7 +247,7 @@ test('排序回显：updated 态下选栏目，URL 保留 sort（不用二次跳
   expect(await cardOrder(page, SEED_BLOG.id, SEED_BLOG2.id)).toBe('ba');
 });
 
-test('管理胶囊：作者五入口齐备，列表可打开，删除取消回到胶囊', async ({ page }) => {
+test('管理胶囊：作者四入口齐备，列表可打开，删除取消回到胶囊', async ({ page }) => {
   await page.goto(`/blog/${SEED_BLOG.id}`);
 
   // 点「管理文章」打开目录
@@ -255,7 +255,6 @@ test('管理胶囊：作者五入口齐备，列表可打开，删除取消回�
   const menu = page.locator('.manage-control.is-open #blog-manage-menu');
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('button', { name: '点赞者', exact: true })).toBeVisible();
-  await expect(menu.getByRole('button', { name: '投喂者', exact: true })).toBeVisible();
   await expect(menu.getByRole('link', { name: '编辑', exact: true })).toBeVisible();
   await expect(menu.getByRole('button', { name: '可见性', exact: true })).toBeVisible();
   await expect(menu.getByRole('button', { name: '删除', exact: true })).toBeVisible();
@@ -270,10 +269,6 @@ test('管理胶囊：作者五入口齐备，列表可打开，删除取消回�
   await page.locator('#likersModal .btn-close').click();
   await expect(page.locator('#likersModal')).not.toHaveClass(/is-open/);
 
-  await page.locator('#admin-manage-btn').click();
-  await menu.getByRole('button', { name: '投喂者', exact: true }).click();
-  await expect(page.locator('#feedersModal.is-open')).toBeVisible();
-  await page.locator('#feedersModal .btn-close').click();
   await page.locator('#admin-manage-btn').click();
   await menu.getByRole('button', { name: '可见性', exact: true }).click();
   await expect(page.locator('#visibilityModal.is-open')).toBeVisible();
@@ -300,7 +295,6 @@ test('管理员视角：管理胶囊无编辑与可见性入口（非作者）',
   const menu = page.locator('.manage-control.is-open #blog-manage-menu');
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('button', { name: '点赞者', exact: true })).toBeVisible();
-  await expect(menu.getByRole('button', { name: '投喂者', exact: true })).toBeVisible();
   await expect(menu.getByRole('link', { name: '编辑', exact: true })).toHaveCount(0);
   await expect(menu.getByRole('button', { name: '可见性', exact: true })).toHaveCount(0);
   await expect(menu.getByRole('button', { name: '删除', exact: true })).toBeVisible();
@@ -314,7 +308,6 @@ test('第三方核心用户视角：返回与互动胶囊单行，无管理入�
   const rows = page.locator('#read-controls .read-controls__row');
   await expect(rows).toHaveCount(1);
   await expect(rows.nth(0).getByRole('button', { name: /点赞/ })).toBeVisible();
-  await expect(rows.nth(0).getByRole('button', { name: /投喂/ })).toBeVisible();
   // 收藏对所有人渲染（入口不跟着档位藏），只是非 core 点了会就地提示
   await expect(rows.nth(0).locator('#favorite-btn')).toBeVisible();
 

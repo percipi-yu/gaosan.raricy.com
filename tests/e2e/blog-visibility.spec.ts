@@ -1,8 +1,8 @@
-// 文章对外可见性（internal / link / public）—— 第 1 期的对外读口。
+// 文章对外可见性（core / link / public）—— 第 1 期的对外读口。
 //
 // 【为什么单独一个文件】这一域此前**没有**任何匿名读口：`/blog/<id>` 一直是 core+ 的
 // `requireCoreUser()`。可见性是全站第一个「游客能读到用户内容」的入口，所以它的正反
-// 两面都得钉住 —— 既钉「对外可见的确实读得到」，也钉「internal 的确实读不到、而且
+// 两面都得钉住 —— 既钉「对外可见的确实读得到」，也钉「core 的确实读不到、而且
 // 拒绝的那份响应里不带走标题」。
 //
 // 【为什么用 API 造数而不是往 seed.ts 加种子】seed.ts 的注释反复强调新种子会打乱
@@ -174,9 +174,9 @@ test.describe('文章对外可见性', () => {
     await expect(body.locator('.vote-embed'), '对外视图不建投票嵌入位').toHaveCount(0);
   });
 
-  test('internal：匿名落到登录页，且标题不出现在 <title>', async ({ page }) => {
+  test('core：匿名落到登录页，且标题不出现在 <title>', async ({ page }) => {
     await loginViaApi(page, SEED_USERS.core.username);
-    const id = await createBlogWith(page, 'internal');
+    const id = await createBlogWith(page, 'core');
     const title = (await (async () => {
       const r = await page.request.get(`/api/blogs/${id}`);
       return ((await r.json()) as { blog: { title: string } }).blog.title;
@@ -184,7 +184,7 @@ test.describe('文章对外可见性', () => {
     await becomeAnonymous(page);
 
     await page.goto(`/blog/${id}`);
-    // internal 的语义是「仅站内 core+」（本站一直以来的样子），不是「不存在」——
+    // core 的语义是「仅站内 core+」（本站一直以来的样子），不是「不存在」——
     // 所以访客拿到的是登录页，并且带上了回跳目标（登录完能回到这篇文章）。
     await expect(page).toHaveURL(new RegExp(`/login\\?next=%2Fblog%2F${id}`));
     await expect(page.locator('#loginForm')).toBeVisible();
@@ -193,14 +193,14 @@ test.describe('文章对外可见性', () => {
     await expect(page, '被拒绝的响应里不该带着这篇文章的标题').not.toHaveTitle(new RegExp(title));
   });
 
-  test('internal：已登录但非 core → 403（没顺手把门放宽）', async ({ page }) => {
+  test('core：已登录但非 core → 403（没顺手把门放宽）', async ({ page }) => {
     await loginViaApi(page, SEED_USERS.core.username);
-    const id = await createBlogWith(page, 'internal');
+    const id = await createBlogWith(page, 'core');
     await becomeAnonymous(page);
 
     await loginViaApi(page, SEED_USERS.plain.username);
     const res = await page.goto(`/blog/${id}`);
-    expect(res?.status(), 'role=user 读 internal 文章应原地 403').toBe(403);
+    expect(res?.status(), 'role=user 读 core 文章应原地 403').toBe(403);
     await expect(page.locator('.rainbow-error__code')).toHaveText('403');
   });
 
@@ -220,10 +220,10 @@ test.describe('文章对外可见性', () => {
     page,
   }) => {
     await loginViaApi(page, SEED_USERS.core.username);
-    const id = await createBlogWith(page, 'internal');
+    const id = await createBlogWith(page, 'core');
 
     await page.goto(`/blog/${id}/edit`);
-    await chooseExpandSelect(page, 'visibility', '对外公开');
+    await chooseExpandSelect(page, 'visibility', '公开');
 
     const putResponse = page.waitForResponse(
       (res) =>
@@ -235,7 +235,7 @@ test.describe('文章对外可见性', () => {
 
     // ★ 这条是那个静默 bug 的探针 ★ 可见范围那一格是 ExpandSelect：触发钮带 id、
     // 隐藏 input 带 name，两者同名时 `form.elements.namedItem` 返回 RadioNodeList
-    // （`.value` 恒为 ''），于是请求体里是 `visibility: ''` —— 服务端按 internal 落库，
+    // （`.value` 恒为 ''），于是请求体里是 `visibility: ''` —— 服务端按 core 落库，
     // 页面回 200、toast「保存成功」，作者以为改好了。断言**请求体**而不只是页面文案，
     // 才区分得开「真发出去了」与「碰巧显示对了」。
     expect(
@@ -251,13 +251,13 @@ test.describe('文章对外可见性', () => {
     // 否则那条定时器可能在 goto 途中把页面抢走（Playwright 会报 navigation interrupted）。
     await page.waitForURL(new RegExp(`/blog/${id}$`), { timeout: 10_000 });
 
-    // ② 重新打开编辑页，下拉显示的就是这一档（出 bug 时这里会显示「仅站内可见」）
+    // ② 重新打开编辑页，下拉显示的就是这一档（出 bug 时这里会显示「仅核心用户及以上」）
     await page.goto(`/blog/${id}/edit`);
     await expect(
       page
         .locator('.expand-select', { has: page.locator('#visibility') })
         .locator('.expand-select__label')
-    ).toHaveText('对外公开');
+    ).toHaveText('公开');
   });
 });
 
@@ -298,14 +298,12 @@ test.describe('分享卡片（OG）与索引口径', () => {
 
     await page.goto(`/blog/${id}`);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
-    // link 也要有卡片（差别在索引，不在能不能分享）
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
-      'content',
-      new RegExp(`/api/og/blog/${id}`)
-    );
+    // link 档不挂 OG 卡片：它承诺不进任何索引，而 OG 图会被 CDN / 社交平台缓存。
+    await expect(page.locator('meta[property="og:image"]')).toHaveCount(0);
+    expect((await page.request.get(`/api/og/blog/${id}`)).status()).toBe(404);
   });
 
-  test('作者把文章从 public 改回 internal，匿名立刻读不到（没有按 viewer 缓存住旧结果）', async ({
+  test('作者把文章从 public 改回 core，匿名立刻读不到（没有按 viewer 缓存住旧结果）', async ({
     page,
   }) => {
     await loginViaApi(page, SEED_USERS.core.username);
@@ -317,7 +315,7 @@ test.describe('分享卡片（OG）与索引口径', () => {
     // 变回 core+ 改性质
     await loginViaApi(page, SEED_USERS.core.username);
     const patch = await page.request.put(`/api/blogs/${id}`, {
-      data: { title: `改回私密-${uniqueTag()}`, description: 'd', content: 'c', visibility: 'internal' },
+      data: { title: `改回私密-${uniqueTag()}`, description: 'd', content: 'c', visibility: 'core' },
     });
     expect(patch.ok(), `改性质失败：${patch.status()} ${await patch.text()}`).toBeTruthy();
 
@@ -331,18 +329,18 @@ test.describe('分享卡片（OG）与索引口径', () => {
     await loginViaApi(page, SEED_USERS.core.username);
     const pub = await createBlogWith(page, 'public');
     const link = await createBlogWith(page, 'link');
-    const priv = await createBlogWith(page, 'internal');
+    const priv = await createBlogWith(page, 'core');
     await becomeAnonymous(page);
 
     const sitemap = await (await page.request.get('/sitemap.xml')).text();
     expect(sitemap, 'public 文章要进 sitemap').toContain(`/blog/${pub}`);
     expect(sitemap, 'link 不该被列举').not.toContain(`/blog/${link}`);
-    expect(sitemap, 'internal 不该被列举').not.toContain(`/blog/${priv}`);
+    expect(sitemap, 'core 不该被列举').not.toContain(`/blog/${priv}`);
 
     const robots = await (await page.request.get('/robots.txt')).text();
     // 这三条是「对外文章可被抓」的全部机关，缺一条就会静默失效：
     //   · /blog/ 放行（压过 disallow: /blog —— RFC 9309 最长匹配优先）
-    //   · /login 挡住（否则 internal 文章的 URL 会跟着 307 跳到带 UUID 的 next 参数上）
+    //   · /login 挡住（否则 core 文章的 URL 会跟着 307 跳到带 UUID 的 next 参数上）
     //   · /api/og/ 放行（否则 /api/ 整段 disallow 会把分享卡片一起挡掉）
     expect(robots).toContain('Allow: /blog/');
     expect(robots).toContain('Disallow: /login');

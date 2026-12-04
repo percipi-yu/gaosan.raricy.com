@@ -36,7 +36,7 @@ function req(opts: {
   if (opts.referer) headers.set('referer', opts.referer);
   if (opts.xForwardedHost) headers.set('x-forwarded-host', opts.xForwardedHost);
   if (opts.xForwardedProto) headers.set('x-forwarded-proto', opts.xForwardedProto);
-  return new NextRequest(`http://localhost${opts.path ?? '/fish/trade'}`, {
+  return new NextRequest(`http://localhost${opts.path ?? '/api/blogs'}`, {
     method: opts.method ?? 'POST',
     headers,
   });
@@ -60,8 +60,9 @@ afterEach(() => {
   else process.env.ALLOWED_ORIGINS = ORIGINAL_ALLOWED;
 });
 
-describe('页面：确证 http → 308 跳到 https', () => {
-  it('两个区域的页面都跳，且 Location 用 x-forwarded-host 的域名', () => {
+// ── 退役闸优先于协议闸（鱼干 / 玩具区已 410，不再走 https 跳转）──
+describe('退役页面：410 先于 https 闸', () => {
+  it('退役页面一律 410，不再 308 跳 https', () => {
     for (const path of [
       '/fish/trade',
       '/fish/trade/stats',
@@ -70,105 +71,85 @@ describe('页面：确证 http → 308 跳到 https', () => {
       '/game/collections/test',
       '/game/collections/test/craft',
       '/game/quandi',
-      // iframe 文档路由：GET，按页面 308 跟过去即可（见 https-guard.ts 文件头）。
       '/game/quandi/play',
     ]) {
       const res = middleware(
         req({
           path,
+          method: 'GET',
           xForwardedProto: 'http',
           xForwardedHost: 'example.com',
           host: '127.0.0.1:3000',
         })
       );
-      expect(res.status, path).toBe(308);
-      expect(res.headers.get('location'), path).toBe(`https://example.com${path}`);
+      expect(res.status, path).toBe(410);
+      expect(res.headers.get('location'), path).toBeNull();
     }
   });
 
-  it('查询串要保留（丢掉它等于把筛选 / 分页状态吃了）', () => {
+  it('退役页面带查询串也还是 410（不会被 https 闸吃掉查询串再跳走）', () => {
     const res = middleware(
-      req({ path: '/fish/trade?a=1&b=2', xForwardedProto: 'http', xForwardedHost: 'example.com' })
+      req({ path: '/fish/trade?a=1&b=2', method: 'GET', xForwardedProto: 'http', xForwardedHost: 'example.com' })
     );
-    expect(res.status).toBe(308);
-    expect(res.headers.get('location')).toBe('https://example.com/fish/trade?a=1&b=2');
-  });
-
-  it('★ 拿不到对外 Host → 403（绝不拼一个跳错的 Location：308 会被永久缓存）', () => {
-    const res = middleware(req({ xForwardedProto: 'http' })); // 连 Host 都不给
-    expect(res.status).toBe(403);
-    expect(res.headers.get('location')).toBeNull();
-  });
-
-  it('★ 私网 Host → 403，且**不给**跳转目标（跳过去会被 308 永久缓存）', () => {
-    // 反代漏配 Host 时 Next 看到的就是上游地址。照它拼 308 会把浏览器永久送到
-    // 那个地址上，而服务端每次都「正确地」返回 308、不报任何错 —— 只能清缓存。
-    const res = middleware(req({ xForwardedProto: 'http', host: '192.168.1.5:3000' }));
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(410);
     expect(res.headers.get('location')).toBeNull();
   });
 });
 
-describe('接口：确证 http → 403 JSON（不跳转）', () => {
-  for (const [name, path, method, label] of [
-    ['quote', '/api/fish/trade/quote', 'GET', '练手盘'],
-    ['buy', '/api/fish/trade/buy', 'POST', '练手盘'],
-    ['sell', '/api/fish/trade/sell', 'POST', '练手盘'],
-    ['candles', '/api/fish/trade/candles', 'GET', '练手盘'],
-    ['wand launch', '/api/game/wand/launch', 'POST', '玩具'],
-    ['wand2 launch', '/api/game/wand2/launch', 'POST', '玩具'],
-    ['quandi launch', '/api/game/quandi/launch', 'POST', '玩具'],
-    ['public-space launch', '/api/game/public-space/launch', 'POST', '玩具'],
+describe('退役接口：410 JSON 先于 https 闸', () => {
+  for (const [name, path, method] of [
+    ['quote', '/api/fish/trade/quote', 'GET'],
+    ['buy', '/api/fish/trade/buy', 'POST'],
+    ['sell', '/api/fish/trade/sell', 'POST'],
+    ['candles', '/api/fish/trade/candles', 'GET'],
+    ['wand launch', '/api/game/wand/launch', 'POST'],
+    ['wand2 launch', '/api/game/wand2/launch', 'POST'],
+    ['quandi launch', '/api/game/quandi/launch', 'POST'],
+    ['public-space launch', '/api/game/public-space/launch', 'POST'],
+    ['feed', '/api/blogs/x/feed', 'POST'],
+    ['feeders', '/api/blogs/x/feeders', 'GET'],
   ] as const) {
-    it(`${name} → 403`, async () => {
+    it(`${name} → 410 JSON`, async () => {
       const res = middleware(
         req({ path, method, xForwardedProto: 'http', xForwardedHost: 'example.com' })
       );
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(410);
       expect(res.headers.get('location')).toBeNull();
       const body = await res.json();
-      expect(body.code).toBe(403);
-      expect(String(body.message)).toContain('HTTPS');
-      // 文案要点对区域：玩具区的接口不能报「练手盘仅支持 HTTPS 访问」——
-      // 拦是拦对了，但运维会照着文案去查错功能。
-      expect(String(body.message)).toContain(label);
+      expect(body.code).toBe(410);
     });
   }
 });
 
 describe('★ 放行的那几路（本地开发与 e2e 全靠这里活着）', () => {
-  it('★ 明文 + 回环 Host → 放行 —— **这才是 dev 与 e2e 的真实形态**', () => {
-    // 实测：Next 会自己按 socket 把 x-forwarded-proto 填成 http（直连明文时），
-    // 所以「没有那个头」在真实服务器上几乎不会发生，光靠「无头就放行」救不了本地。
-    // 练手盘与玩具区在本机与整个 e2e 里能不能打开，全看这一条（e2e 里就有一堆
-    // /game 页面与游戏）。
-    for (const [name, host] of [
-      ['dev', 'localhost:3000'],
-      ['e2e', '127.0.0.1:3100'],
-    ] as const) {
-      for (const path of ['/fish/trade', '/game', '/game/atamas']) {
-        const res = middleware(req({ path, xForwardedProto: 'http', host }));
-        expect(isNext(res), `${name} 的 ${path} 必须打得开`).toBe(true);
-      }
+  it('★ 明文 + 回环 Host → 非退役路径照常交给下一页', () => {
+    // 退役闸只认自己的路径；其它页面/接口不能被它顺手拦掉。
+    for (const path of ['/', '/blog', '/settings']) {
+      const res = middleware(req({ path, method: 'GET', xForwardedProto: 'http', host: 'localhost:3000' }));
+      expect(isNext(res), path).toBe(true);
     }
   });
 
   it('接口在本机也放行（后面还有 core 档位等各自的判定）', () => {
-    for (const path of ['/api/fish/trade/quote', '/api/game/wand/launch']) {
-      const res = middleware(req({ path, xForwardedProto: 'http', host: '127.0.0.1:3100' }));
+    const res = middleware(
+      req({ path: '/api/blogs', method: 'GET', xForwardedProto: 'http', host: '127.0.0.1:3100' })
+    );
+    expect(isNext(res)).toBe(true);
+  });
+});
+
+describe('边界：退役闸只管它那几条路径', () => {
+  it('前缀不误伤：/games、/gameplay 不在退役清单里', () => {
+    for (const path of ['/games', '/gameplay']) {
+      const res = middleware(req({ path, xForwardedProto: 'http', xForwardedHost: 'example.com' }));
       expect(isNext(res), path).toBe(true);
     }
   });
 
-});
-
-describe('边界：闸只管它那几条路径', () => {
-  it('/fish/trades、/games、/gameplay 等不在闸内（前缀不误伤）', () => {
-    // `/games` / `/gameplay` 是「前缀写法一不小心就误伤」的那一档：将来它们可能是
-    // 真页面，被这道闸顺手 308 走，而页面本身没有任何问题。
-    for (const path of ['/fish/trades', '/fish/market', '/fish', '/games', '/gameplay']) {
-      const res = middleware(req({ path, xForwardedProto: 'http', xForwardedHost: 'example.com' }));
-      expect(isNext(res), path).toBe(true);
+  it('/fish/* 的整段都退役（含 /fish/trades、/fish/market）', () => {
+    for (const path of ['/fish/trades', '/fish/market', '/fish']) {
+      const res = middleware(req({ path, method: 'GET', xForwardedProto: 'http', xForwardedHost: 'example.com' }));
+      expect(res.status, path).toBe(410);
     }
   });
 

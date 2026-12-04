@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { guardFor, plaintextVerdict } from '@/lib/https-guard';
+import { isRetiredPath, RETIRED_MESSAGE } from '@/lib/retired-features';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 中间件两件事
+// 中间件三件事
 //
+//   0. 退役闸（鱼干 / 签到 / 每日一言 / 玩具区 / 故事区）—— 命中即 410，见下 §0
 //   1. 协议闸（练手盘 `/fish/trade*` + 玩具区 `/game*`，以及两区各自的接口）—— 见下 §A
 //   2. CSRF 防护（对写请求做 Origin/Referer 同源校验）—— 见下 §B
 //
+// §0 必须最先判：退役功能不该再走 https 跳转或 CSRF 校验。
 // 顺序上 §A 必须排在 §B 的「安全方法早退」之前，理由写在 §A 那里。
 // ─────────────────────────────────────────────────────────────────────────────
 //
-// ── §A 协议闸（练手盘与玩具区只走 https） ───────────────────────────────────
+// ── §A 协议闸（练手盘与玩具区只走 https；两区已退役，保留供恢复时使用） ──────
 // 确证是明文 http 时：页面 308 跳到 https，接口回 403。
 // 判据、**本机地址为什么豁免**、以及「为什么只在中间件判一处」见
 // `src/lib/https-guard.ts` 文件头 —— 那里是这套规则的唯一说明处。
@@ -85,6 +88,20 @@ function normalizeHost(v: string): string | null {
 export function middleware(req: NextRequest) {
   const { pathname, search } = new URL(req.url);
 
+  // ── 退役闸（鱼干 / 练手盘 / 签到 / 每日一言 / 玩具区 / 故事区）───────────────
+  // 必须排在协议闸与 CSRF 早退**之前**：退役功能不再需要 https 跳转，也不该先过
+  // 写请求校验再告诉调用方「已退役」。路径清单只有 src/lib/retired-features.ts 一份。
+  if (isRetiredPath(pathname)) {
+    const isApi = pathname.startsWith('/api/');
+    return new NextResponse(isApi ? JSON.stringify({ code: 410, message: RETIRED_MESSAGE }) : RETIRED_MESSAGE, {
+      status: 410,
+      headers: {
+        'Content-Type': isApi ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   // ── §A 协议闸（练手盘与玩具区只走 https） ─────────────────────────────────
   // ⚠️ 必须排在下面那次 SAFE_METHODS 早退**之前**：那道早退是给 §B 的 CSRF 写校验
   //    写的，而这些页面都是 GET —— 排到它后面就永远走不到。
@@ -152,5 +169,14 @@ export const config = {
   // ⚠️ 改这里要同时想清楚 src/lib/https-guard.ts 的 guardFor 覆盖不覆盖 ——
   //    两处没有编译期关系（matcher 必须是构建期可静态分析的字符串字面量），
   //    tests/unit/https-guard.test.ts 会逐字断言这一行。
-  matcher: ['/api/:path*', '/fish/trade/:path*', '/game/:path*'],
+  matcher: [
+    '/api/:path*',
+    '/fish/:path*',
+    '/game/:path*',
+    '/checkin/:path*',
+    '/quotes/:path*',
+    '/story/:path*',
+    '/favorite/quotes/:path*',
+    '/admin/daily-quotes/:path*',
+  ],
 };

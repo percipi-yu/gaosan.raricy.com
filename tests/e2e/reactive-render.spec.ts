@@ -47,7 +47,7 @@ async function createBlogViaApi(
       title: `reactive-${uniqueTag()}`,
       description: 'reactive e2e',
       content: options.content,
-      visibility: options.visibility ?? 'internal',
+      visibility: options.visibility ?? 'core',
       format: options.format,
     },
   });
@@ -247,7 +247,7 @@ test.describe('统一管线的兼容与保存边界', () => {
         content: `${base}
 
 <counter bind="n" label="N" initial="1" />`,
-        visibility: 'internal',
+        visibility: 'core',
         format: 'reactive',
       },
     });

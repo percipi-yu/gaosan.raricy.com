@@ -97,8 +97,9 @@ describe('docs/src-lib-index.md：生成物与磁盘对账', () => {
   it('表格恰好覆盖 src/lib 根目录全部 *.ts（多一个少一个都报）', () => {
     const disk = filesOnDisk();
     // 根目录文件数基线：2026-11 时 158 个（知识库模块 6 个 + 可见性词表 visibility.ts
-    // + 管理员批量私聊 admin-dm-service.ts）。真的增减文件时，这里和索引一起改。
-    expect(disk.length, 'src/lib 根目录 .ts 数量变了（基线 158）').toBe(158);
+    // + 管理员批量私聊 admin-dm-service.ts）；退役清单 retired-features.ts 加入后为 163。
+    // 真的增减文件时，这里和索引一起改。
+    expect(disk.length, 'src/lib 根目录 .ts 数量变了（基线 163）').toBe(163);
 
     const rows = tableRows(buildLibIndexMarkdown());
     expect(

@@ -5,7 +5,7 @@
 // 可被搜索引擎列举、以及给作者一个「公开出去之后别人看到的是什么」的样张。
 //
 // 【断言「不存在」才是这里的价值】与 blog-visibility.spec.ts 同一条理由：列表的正确性
-// 主要不在于显示了什么，而在于**没显示什么** —— link 与 internal 的标题一个都不该出现，
+// 主要不在于显示了什么，而在于**没显示什么** —— link 与 core 的标题一个都不该出现，
 // 卡片上不该有计数，作者名不该是链接。这类断言必须在真浏览器里做。
 //
 // 【为什么用「共享前缀 + 唯一 tag」而不是直接断言第 1 页】e2e 库是 desktop 与 mobile
@@ -69,7 +69,7 @@ async function createBlog(
 }
 
 test.describe('对外列表 /explore', () => {
-  test('匿名打得开；只列 public —— link 与 internal 都不在', async ({ page }) => {
+  test('匿名打得开；只列 public —— link 与 core 都不在', async ({ page }) => {
     // 三篇共用一个**唯一前缀**，于是「搜这个前缀」恰好圈出这三篇：
     // 其中只有 public 那篇该出现，另外两篇的缺席才是这条用例的价值。
     const tag = uniqueTag();
@@ -77,24 +77,24 @@ test.describe('对外列表 /explore', () => {
     await ensureAuthor(page);
     const pub = await createBlog(page, 'public', `${prefix}-public`);
     const link = await createBlog(page, 'link', `${prefix}-link`);
-    const priv = await createBlog(page, 'internal', `${prefix}-internal`);
+    const priv = await createBlog(page, 'core', `${prefix}-core`);
     await becomeAnonymous(page);
 
     const res = await page.goto(`/explore?search=${encodeURIComponent(prefix)}`);
     expect(res?.status(), '/explore 对匿名必须 200').toBe(200);
-    await expect(page.locator('.blogs-hero h1')).toHaveText('博客');
+    await expect(page.locator('.blogs-hero h1')).toHaveText('提问');
 
     const list = page.locator('.blog-list');
     await expect(list).toContainText(pub.title);
     await expect(list, 'link 不该被列举（读得到 ≠ 该被列举）').not.toContainText(link.title);
-    await expect(list, 'internal 更不该被列举').not.toContainText(priv.title);
+    await expect(list, 'core 更不该被列举').not.toContainText(priv.title);
   });
 
   test('裸 /explore 打得开（不依赖搜索也能用）', async ({ page }) => {
     await becomeAnonymous(page);
     const res = await page.goto('/explore');
     expect(res?.status()).toBe(200);
-    await expect(page.locator('.blogs-hero h1')).toHaveText('博客');
+    await expect(page.locator('.blogs-hero h1')).toHaveText('提问');
     // 侧栏、工具栏与搜索框都该在（这是页面结构，不是「有没有内容」）。
     // 访客侧栏与站内目录同一副信息卡：身份是「未登录」。
     await expect(page.locator('.blog-personal'), '访客也要有左侧信息卡').toHaveCount(1);
@@ -195,19 +195,19 @@ test.describe('对外列表 / 索引口径', () => {
     ).toHaveCount(0);
   });
 
-  test('sitemap 含 /explore 与 public 文章；link / internal 都不进', async ({ page }) => {
+  test('sitemap 含 /explore 与 public 文章；link / core 都不进', async ({ page }) => {
     const tag = uniqueTag();
     await ensureAuthor(page);
     const pub = await createBlog(page, 'public', `探索站点图-${tag}`);
     const link = await createBlog(page, 'link', `探索站点图-${tag}-link`);
-    const priv = await createBlog(page, 'internal', `探索站点图-${tag}-internal`);
+    const priv = await createBlog(page, 'core', `探索站点图-${tag}-core`);
     await becomeAnonymous(page);
 
     const sitemap = await (await page.request.get('/sitemap.xml')).text();
     expect(sitemap, '有公开文章时 /explore 自己也要进 sitemap').toContain('/explore');
     expect(sitemap, 'public 文章要进').toContain(`/blog/${pub.id}`);
     expect(sitemap, 'link 不该被列举').not.toContain(`/blog/${link.id}`);
-    expect(sitemap, 'internal 不该被列举').not.toContain(`/blog/${priv.id}`);
+    expect(sitemap, 'core 不该被列举').not.toContain(`/blog/${priv.id}`);
   });
 });
 
@@ -215,7 +215,7 @@ test.describe('两条导航边（访客的闭环）', () => {
   test('顶栏与首页卡：匿名去 /explore，core+ 去 /blog', async ({ page }) => {
     await becomeAnonymous(page);
     await page.goto('/');
-    // 匿名：两条「博客」入口都指向对外列表 —— 否则点了是一张登录页
+    // 匿名：两条「提问」入口都指向对外列表 —— 否则点了是一张登录页
     await expect(page.locator('.site-nav a[href="/explore"]')).toHaveCount(1);
     await expect(page.locator('.site-nav a[href="/blog"]'), '匿名不该被指向 core+ 的列表').toHaveCount(0);
     await expect(page.locator('a.card-blog')).toHaveAttribute('href', '/explore');
@@ -235,7 +235,7 @@ test.describe('两条导航边（访客的闭环）', () => {
     await becomeAnonymous(page);
 
     await page.goto(`/blog/${pub.id}`);
-    // ⚠️ 必须限定在正文区里数。匿名访客的**顶栏**「博客」此刻也指向 /explore
+    // ⚠️ 必须限定在正文区里数。匿名访客的**顶栏**「提问」此刻也指向 /explore
     // （这正是上一条用例钉的），全局数会得到 2 —— 那条断言就成了「页面里恰好有两个
     // 指向 /explore 的链接」这种与意图无关的话。
     const back = page.locator('.blog-detail a[href="/explore"]');
@@ -246,7 +246,7 @@ test.describe('两条导航边（访客的闭环）', () => {
 
     await back.click();
     await expect(page).toHaveURL(/\/explore$/);
-    await expect(page.locator('.blogs-hero h1')).toHaveText('博客');
+    await expect(page.locator('.blogs-hero h1')).toHaveText('提问');
   });
 
   test('core+ 读同一篇：仍是完整成员视图，**没有**那条对外出口', async ({ page }) => {
@@ -257,7 +257,7 @@ test.describe('两条导航边（访客的闭环）', () => {
     await page.goto(`/blog/${pub.id}`);
     await expect(page.locator('#read-controls')).toHaveCount(1);
     // 成员有顶栏与站内列表，多这一条反而碍事 —— 它只给访客。
-    // （成员的顶栏「博客」指向 /blog，所以这里连顶栏一起数也是 0，但断言仍限定在正文区，
+    // （成员的顶栏「提问」指向 /blog，所以这里连顶栏一起数也是 0，但断言仍限定在正文区，
     // 免得将来页脚加了个站外入口就莫名其妙地红。）
     await expect(page.locator('.blog-detail a[href="/explore"]'), '成员视图不该有这条出口').toHaveCount(0);
   });

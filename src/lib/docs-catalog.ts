@@ -187,7 +187,7 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
     group: 'bot',
     slug: 'bot/blog-bot',
     title: '博客发文机器人接入说明',
-    summary: '取栏目、发文与改文、对外可见性三档、每日 20 篇。',
+    summary: '取栏目、发文与改文、对外可见性四档、每日 20 篇。',
   },
   {
     group: 'bot',
@@ -286,6 +286,12 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
     slug: 'deploy',
     title: '部署与运行',
     summary: '从零到上线：环境、数据库、systemd、nginx、TLS、备份与排障。',
+  },
+  {
+    group: 'dev',
+    slug: 'deploy-2c2g',
+    title: '2 核 2G 云服务器部署与运维',
+    summary: '按身份切分的落地手册：构建、systemd、nginx、发版、备份与故障速查。',
   },
   {
     group: 'dev',

@@ -1,11 +1,11 @@
 import type { MetadataRoute } from 'next';
-import { listStories } from '@/lib/story-service';
 import { listIndexableBlogs } from '@/lib/blog-service';
 import { siteBaseUrl } from '@/lib/site-url';
 import { isoWithOffset } from '@/lib/db-time';
 import { DOC_ENTRIES, docHref } from '@/lib/docs-catalog';
+import { isRetiredDocSlug } from '@/lib/retired-features';
 
-export const dynamic = 'force-dynamic'; // 依赖磁盘（故事条目）与库（博客），禁用静态化
+export const dynamic = 'force-dynamic'; // 依赖库（博客）与磁盘（文档），禁用静态化
 
 // ⚠️ 只列**当前对游客真的打得开**的路径。这是给爬虫的邀请函，写进来的每一条都等于
 // 「请来抓、请建索引」。
@@ -29,10 +29,9 @@ export const dynamic = 'force-dynamic'; // 依赖磁盘（故事条目）与库�
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteBaseUrl();
 
-  // 静态路由：首页与故事区对游客开放（`/tool`、`/login` 等无索引价值，不入表）
+  // 静态路由：首页与站点文档。故事区已退役（中间件 410），不再列入。
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${base}/`, changeFrequency: 'daily', priority: 1 },
-    { url: `${base}/story`, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${base}/docs`, changeFrequency: 'weekly', priority: 0.5 },
   ];
 
@@ -40,24 +39,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // 使用指南给玩家、接口说明给机器人开发者、架构与部署给自部署的人（仓库本来就是
   // 公开的，这些内容在 GitHub 上人人可读）。这条「先确认它对匿名请求返回 200」
   // 由构造保证 —— 文档页不做任何档位判定，也没有第二个可见性来源。
-  // 新增文档时不用动这里：登记表加一条，它自己就进表。
-  const docRoutes: MetadataRoute.Sitemap = DOC_ENTRIES.map((entry) => ({
+  // 已随功能退役的文档（鱼干 / 练手盘 / 签到 / 一言 / 故事）从清单里摘掉：
+  // 它们仍在仓库里，但站点正文已 404，不该再请爬虫来抓。
+  const docRoutes: MetadataRoute.Sitemap = DOC_ENTRIES.filter(
+    (entry) => !isRetiredDocSlug(entry.slug)
+  ).map((entry) => ({
     url: `${base}${docHref(entry.slug)}`,
     changeFrequency: 'monthly',
     priority: 0.4,
   }));
-
-  // 故事条目（防御式读盘，缺失则为空）
-  let storyRoutes: MetadataRoute.Sitemap = [];
-  try {
-    storyRoutes = listStories().items.map((it) => ({
-      url: `${base}/story/${it.id}`,
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    }));
-  } catch {
-    storyRoutes = [];
-  }
 
   // 对外公开的文章（只 public 档）。lastModified 取正文的 updatedAt ——
   // 「什么时候改的」对爬虫比「什么时候发的」有用；没有正文行时回落 createdAt。
@@ -85,5 +75,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     staticRoutes.push({ url: `${base}/explore`, changeFrequency: 'daily', priority: 0.8 });
   }
 
-  return [...staticRoutes, ...docRoutes, ...storyRoutes, ...blogRoutes];
+  return [...staticRoutes, ...docRoutes, ...blogRoutes];
 }

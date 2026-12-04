@@ -87,6 +87,20 @@
 
 ## 11. 全量 e2e 的已知非产品失败（2026-11-09 实测）
 
+> **本仓已改变 spec 集合**：退役功能（鱼干 / 签到 / 每日一言 / 游戏 / 画报投喂）的
+> e2e spec 已删除，总数少于上游；下面的通过数只是上游历史基线，不能当作本站当前基线。
+> 判定方法不变：失败 spec 单独跑一遍，再按 `docs/testing.md` 处理顺序依赖。
+
+**2026-11 全量 desktop 实测：347 passed / 59 failed / 9 skipped。** 失败分两类：
+
+- **约 40 条是既有失败**：ChatSidebar 已不再渲染「讨论大区」（`kind === 'lobby'`），
+  但 `chat-features` / `chat-avatar-menu` / `chat-sse` / `chat-unread-mark` /
+  `chat-fold` / `chat-image` / `sticker` / `user-card` / `content-ref` / `mention-picker`
+  仍用 `/chat?channel=lobby` 造数。与退役闸无关；要么恢复大区，要么把这些用例迁到私聊。
+- **4 条编辑器用例在全量长跑中偶发**（`editor-draft` 等），单独跑该文件全绿；
+  按 `docs/testing.md` §4 的顺序依赖处理，不要加 retries。
+
+
 2026-11-09 同一构建连续三轮全量：**672 passed / 17 failed** → **686 / 3** → **689 / 0**
 （desktop 全量 + mobile 响应式子集，16–18 分钟）。0 failed 是当前基线，但单库长跑仍可能
 冒出单条顺序/水合 flake；先按下面方向核对。**这不是跳过名单**，判定方法一律是「把失败

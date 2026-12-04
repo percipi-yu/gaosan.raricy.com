@@ -253,18 +253,15 @@ export async function registerFreshUser(
 /**
  * 以**当前会话身份**发布一篇最小文章，返回 blog_id。
  *
- * 【为什么需要】2026-10 起签到多了一道内容前置条件：名下至少一篇未软删的文章
- * （见 src/lib/checkin-service.ts 头部）。要签到的用例得先跨过它。
- *
- * ⚠️ **只给需要签到的用例调**：它会往库里多写一行博客 + 一行正文，
- * 给不关心签到的用例平添副作用（数文章数、数总条数的用例会被带偏）。
+ * 需要「自己名下有一篇文章」的用例（讨论引用、主页展示、头像框等）用它。
+ * 可见性默认 `core`（发文默认档），需要对外时显式传 `public`。
  */
-export async function publishBlog(page: Page, visibility = 'internal'): Promise<string> {
+export async function publishBlog(page: Page, visibility = 'core'): Promise<string> {
   const res = await page.request.post('/api/blogs', {
     data: {
-      title: `签到前置-${uniqueTag()}`,
-      description: 'e2e：签到前置条件用的最小文章',
-      content: '# e2e\n\n发布过文章才能签到。',
+      title: `e2e-${uniqueTag()}`,
+      description: 'e2e 最小文章',
+      content: '# e2e\n\n用于需要一篇自己名下文章的用例。',
       visibility,
     },
   });

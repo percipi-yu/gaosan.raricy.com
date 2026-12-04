@@ -46,10 +46,10 @@ test.describe('认证主链路', () => {
 
     // 跨页面保持：换几个不同的路由段，每次都是全新的服务端渲染。
     // 只测一个页面不够 —— cookie 的 path 属性设错时，恰好只在某些路径下会发。
-    for (const url of ['/blog', '/checkin', '/']) {
+    for (const url of ['/blog', '/clipboard', '/']) {
       await page.goto(url);
       expect(await serverSeesAuthenticated(page), `导航到 ${url} 后登录态应保持`).toBe(true);
-      // 未登录时 /checkin 会 redirect('/login')，能停在原 URL 本身就是登录态生效的证据
+      // 未登录时 /clipboard 会 redirect('/login')，能停在原 URL 本身就是登录态生效的证据
       expect(new URL(page.url()).pathname).toBe(url);
     }
 
@@ -75,7 +75,7 @@ test.describe('认证主链路', () => {
     expect(await serverSeesAuthenticated(page)).toBe(false);
 
     // 登出必须是服务端认定的：再访问需要登录的页面应被打回
-    await page.goto('/checkin');
+    await page.goto('/clipboard');
     await expect(page).toHaveURL(/\/login/);
   });
 
@@ -122,10 +122,10 @@ test.describe('认证主链路', () => {
 test.describe('登录回跳（next）', () => {
   test('带 next 登录后回到原页，而不是首页', async ({ page }) => {
     // Next 侧一度**完全忽略** next：登录页那个 name="next" 的 hidden input
-    // 从没被发送过，跳转硬编码 '/'。于是「未登录点签到 → 登录 → 落到首页」，
+    // 从没被发送过，跳转硬编码 '/'。于是「未登录点进受控页 → 登录 → 落到首页」，
     // 用户还得自己再点一次。
-    await loginViaUI(page, SEED_USERS.core.username, SEED_PASSWORD, '/checkin');
-    await expect(page).toHaveURL('/checkin');
+    await loginViaUI(page, SEED_USERS.core.username, SEED_PASSWORD, '/clipboard');
+    await expect(page).toHaveURL('/clipboard');
     expect(await serverSeesAuthenticated(page)).toBe(true);
   });
 

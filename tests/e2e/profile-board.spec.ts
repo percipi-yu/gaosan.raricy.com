@@ -276,8 +276,8 @@ test('保存接口回传保存后的整页数据（顶层 count / blocks / isDef
 
 test('目标降档后：本人看到「已不可用 + 换一个」，访客看不到这一块，整页仍能保存', async ({ page }) => {
   const u = await registerFreshUser(page, { core: true });
-  // internal 档：指针本身合法（是本人的文章），但对外不可读 —— 正是「降档」后的状态
-  const hidden = await publishBlog(page, 'internal');
+  // core 档：指针本身合法（是本人的文章），但访客不可读 —— 正是「降档」后的状态
+  const hidden = await publishBlog(page, 'core');
 
   const saved = await saveBlocks(page, [
     { id: '', kind: 'blog', x: 0, y: 0, w: 2, h: 1, config: { blogId: hidden } },
@@ -437,7 +437,7 @@ test('手机：按住左上角把手拖到另一张卡上即与它换位', async
 
 test('文章高卡片显示正文摘要；查看态点文字块弹出详情，Esc / 点背景关闭', async ({ page }) => {
   const u = await registerFreshUser(page, { core: true });
-  const blog = await publishBlog(page, 'public'); // 正文：# e2e / 发布过文章才能签到。
+  const blog = await publishBlog(page, 'public'); // 正文：# e2e / 用于需要一篇自己名下文章的用例。
 
   const saved = await saveBlocks(page, [
     { id: '', kind: 'blog', x: 0, y: 0, w: 2, h: 2, config: { blogId: blog } },
@@ -449,7 +449,7 @@ test('文章高卡片显示正文摘要；查看态点文字块弹出详情，Es
   // h≥2 的文章块有第二行空间 → 显示正文纯文本摘要（不是 description 的复制品）
   const tall = page.locator('.bento-card--blog.is-tall');
   await expect(tall).toHaveCount(1);
-  await expect(tall.locator('.bento-blog__excerpt')).toContainText('发布过文章才能签到');
+  await expect(tall.locator('.bento-blog__excerpt')).toContainText('用于需要一篇自己名下文章的用例');
 
   // 查看态点文字块：详情层是带 dialog 语义的模态，从卡片位置放大过来
   const text = page.locator('.bento-card--text .bento-text.is-tappable');
