@@ -387,7 +387,7 @@ describe('知识库栏目（自己的一套，与博客栏目分家）', () => {
 });
 
 describe('知识库审核闭环', () => {
-  it('投稿即待审，通过后才进目录；退回必须给理由', async () => {
+  it('投稿即待审，通过后才进目录；退回与下架都必须给理由', async () => {
     const author = await makeUser();
     const reviewer = await makeUser({ role: 'volunteer' });
     const { id } = await createKbEntry({
@@ -413,12 +413,23 @@ describe('知识库审核闭环', () => {
     const approved = await listKbDirectory({ viewer: { id: author.id, role: 'core' } });
     expect(approved.items.map((i) => i.id)).toEqual([id]);
 
+    await expect(
+      reviewKbEntry({ id, reviewer: { id: reviewer.id, role: 'volunteer' }, action: 'retire' })
+    ).rejects.toMatchObject({ code: 'invalid' });
+
     await reviewKbEntry({
       id,
       reviewer: { id: reviewer.id, role: 'volunteer' },
       action: 'retire',
+      reason: '内容已过时',
     });
     expect((await listKbDirectory({ viewer: { id: author.id, role: 'core' } })).items).toHaveLength(0);
+    expect(
+      await prisma.notification.findFirst({
+        where: { recipientId: author.id, action: '知识库下架' },
+        select: { detail: true, objectId: true },
+      })
+    ).toMatchObject({ detail: '内容已过时', objectId: id });
   });
 
   it('可见性只有两档：提交 volunteer 直接报参数非法', async () => {

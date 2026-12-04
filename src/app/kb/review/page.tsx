@@ -42,7 +42,7 @@ export default async function KbReviewPage({
       <PageHeader
         title="知识库审核"
         back={{ href: '/kb', label: '返回知识库' }}
-        description="通过后条目进入目录；退回必须给出理由，作者改稿后会重新提交。"
+        description="通过后条目进入目录；退回与下架必须给出理由，结果会通知作者。"
       />
 
       <nav className="kb-meta" aria-label="按状态筛选">

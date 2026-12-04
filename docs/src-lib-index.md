@@ -5,7 +5,7 @@
 范围：`src/lib` 根目录下全部 `*.ts`，不含 `md-editor/`、`reactive/` 等子目录。
 
 - 文件数：163
-- 合计行数：36862（含空行）
+- 合计行数：36871（含空行）
 
 | 文件 | 行数 | 导出数 | 一句话职责 |
 | --- | ---: | ---: | --- |
@@ -107,7 +107,7 @@
 | `kb-category-service.ts` | 292 | 11 | 知识库栏目（`kb_categories`）的管理端读写口 |
 | `kb-comment-service.ts` | 601 | 11 | 知识库评论（楼中楼 + 图片附件 + 点赞） |
 | `kb-limits.ts` | 29 | 6 | 知识库「标题 / 摘要 / 正文 / 审核意见」长度上限的**唯一定义** |
-| `kb-service.ts` | 906 | 31 | 知识库（本站把原来的故事区改造成知识库） |
+| `kb-service.ts` | 913 | 31 | 知识库（本站把原来的故事区改造成知识库） |
 | `kb-sort.ts` | 31 | 4 | 知识库目录排序的**唯一词表**（零依赖，服务端与客户端共用） |
 | `kb-visibility.ts` | 95 | 10 | 知识库可见性的词表（零依赖，服务端与客户端共用） |
 | `legacy-redirect.ts` | 10 | 1 | （文件头未注明职责） |
@@ -127,7 +127,7 @@
 | `mention-shared.ts` | 24 | 4 | 评论与讨论共用的 @ 词汇；零依赖，客户端也可直接使用。 |
 | `motion.ts` | 31 | 3 | 脚本侧要用的两档时长：样式在 src/styles-scss/abstracts/_variables.scss |
 | `navigation-back.ts` | 48 | 4 | 文章页「返回上页」的落点判据（纯函数，**零依赖**） |
-| `notification-service.ts` | 337 | 14 | 通知业务逻辑 |
+| `notification-service.ts` | 339 | 14 | 通知业务逻辑 |
 | `oauth.ts` | 651 | 45 | OAuth 2.0 Authorization Code 核心库（raricy 作为 IdP） |
 | `page-window.ts` | 20 | 1 | 分页页码窗口（window-of-3）：始终显示首尾页，当前页 ±window 的页码照常显示， |
 | `pagination.ts` | 27 | 2 | 分页参数的**唯一归一入口**（R3-412 / C11） |

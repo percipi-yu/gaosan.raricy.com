@@ -65,10 +65,12 @@ const ACTION_PREF_MAP: Readonly<Record<string, NotifyPrefKey>> = {
   申诉结果: 'notifyAdmin',
   栏目发文提醒: 'notifyAdmin',
   // 知识库审核回执（kb-service.reviewKbEntry）：退回是「你要改稿」，通过是「已经放出」，
-  // 两者都是**审核决定**的结果，与「文章被编辑」那种内容自身的动作不是一类 —— 归到
-  // 管理通知这一档。⚠️ 这是刻意登记的：漏登记 = 不受偏好拦截、关掉开关照发。
+  // 下架是「已发布内容被拿掉」，三者都是**审核决定**的结果，与「文章被编辑」那种内容
+  // 自身的动作不是一类 —— 归到管理通知这一档。⚠️ 这是刻意登记的：漏登记 = 不受偏好
+  // 拦截、关掉开关照发。
   知识库通过: 'notifyAdmin',
   知识库退回: 'notifyAdmin',
+  知识库下架: 'notifyAdmin',
 };
 
 /**

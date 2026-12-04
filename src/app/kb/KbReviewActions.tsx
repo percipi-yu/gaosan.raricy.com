@@ -15,6 +15,8 @@ type ReviewAction = 'approve' | 'reject' | 'retire';
  *
  * 【为什么退回要理由】退回是作者改稿的唯一线索。「没过」而不说为什么，
  * 作者只能盲改，第二轮还是同一个问题 —— 这是审核队列最容易积压的成因。
+ * 【为什么下架也要理由】下架是把已发布的内容拿掉；不说原因，作者只会看到条目
+ * 突然从目录里消失，既不知道怎么改，也无从判断是不是误操作。
  */
 export default function KbReviewActions({
   id,
@@ -32,6 +34,10 @@ export default function KbReviewActions({
 
   async function send(action: ReviewAction) {
     if (busy) return;
+    if (action !== 'approve' && !reason.trim()) {
+      setError(action === 'reject' ? '退回时必须填写理由' : '下架时必须填写理由');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -62,7 +68,7 @@ export default function KbReviewActions({
   return (
     <div className="kb-review">
       <div className="form-group">
-        <label className="form-label" htmlFor={`kb-reason-${id}`}>审核意见</label>
+        <label className="form-label" htmlFor={`kb-reason-${id}`}>审核意见 / 下架原因</label>
         <textarea
           id={`kb-reason-${id}`}
           className="form-control"
@@ -70,7 +76,7 @@ export default function KbReviewActions({
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           maxLength={KB_REASON_MAX}
-          placeholder="退回时必须填写理由；通过或下架时可留空。"
+          placeholder="退回或下架时必须填写理由；通过时可留空。"
         />
       </div>
 

@@ -56,9 +56,13 @@ export default async function KbMinePage() {
                     <Link href={`/kb/${item.id}/edit`}>改稿</Link>
                   )}
                 </div>
-                {item.status === 'rejected' && item.reviewReason && (
-                  <p className="form-hint">审核意见：{item.reviewReason}</p>
-                )}
+                {(item.status === 'rejected' || item.status === 'retired') &&
+                  item.reviewReason && (
+                    <p className="form-hint">
+                      {item.status === 'retired' ? '下架原因：' : '审核意见：'}
+                      {item.reviewReason}
+                    </p>
+                  )}
               </div>
             </div>
           ))}

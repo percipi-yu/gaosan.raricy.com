@@ -369,6 +369,12 @@ describe('notification-service', () => {
       expect(await prisma.notification.count({ where: { recipientId: u.id } })).toBe(4);
     });
 
+    it('知识库三种审核回执都归 notifyAdmin', () => {
+      for (const action of ['知识库通过', '知识库退回', '知识库下架']) {
+        expect(prefForAction(action), action).toBe('notifyAdmin');
+      }
+    });
+
     // ── 回归 2：两类曾经逃过全部偏好的通知，现已归入 notifyAdmin ──────────
     //
     // 「栏目发文提醒」「申诉结果」都不含任何关键字 → 旧实现返回 null → 关了

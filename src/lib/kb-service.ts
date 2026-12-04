@@ -9,7 +9,7 @@
 // 【状态机】
 //   pending --approve--> approved --retire--> retired
 //   pending --reject--> rejected --改稿--> pending（revision +1，重审）
-// 退回必须给理由（`reason` 必填）；通过/下架可空。
+// 退回与下架必须给理由（`reason` 必填）；通过可空。
 //
 // 【可见性】只有 core / public 两档（知识库没有「仅志愿者及以上」，见 kb-visibility.ts）。
 // 本文件负责把「状态 + 可见性 + 软删 + 查看者」合成一个 canView，别在页面里
@@ -713,7 +713,8 @@ export type KbReviewAction = 'approve' | 'reject' | 'retire';
  * 审核（志愿者及以上）。
  *
  * `approve` / `reject` 只作用于 `pending`；`retire` 只作用于 `approved`。
- * 退回必须给理由 —— 「为什么没过」是作者改稿的唯一线索。
+ * 退回与下架都必须给理由 —— 退回是作者改稿的唯一线索，下架是对已发布内容的处置，
+ * 作者需要知道为什么被拿掉（回执与条目页都会显示）。
  * 审核动作与审计日志同事务提交，日志进 /audit 公示面。
  */
 export async function reviewKbEntry(params: {
@@ -727,7 +728,9 @@ export async function reviewKbEntry(params: {
 
   const reason = typeof params.reason === 'string' ? params.reason.trim() : '';
   if (reason.length > KB_REASON_MAX) throw new KbError('invalid', `审核意见不能超过 ${KB_REASON_MAX} 字`);
-  if (params.action === 'reject' && !reason) throw new KbError('invalid', '退回时必须填写理由');
+  if (params.action !== 'approve' && !reason) {
+    throw new KbError('invalid', params.action === 'reject' ? '退回时必须填写理由' : '下架时必须填写理由');
+  }
 
   // 先取作者与标题：审核回执要发给作者（通过 / 退回都要发，见下面的说明）。
   // 作者不随审核而变，所以这一读放在事务外是安全的 —— 少了它就只能发一条无主通知。
@@ -788,23 +791,27 @@ export async function reviewKbEntry(params: {
 
   if (!changed) throw new KbError('bad_state', '条目状态已变化，请刷新后重试');
 
-  // 审核回执：通过 / 退回都要让作者知道。在此之前退回等于「石沉大海」—— 作者只有自己
-  // 去 /kb/mine 翻才看得到，而退回的全部意义就是「照着意见改一版」。
+  // 审核回执：通过 / 退回 / 下架都要让作者知道。在此之前退回等于「石沉大海」——
+  // 作者只有自己去 /kb/mine 翻才看得到，而退回的全部意义就是「照着意见改一版」；
+  // 下架同理：不写原因、不通知，作者只会看到条目突然从目录里消失。
   //
   // 【为什么在事务外】审核结果已经落库，通知属于「尽量送达」：通知写失败不该把审核
   // 回滚（与删评论时审计写失败同一条口径）。跳过自己审自己的情况 —— 给人发「你通过了
   // 自己的稿子」没有信息量。
-  // 下架（retire）不发：那是对**已发布**内容的处置，作者会直接从目录里消失；
-  // 要通知就该走「下架并留言」那一套，不在这里顺手加。
-  if (params.action !== 'retire' && subject.authorId !== params.reviewer.id) {
+  if (subject.authorId !== params.reviewer.id) {
     try {
       await sendNotification({
         recipientId: subject.authorId,
-        action: nextStatus === 'approved' ? '知识库通过' : '知识库退回',
+        action:
+          params.action === 'approve'
+            ? '知识库通过'
+            : params.action === 'reject'
+              ? '知识库退回'
+              : '知识库下架',
         actorId: params.reviewer.id,
         objectType: 'kb_entry',
         objectId: params.id,
-        // 退回理由就是这条通知的正文；通过时通常为空。
+        // 退回 / 下架理由就是这条通知的正文；通过时通常为空。
         detail: reason || null,
         prefKey: 'notifyAdmin',
       });

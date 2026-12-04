@@ -167,11 +167,14 @@ export default async function KbDetailPage({ params }: { params: Promise<{ id: s
               </div>
             )}
 
-            {entry.status === 'rejected' && entry.reviewReason && (isAuthor || isReviewer) && (
-              <p className="kb-status-bar__reason" role="status">
-                审核意见：{entry.reviewReason}
-              </p>
-            )}
+            {(entry.status === 'rejected' || entry.status === 'retired') &&
+              entry.reviewReason &&
+              (isAuthor || isReviewer) && (
+                <p className="kb-status-bar__reason" role="status">
+                  {entry.status === 'retired' ? '下架原因：' : '审核意见：'}
+                  {entry.reviewReason}
+                </p>
+              )}
 
             {contentNode}
           </div>
