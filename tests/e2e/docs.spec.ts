@@ -52,8 +52,8 @@ test('旧计划书签保留章节并进入归档，旧架构专题锚点提供�
   await expect(page).toHaveURL(/\/docs\/archive\/test-suite-audit#sec-8$/);
   await expect(page.locator('[id="sec-8"]')).toBeVisible();
 
-  await page.goto('/docs/architecture#sec-6.17');
-  const topic = page.locator('tr').filter({ has: page.locator('[id="sec-6.17"]') });
+  await page.goto('/docs/architecture#sec-6.20');
+  const topic = page.locator('tr').filter({ has: page.locator('[id="sec-6.20"]') });
   await topic.getByRole('link').click();
   await expect(page).toHaveURL(/\/docs\/agent-domain-rules#sec-2\.23$/);
   await expect(page.locator('[id="sec-2.23"]')).toBeVisible();

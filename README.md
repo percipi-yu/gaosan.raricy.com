@@ -2,7 +2,7 @@
 
 面向高三同学的答疑交流平台：**高三学生提问、大一志愿者答疑，沉淀下来的答案进入共享知识库。**
 
-- 开源仓库：<https://github.com/raricycms/gaosan.raricy.com>
+- 开源仓库：<https://github.com/percipi-yu/gaosan.raricy.com>
 - 联系方式：wangyaozheng0917@gmail.com ｜ 站长：羽众
 - 标语：纷兮繁兮，众生如羽
 
@@ -13,7 +13,7 @@
 | **知识库** `/kb` | 经过审核的答疑沉淀。核心用户及以上可投稿，志愿者审核通过后进入目录；条目只有「仅核心用户及以上 / 公开」两档可见性；支持栏目、搜索、排序、点赞与评论 |
 | **提问** `/blog` | 本站的核心交互。发布即生效（无审核），可见范围四档：凭链接可读 / 仅志愿者及以上 / 仅核心用户及以上 / 公开；评论区支持匿名化名、楼中楼、点赞，可收藏到收藏夹 |
 | **私聊** `/chat` | 一对一交流。未读在顶栏「私聊」上提示；支持保存消息、静音、会话内搜索 |
-| **工具箱** `/tool` | 云剪贴板、图床、音频床、投票箱、格式转换器（本机处理）、几何计算器、我的收藏夹 |
+| **工具箱** `/tool` | 云剪贴板、图床、音频床、投票箱、我的收藏夹 |
 | **账号与权限** | `user < core < volunteer < admin < owner` 五档；注册必须邀请码，邀请码分「核心用户 / 志愿者」两档；禁言、审计日志与申诉流程 |
 | **文档** `/docs` | 站点文档：往 `content/site-docs/` 里丢一个 `.md` 就会出现于索引，文件序号只决定顺序、不进 URL |
 
@@ -43,7 +43,7 @@
 | `tests/` | vitest 单测 + Playwright e2e |
 | `docs/` | 开发者文档；索引见 `docs/README.md` |
 | `instance/` | 运行时数据（gitignored）：avatars / database / images / audio / stickers |
-| `public/` | 静态资源；`static/{emoji,converter}/` 是 `npm ci` 时生成并拷贝的 |
+| `public/` | 静态资源；`static/emoji/` 是 `npm ci` 时生成并拷贝的 |
 
 ## 快速开始
 
@@ -96,7 +96,6 @@ npx tsx scripts/bootstrap-owner.mts   # 默认用户名「羽众」、默认站�
 | `npm run lib:index` | 重新生成 `docs/src-lib-index.md`（改过 `src/lib/*.ts` 文件头必跑） |
 | `npm run smoke` / `diagnose` / `check:secrets` | 只读冒烟 / 部署自检 / 密钥是否进过版本库 |
 | `npm run search:rebuild` | 诊断用：强制重建公开正文索引 |
-| `npm run prepare:converter` | 生成格式转换器引擎资源（约 65MB，不入库） |
 
 ## 数据库与迁移
 

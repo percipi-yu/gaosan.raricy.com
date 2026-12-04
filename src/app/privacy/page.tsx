@@ -154,8 +154,8 @@ export default function PrivacyPage() {
           当前没有「对某个 core 机器人单独隐藏提问或知识库条目」的功能。
         </p>
         <p>
-          4.3 本站格式转换器与几何计算器等工具在浏览器本地处理您的输入与文件，不将其上传至本站或第三方服务。
-          使用剪贴板、图床、音频床等云端存储功能则会上传您提交的内容，二者的数据流向不同。
+          4.3 本站的文字与图片上传均在服务器端处理，没有在浏览器本地处理文件的工具。
+          使用剪贴板、图床、音频床等云端存储功能会上传您提交的内容；未主动提交的内容不上传。
         </p>
 
         <h2>5. 通知与业务自动处理</h2>
@@ -255,7 +255,7 @@ export default function PrivacyPage() {
         <p>如需行使个人信息权利、注销账号、投诉第三方处理或提出其他疑问，请联系本站运营者：</p>
         <ul>
           <li>电子邮件：<a href="mailto:wangyaozheng0917@gmail.com">wangyaozheng0917@gmail.com</a></li>
-          <li>GitHub：<a href="https://github.com/raricycms/gaosan.raricy.com" target="_blank" rel="noreferrer">raricycms/gaosan.raricy.com</a>（公开 issue 中请勿填写密码、凭据或其他隐私）</li>
+          <li>GitHub：<a href="https://github.com/percipi-yu/gaosan.raricy.com" target="_blank" rel="noreferrer">percipi-yu/gaosan.raricy.com</a>（公开 issue 中请勿填写密码、凭据或其他隐私）</li>
         </ul>
         <p style={{ textAlign: 'right', color: 'var(--color-text-tertiary)', fontSize: '0.85rem', marginTop: '2.5rem' }}>
           最后更新：2026年12月2日

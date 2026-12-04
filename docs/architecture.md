@@ -100,6 +100,5 @@ Next.js App Router 和 React 提供页面与 API。主站通过 Prisma 访问 SQ
 | <span id="sec-6.12">公开目录与索引</span> | `docs/agent-domain-rules.md` §2.19 |
 | <span id="sec-6.15">音频床</span> | `docs/agent-domain-rules.md` §2.16 |
 | <span id="sec-6.16">匿名评论</span> | `docs/agent-domain-rules.md` §2.20 |
-| <span id="sec-6.17">浏览器本地文件处理</span> | `docs/agent-domain-rules.md` §2.23 |
-| <span id="sec-6.20">私聊消息保存</span> | `docs/agent-domain-rules.md` §2.24 |
+| <span id="sec-6.20">私聊消息保存</span> | `docs/agent-domain-rules.md` §2.23 |
 | <span id="sec-6.23">正文编译与首屏</span> | `docs/content-rendering.md` §1 |

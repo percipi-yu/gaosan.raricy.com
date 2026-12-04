@@ -137,7 +137,7 @@ if (missing.length > 0) {
 // `--check` 曾经放在拷贝之后：于是 `npm run emoji:check` 会先 mkdir + **清空整个
 // public/static/emoji/**，再逐文件重拷（连 LICENSE.txt 一起重写），最后检查「刚
 // 刚拷完」的目录 —— 名为 check 实为写操作，缺项列表几乎必然为空，在只读文件系统
-// 上还会失败。与 copy-converter-assets.mjs 的顺序保持一致：check 只读、先返回。
+// 上还会失败。check 只读、先返回。
 
 if (process.argv.includes('--check')) {
   const absent = faces.filter((f) => !fs.existsSync(path.join(DEST, f.file)));

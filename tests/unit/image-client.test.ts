@@ -8,12 +8,12 @@
 // 【为什么这段值得单独钉】它就是「文件内容与声明的格式不匹配」这条报错的解药：
 //   · 位图的声明错了（PNG 存成 .jpg、Windows 给不出 type）→ **按内容纠正**，不拒；
 //   · iPhone 的 HEIC → 浏览器里就地转 JPEG（服务端没有 HEVC 解码器）；
-//   · 实况照片的 .MOV / AVIF → 讲清楚它是什么，并指到 /tool/convert；
+//   · 实况照片的 .MOV / AVIF → 讲清楚它是什么；
 //   · SVG 在只收位图的入口（讨论 / 评论 / 编辑器）挡掉 —— raw 路由对它强制附件，
 //     <img> 内联必然失败，放进去只会得到一张裂图。
 //
 // heic2any 是 WASM + Worker 的浏览器引擎，node 里跑不起来 —— 这里用 vi.mock 替掉它，
-// 只验「转出来之后我们怎么包装」这一段（真解码由 /tool/convert 那条路长期在跑）。
+// 只验「转出来之后我们怎么包装」这一段（真解码由浏览器里的转码路径长期在跑）。
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { describe, expect, it, vi } from 'vitest';
@@ -138,11 +138,11 @@ describe('prepareImageFile（按字节纠正）', () => {
     expect(out.message).toContain('实况照片');
   });
 
-  it('AVIF → 指到站内格式转换器', async () => {
+  it('AVIF → 说明暂不支持，请先转成 JPEG 或 PNG', async () => {
     const out = await prepareImageFile(file(ftyp('avif'), 'a.avif', 'image/avif'));
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.message).toContain('/tool/convert');
+    expect(out.message).toContain('AVIF');
   });
 
   it('★ HEIC → 转成 JPEG（类型与后缀一起改，否则服务端又会拿到一个错名字）', async () => {
@@ -160,7 +160,7 @@ describe('prepareImageFile（按字节纠正）', () => {
     const out = await prepareImageFile(file(ftyp('heic'), 'broken.heic', 'image/heic'));
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.message).toContain('/tool/convert');
+    expect(out.message).toContain('JPEG');
   });
 });
 

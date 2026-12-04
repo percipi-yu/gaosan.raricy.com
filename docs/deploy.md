@@ -334,13 +334,12 @@ npm ci --include=dev
 npx prisma generate
 ```
 
-`npm ci` 会跑 `postinstall`，把两个静态素材目录从 npm 包里**生成**出来
-（它们都是包的派生产物、不入库，见 `.gitignore`）：
+`npm ci` 会跑 `postinstall`，把静态素材目录从 npm 包里**生成**出来
+（它是包的派生产物、不入库，见 `.gitignore`）：
 
 | 目录 | 来源包 | 少了会怎样 |
 |---|---|---|
 | `public/static/emoji/` | `@twemoji/svg` | 正文里的 `[@黄脸/…]` **静默降级成字面量**（不是裂图） |
-| `public/static/converter/` | `@ffmpeg/core`、`pdfjs-dist`、`tesseract.js` 等 | 格式转换器（`/tool/convert`）的音视频 / PDF / OCR 功能报「引擎加载失败」（约 65MB，含 ffmpeg 核心与 OCR 语言包） |
 
 > **`public/static/frames/`（头像框素材）不在上表里** —— 它是我们自己画的、
 > **随代码入库**的，`git pull` 就有，不需要任何生成步骤。少了它会**静默不显示
@@ -351,8 +350,7 @@ npx prisma generate
 手工补一次：
 
 ```bash
-npm run prepare:emoji && npm run prepare:converter
-# 只想核对转换器资产是否齐（CI 用）：npm run converter:check
+npm run prepare:emoji
 ```
 
 **字体资产**（`public/static/fonts/`）不一样：它们是**随代码入库的二进制**（OFL-1.1，
@@ -374,8 +372,8 @@ npm run build
 ```
 
 `build` = `node scripts/build.mjs`：依次 **PWA 图标台账校验**（`make-pwa-icons.mjs --check`）→
-`prisma generate` → `copy-converter-assets`（转换器引擎资产）→ `next build`。
-先按当前 `schema.prisma` 重新生成 Prisma Client，并确保转换器引擎资产就位。
+`prisma generate` → `next build`。
+先按当前 `schema.prisma` 重新生成 Prisma Client。
 **不要跳过它直接 `next build`**——否则 `node_modules/.prisma/client` 还是上次生成的旧类型，
 schema 新增字段（如 `focusMode`）会报 `Property 'x' does not exist on type 'SafeUser'`。
 

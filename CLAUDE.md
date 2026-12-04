@@ -118,7 +118,6 @@
 | 讨论、顶栏、通知、SSE | 子系统手册的推送边界与讨论小节；`src/lib/chat-service.ts`、`src/lib/topbar-bus.ts` |
 | 内容渲染、表情、音频、用户名片 | 子系统手册的 Markdown / 内容渲染与对应引用类型小节；`src/lib/reactive/` |
 | 博客对外可见性、匿名评论、收藏夹 | 子系统手册对应小节，重点检查所有对外出口 |
-| 格式转换器 | 子系统手册的格式转换器小节；保持文件字节不出浏览器 |
 | 样式、组件、布局 | `docs/frontend-styles.md` 中对应组件 / 场景小节；必要时查子系统手册的布局约束 |
 | 运维、排障 | `docs/cli.md`、`docs/deploy.md`、`docs/known-red.md` 中相关章节 |
 

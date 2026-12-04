@@ -98,7 +98,7 @@ const REJECT_MESSAGES: Record<UploadRejectReason, string> = {
   unsupported: '仅支持 PNG / JPEG / GIF / WebP',
   mismatch: '文件内容与文件格式不符，或文件已损坏',
   unknown: '无法识别图片内容：文件可能已损坏，或不是图片',
-  avif: '暂不支持 AVIF，请先用 /tool/convert 转成 JPEG 或 PNG',
+  avif: '暂不支持 AVIF，请先转成 JPEG 或 PNG 再上传',
   video: '这是视频文件。iPhone 实况照片的 .MOV 是它的动态部分，请分享其中的静态照片（HEIC / JPEG）',
 };
 
@@ -184,7 +184,7 @@ export async function prepareImageFile(
   } catch {
     return {
       ok: false,
-      message: 'HEIC 转换失败：文件可能损坏或是不支持的变体，可到 /tool/convert 再试一次',
+      message: 'HEIC 转换失败：文件可能损坏或是不支持的变体，请改用 JPEG 重新上传',
     };
   }
 }

@@ -19,7 +19,7 @@
 // （同样记在 CLAUDE.md 里）。
 //
 // 其余步骤与原命令逐字一致，顺序未动：prisma generate（client 必须先于 next build）
-// → copy-converter-assets（转换器引擎资产）→ next build。
+// → next build。
 // 另有一道前置校验：PWA 图标台账（`make-pwa-icons.mjs --check`）。图标与 manifest 是
 // 构建产物之外**随代码入库**的素材，漏重跑生成脚本只会到安装时才坏；所以放进 build，
 // 而不是等某个用例或 CI 想起来跑它。
@@ -80,7 +80,6 @@ try {
 
 run('校验 PWA 图标台账', 'node', ['scripts/make-pwa-icons.mjs', '--check']);
 run('prisma generate', 'npx', ['prisma', 'generate']);
-run('复制转换器引擎资产', 'node', ['scripts/copy-converter-assets.mjs']);
 run('next build', 'npx', ['next', 'build'], {
   NODE_OPTIONS: nextBuildNodeOptions(process.env.NODE_OPTIONS),
 });

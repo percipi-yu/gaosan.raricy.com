@@ -33,7 +33,7 @@ export default function Footer({ children }: { children?: ReactNode }) {
           </div>
           <div className="site-footer-right">
             <div className="social-links">
-              <a href="https://github.com/raricycms/gaosan.raricy.com" aria-label="GitHub">
+              <a href="https://github.com/percipi-yu/gaosan.raricy.com" aria-label="GitHub">
                 <span className="icon icon-github" aria-hidden="true"></span>
               </a>
               <a href="/contact" aria-label="联系本站">

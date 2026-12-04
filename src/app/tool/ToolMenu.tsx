@@ -1,16 +1,13 @@
 'use client';
 
 // 工具箱菜单。
-// 搜索、过滤、分组与卡片均走 tool-new-* BEM 类。
-// 清单只有这一份：站务工具、文件处理、数学 / 几何三组，增删工具直接改下面的数组。
+// 搜索与卡片均走 tool-new-* BEM 类；清单只有这一份，增删工具直接改下面的数组。
 import Link from 'next/link';
 import { useState } from 'react';
 import {
   ArrowRight,
   AudioLines,
-  Calculator,
   Clipboard,
-  FileCog,
   Image,
   Search,
   Star,
@@ -18,9 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-type Cat = 'site' | 'file' | 'math';
 type Tool = {
-  cat: Cat;
   kw: string;
   href: string;
   icon: LucideIcon;
@@ -28,12 +23,10 @@ type Tool = {
   desc: string;
   tags: string[];
   coreOnly?: boolean;
-  featured?: boolean;
 };
 
-const SITE: Tool[] = [
+const TOOLS: Tool[] = [
   {
-    cat: 'site',
     kw: '云剪贴板 clipboard 云端 文本 分享 片段 markdown 引用',
     href: '/clipboard',
     icon: Clipboard,
@@ -44,7 +37,6 @@ const SITE: Tool[] = [
     tags: ['片段', 'Markdown', '引用'],
   },
   {
-    cat: 'site',
     kw: '图床 图片 image 上传 托管',
     href: '/image',
     icon: Image,
@@ -53,7 +45,6 @@ const SITE: Tool[] = [
     tags: ['图片', '上传', '分享'],
   },
   {
-    cat: 'site',
     kw: '音频床 audio 音频 声音 音乐 mp3 m4a ogg 上传 托管 分享',
     href: '/audio',
     icon: AudioLines,
@@ -64,7 +55,6 @@ const SITE: Tool[] = [
     // 档位不够的人点进来是就地 403 —— 「入口不跟着藏」，与「我的收藏夹」那条同口径。
   },
   {
-    cat: 'site',
     kw: '投票 vote 问卷 调查',
     href: '/vote',
     icon: Vote,
@@ -74,7 +64,6 @@ const SITE: Tool[] = [
     coreOnly: true,
   },
   {
-    cat: 'site',
     kw: '收藏夹 favorite 收藏 星标 整理 分享',
     href: '/favorite',
     icon: Star,
@@ -87,33 +76,9 @@ const SITE: Tool[] = [
   },
 ];
 
-const FILE_TOOLS: Tool[] = [
-  {
-    cat: 'file',
-    kw: '格式 转换 文件 图片 音频 视频 文档 PDF 表格 字幕 电子书 压缩包 JPG JPEG PNG WebP AVIF HEIC OGG MP3 WAV FLAC M4A MP4 MKV XLSX CSV JSON EPUB ZIP RAR 7Z converter',
-    href: '/tool/convert',
-    icon: FileCog,
-    title: '格式转换器',
-    desc: '图片 / 音频 / 视频 / 文档 PDF / 表格 / 字幕 / 电子书 / 压缩包互转，文件在本机处理',
-    tags: ['图片', '音频', '本地处理'],
-  },
-];
-
-const MATH: Tool[] = [
-  {
-    cat: 'math',
-    kw: '几何 计算器 数学 距离 圆锥曲线 椭圆 抛物线 双曲线 四面体 求导 偏导 拉格朗日 符号计算 geometry calculator',
-    href: '/tool/geometry',
-    icon: Calculator,
-    title: '几何计算器',
-    desc: '平面与空间距离、圆锥曲线交点、多项式求导与拉格朗日乘数法，结果精确输出',
-    tags: ['几何', '符号计算', '本地处理'],
-  },
-];
-
 function ToolCard({ t }: { t: Tool }) {
-  const inner = (
-    <>
+  return (
+    <Link className="tool-new-card" href={t.href}>
       <div className="tool-new-card__header">
         <div className="tool-new-card__header-info">
           <h3 className="title">
@@ -137,107 +102,53 @@ function ToolCard({ t }: { t: Tool }) {
           开始使用 <ArrowRight aria-hidden="true" />
         </span>
       </div>
-    </>
-  );
-  return t.href.startsWith('/') ? (
-    <Link
-      className={`tool-new-card${t.featured ? ' tool-new-card--featured' : ''}`}
-      data-cat={t.cat}
-      data-kw={t.kw}
-      href={t.href}
-    >
-      {inner}
     </Link>
-  ) : (
-    <a className="tool-new-card" data-cat={t.cat} data-kw={t.kw} href={t.href}>
-      {inner}
-    </a>
   );
 }
 
 export default function ToolMenu({ isCore }: { isCore: boolean }) {
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState<'all' | Cat>('all');
 
   const query = q.trim().toLowerCase();
-  const site = SITE.filter((t) => !t.coreOnly || isCore);
-
-  const match = (t: Tool) => {
-    const okCat = cat === 'all' || t.cat === cat;
-    const haystack = [t.kw, t.title, t.desc, ...t.tags].join(' ').toLowerCase();
-    return okCat && (!query || haystack.includes(query));
-  };
-
-  const blocks = [
-    { key: 'site', title: '站务工具', items: site.filter(match) },
-    { key: 'file', title: '文件处理', items: FILE_TOOLS.filter(match) },
-    { key: 'math', title: '数学 / 几何', items: MATH.filter(match) },
-  ];
-
-  const total = blocks.reduce((n, b) => n + b.items.length, 0);
+  const items = TOOLS.filter((t) => {
+    if (t.coreOnly && !isCore) return false;
+    if (!query) return true;
+    return [t.kw, t.title, t.desc, ...t.tags].join(' ').toLowerCase().includes(query);
+  });
 
   return (
     <>
       <section className="tool-new-hero">
         <div className="container">
           <h1 className="tool-new-hero__title">工具箱</h1>
-          <p className="tool-new-hero__description">站内服务、文件转换与数学计算。</p>
+          <p className="tool-new-hero__description">站内服务。</p>
           <div className="tool-new-hero__search">
             <input
               type="text"
               className="search-input"
-              placeholder="搜索工具或类别，例如：剪贴板、格式转换、几何…"
+              placeholder="搜索工具，例如：剪贴板、图床、投票…"
               aria-label="搜索工具"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-          </div>
-          <div className="tool-new-hero__filters">
-            {(
-              [
-                ['all', '全部'],
-                ['site', '站务工具'],
-                ['file', '文件处理'],
-                ['math', '数学 / 几何'],
-              ] as Array<['all' | Cat, string]>
-            ).map(([c, label]) => (
-              <button
-                key={c}
-                type="button"
-                className={`filter-pill${cat === c ? ' active' : ''}`}
-                onClick={() => setCat(c)}
-                aria-pressed={cat === c}
-              >
-                {label}
-              </button>
-            ))}
           </div>
         </div>
       </section>
 
       <div className="container">
         <section className="tool-new-grid">
-          {total === 0 ? (
+          {items.length === 0 ? (
             <div className="tool-new-empty">
               <Search className="tool-new-empty__icon" aria-hidden="true" />
               <p className="tool-new-empty__text">没有匹配的工具</p>
-              <p className="tool-new-empty__subtext">
-                换个关键词，或把分类切回「全部」。
-              </p>
+              <p className="tool-new-empty__subtext">换个关键词再试试。</p>
             </div>
           ) : (
-            blocks.map((b) =>
-              b.items.length > 0 ? (
-                <div className="tool-new-grid__section" data-section={b.key} key={b.key}>
-                  <h2 className="tool-new-grid__section-title">{b.title}</h2>
-                  <div className="tool-new-grid__tools">
-                    {b.items.map((t) => (
-                      <ToolCard t={t} key={t.title} />
-                    ))}
-                  </div>
-                </div>
-              ) : null
-            )
+            <div className="tool-new-grid__tools">
+              {items.map((t) => (
+                <ToolCard t={t} key={t.title} />
+              ))}
+            </div>
           )}
         </section>
       </div>

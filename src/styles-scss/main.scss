@@ -85,7 +85,6 @@
 @use 'pages/notifications';
 @use 'pages/contact';
 @use 'pages/tool-new';
-@use 'pages/tool-geometry';
 @use 'pages/clipboard';
 @use 'pages/image-hosting';
 @use 'pages/audio-hosting';
@@ -116,9 +115,6 @@
 // 不改既有组件类，所以它不参与上面那份顺序清单里的任何一条同权竞争。
 @use 'pages/kb';
 @use 'pages/error';
-
-// 格式转换器（/tool/convert）
-@use 'pages/tool-convert';
 
 // 数据字段的字体放在页面规则之后，覆盖控件原有的字体继承声明。
 @use 'utilities/numeric';

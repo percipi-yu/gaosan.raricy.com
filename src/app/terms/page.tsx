@@ -195,7 +195,7 @@ export default function TermsPage() {
         <p>如有协议、申诉或第三方处理相关问题，请联系本站：</p>
         <ul>
           <li>电子邮件：<a href="mailto:wangyaozheng0917@gmail.com">wangyaozheng0917@gmail.com</a></li>
-          <li>GitHub：<a href="https://github.com/raricycms/gaosan.raricy.com" target="_blank" rel="noreferrer">raricycms/gaosan.raricy.com</a>（公开 issue 中请勿填写隐私）</li>
+          <li>GitHub：<a href="https://github.com/percipi-yu/gaosan.raricy.com" target="_blank" rel="noreferrer">percipi-yu/gaosan.raricy.com</a>（公开 issue 中请勿填写隐私）</li>
         </ul>
         <p style={{ textAlign: 'right', color: 'var(--color-text-tertiary)', fontSize: '0.85rem', marginTop: '2.5rem' }}>
           最后更新：2026年12月2日

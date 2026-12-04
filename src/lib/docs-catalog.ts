@@ -29,7 +29,7 @@ export const DOC_GROUPS = [
   {
     key: 'guide',
     title: '给玩家与创作者',
-    description: '站内功能的用法：图床、音频床、剪贴板、投票、收藏夹、表情包、编辑器与格式转换器。',
+    description: '站内功能的用法：图床、音频床、剪贴板、投票、收藏夹、表情包与编辑器。',
   },
   {
     key: 'bot',
@@ -118,12 +118,6 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
     slug: 'guide/编辑器使用指南',
     title: '编辑器使用指南',
     summary: '手机上的工具条与「更多工具」、Enter 与 Shift+Enter 的差别。',
-  },
-  {
-    group: 'guide',
-    slug: 'guide/格式转换器使用指南',
-    title: '格式转换器使用指南',
-    summary: '八个能力区的本地转换（文件不出浏览器）、用途预设、损失说明与各档限额。',
   },
 
   // ── 给机器人开发者 ────────────────────────────────────────────────────────
@@ -333,18 +327,6 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
   },
   {
     group: 'archive',
-    slug: 'archive/format-converter-implementation',
-    title: '格式转换器首轮实施记录',
-    summary: '本地转换器首轮选型、交付范围与历史验证。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/format-converter-roadmap',
-    title: '格式转换器长期规划（能力版图与转换路线）',
-    summary: '本地转换能力的原始规划、选型与验收设计。',
-  },
-  {
-    group: 'archive',
     slug: 'archive/reactive-md-migration-plan',
     title: 'ReactiveMD 接入博客区方案（渲染器换代）',
     summary: '早期渲染器接入、引用组件与版本设计。',
@@ -369,7 +351,7 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
   },
 ];
 /** 站外仓库地址 —— 文档正文里指向源码的链接改写到这儿（见 rewriteDocHref）。 */
-export const REPO_URL = 'https://github.com/raricycms/gaosan.raricy.com';
+export const REPO_URL = 'https://github.com/percipi-yu/gaosan.raricy.com';
 const REPO_BLOB = `${REPO_URL}/blob/main`;
 
 const BY_SLUG = new Map(DOC_ENTRIES.map((e) => [e.slug, e]));

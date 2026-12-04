@@ -145,7 +145,7 @@ npx prisma generate
 
 - `--include=dev` 不能省：迁移脚本走 `vite-node`。
 - **不要加 `--omit=optional`**：`sharp` 的 linux 预编译二进制是 optional dependency。
-- 不要 `--ignore-scripts`：`postinstall` 生成 `public/static/emoji` 与 `public/static/converter`。
+- 不要 `--ignore-scripts`：`postinstall` 生成 `public/static/emoji`。
 - 一次 `npm ci` 在这台机器上要十几分钟，**只有 `package-lock.json` 变了才重跑**。
 
 ### 2.6 建库与迁移
