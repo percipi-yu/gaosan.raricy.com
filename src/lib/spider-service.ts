@@ -9,20 +9,14 @@
 // ── 【⚠️「站外」描述的是调用者，**不是权限边界**】──────────────────────────────
 //
 // 「站外爬虫 / 聚合器」说的是**谁在调**（机器人、聚合器），不是「这里放行了什么」。
-// 权限边界就是 core+ —— 与任何一个核心成员**一模一样**：机器人能调它，是因为机器人
-// 手里就是一个 core+ 账号。它没有绕过任何东西，也没有自己的凭据体系
-// （踩过的坑：看到「站外」+ 它被写在 docs/bot/ 下，就以为这是「对外接口」，
-//   进而以为「对外接口能读「仅核心用户及以上」的文章」是漏洞 —— 不是。那一档的语义
-//   就是「core+ 可见」，而 core+ 账号读到它正是这条语义的定义）。
+// 权限边界是 core+ **再叠加文章自己的可见性**：本站的四档是角色维度，
+// 「仅志愿者及以上」的帖子对 core 账号也读不到，spider 没有理由比站内多给。
+// 机器人能调它，是因为机器人手里就是一个 core+ 账号；它没有绕过任何东西。
 //
-// 而且**它不只有站外的消费者**：`/api/spider/favorites/:id` 同时是我们自己前端的
-// 数据源（reactive 引用适配的取数层 `src/lib/reactive/ref-reader.ts` 渲染 `[@六位]`
-// 收藏夹卡片时，带读者自己的会话去取）。所以更准确的理解是：**一个 core+ 网关下的
-// 只读命名空间**，消费者里既有机器人也有本站前端。名字只说了其中一半。
-//
-// ⚠️ **因此别往这一组里加可见性过滤。** 那不是「补漏」，是把自家前端的取数与机器人的
-// 正常成员读一起改坏 —— 站外可见性回答的是「非 core 能读到什么」，而这条路径上
-// 压根没有非 core 的调用者。
+// 取数口统一带 `SpiderViewer`：文章详情按 `readableVisibilities(role) + link + 作者本人`
+// 收口（link 档凭 URL 持有即通行，id 就是那串 URL）；评论列表按「所属文章对查看者可见」
+// 收口，并排除已软删文章 —— 否则一条评论的 `blog_id` 就能把 volunteer/link 帖子的
+// id 漏出来。别再回到「core+ 全读」的旧口径（那是 raricy 三档时代的规则）。
 //   - getSpiderBlog     —— Blog 公开字段 + content/liked/user_fed
 //   - getRecentComments —— status='approved' 最近 100 条，含已删除占位
 //   - getSpiderComment  —— 按 id 查，is_deleted=false
@@ -38,6 +32,30 @@ import { prisma } from './db';
 import { serializeCommentBase, type CommentBaseDTO } from './comment-service';
 import { categoryFullPath, ymd } from './format';
 import { contentFormatFromSyntaxVersion } from './content-format';
+import { LINK_VISIBILITY, readableVisibilities } from './blog-visibility';
+
+/** spider 读口的查看者：角色决定能读哪些档位，id 用来放行作者本人。 */
+export interface SpiderViewer {
+  id: string;
+  role: string;
+}
+
+/** 评论所属文章对查看者可见的 where 片段（含作者本人，排除软删）。 */
+function readableBlogOfComment(viewer: SpiderViewer) {
+  return {
+    OR: [
+      {
+        blog: {
+          is: {
+            ignore: false,
+            visibility: { in: readableVisibilities(viewer.role) },
+          },
+        },
+      },
+      { blog: { is: { ignore: false, authorId: viewer.id } } },
+    ],
+  };
+}
 import type { ContentFormat } from './content-format';
 import type { Prisma } from '@prisma/client';
 
@@ -95,9 +113,12 @@ function serializeComment(c: CommentRow): SpiderCommentDict {
  * status='approved'，按 created_at 倒序，最多 limit 条。
  * 注意：不过滤 is_deleted —— 已删除但已批准的评论也会出现（content_html 为占位符）。
  */
-export async function getRecentComments(limit = 100): Promise<SpiderCommentDict[]> {
+export async function getRecentComments(
+  viewer: SpiderViewer,
+  limit = 100
+): Promise<SpiderCommentDict[]> {
   const rows = await prisma.blogComment.findMany({
-    where: { status: 'approved' },
+    where: { status: 'approved', ...readableBlogOfComment(viewer) },
     orderBy: { createdAt: 'desc' },
     take: limit,
     select: commentSelect,
@@ -108,9 +129,12 @@ export async function getRecentComments(limit = 100): Promise<SpiderCommentDict[
 /**
  * 单条评论（对齐 CommentService.get_comment）：id 命中且未删除才返回，否则 null。
  */
-export async function getSpiderComment(commentId: string): Promise<SpiderCommentDict | null> {
+export async function getSpiderComment(
+  commentId: string,
+  viewer: SpiderViewer
+): Promise<SpiderCommentDict | null> {
   const row = await prisma.blogComment.findFirst({
-    where: { id: commentId, isDeleted: false },
+    where: { id: commentId, isDeleted: false, ...readableBlogOfComment(viewer) },
     select: commentSelect,
   });
   if (!row) return null;
@@ -158,9 +182,23 @@ export interface SpiderBlogResult {
  * liked / user_fed 恒为 false —— 这两个字段随人而变，而本函数的产物是**公开 DTO**，
  * 与调用者是谁无关。鉴权在路由层，拿得到会话也不往下传。
  */
-export async function getSpiderBlog(blogId: string): Promise<SpiderBlogResult | null> {
+export async function getSpiderBlog(
+  blogId: string,
+  viewer: SpiderViewer
+): Promise<SpiderBlogResult | null> {
   const blog = await prisma.blog.findFirst({
-    where: { id: blogId, ignore: false },
+    where: {
+      id: blogId,
+      ignore: false,
+      OR: [
+        {
+          visibility: {
+            in: [...readableVisibilities(viewer.role), LINK_VISIBILITY],
+          },
+        },
+        { authorId: viewer.id },
+      ],
+    },
     select: {
       id: true,
       title: true,

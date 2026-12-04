@@ -77,7 +77,7 @@ describe('spider 评论契约：键集合', () => {
     const { author, blog } = await seed();
     const c = await makeComment({ blogId: blog.id, authorId: author.id, content: 'x' });
 
-    const out = await getSpiderComment(c.id);
+    const out = await getSpiderComment(c.id, { id: author.id, role: 'core' });
     expect(out).not.toBeNull();
     expect(Object.keys(out!).sort()).toEqual(CONTRACT_KEYS);
     // 嵌套 author 也是对外契约：只比顶层键会放过「author 里多塞 station 字段」
@@ -99,7 +99,7 @@ describe('spider 评论契约：键集合', () => {
     await makeComment({ blogId: blog.id, authorId: author.id, content: 'a' });
     await makeComment({ blogId: blog.id, authorId: author.id, content: 'b' });
 
-    const list = await getRecentComments();
+    const list = await getRecentComments({ id: author.id, role: 'core' });
     expect(list).toHaveLength(2);
     for (const item of list) {
       expect(Object.keys(item).sort()).toEqual(CONTRACT_KEYS);
@@ -121,7 +121,7 @@ describe('spider 评论契约：键集合', () => {
       parentId: parent.id, rootId: parent.id,
     });
 
-    const list = await getRecentComments();
+    const list = await getRecentComments({ id: author.id, role: 'core' });
     for (const item of list) expect(item.children).toEqual([]);
   });
 });
@@ -133,7 +133,7 @@ describe('spider 评论语义', () => {
     await makeComment({ blogId: blog.id, authorId: author.id, content: '中' });
     await makeComment({ blogId: blog.id, authorId: author.id, content: '晚' });
 
-    const list = await getRecentComments(2);
+    const list = await getRecentComments({ id: author.id, role: 'core' }, 2);
     expect(list.map((c) => c.content_html)).toEqual(['晚', '中']);
   });
 
@@ -141,7 +141,7 @@ describe('spider 评论语义', () => {
     const { author, blog } = await seed();
     await makeComment({ blogId: blog.id, authorId: author.id, content: '机密原文', isDeleted: true });
 
-    const list = await getRecentComments();
+    const list = await getRecentComments({ id: author.id, role: 'core' });
     expect(list).toHaveLength(1);
     expect(list[0].is_deleted).toBe(true);
     expect(list[0].content_html).toBe('[该评论已删除]');
@@ -154,8 +154,8 @@ describe('spider 评论语义', () => {
       blogId: blog.id, authorId: author.id, content: 'x', isDeleted: true,
     });
 
-    expect(await getSpiderComment(dead.id)).toBeNull();
-    expect(await getSpiderComment(crypto.randomUUID())).toBeNull();
+    expect(await getSpiderComment(dead.id, { id: author.id, role: 'core' })).toBeNull();
+    expect(await getSpiderComment(crypto.randomUUID(), { id: author.id, role: 'core' })).toBeNull();
   });
 
   it('作者信息与站内口径一致（is_admin / 头像 URL）', async () => {
@@ -163,7 +163,7 @@ describe('spider 评论语义', () => {
     const c = await createComment({ blogId: blog.id, authorId: author.id, content: 'hello' });
     if (!c.ok) throw new Error('前置失败');
 
-    const out = await getSpiderComment(c.comment.id);
+    const out = await getSpiderComment(c.comment.id, { id: author.id, role: 'core' });
     expect(out!.author.id).toBe(author.id);
     expect(out!.author.username).toBe(author.username);
     expect(out!.author.avatar_url).toBe(`/api/avatar/${author.id}`);
@@ -191,7 +191,7 @@ describe('匿名评论：对外契约形状不变，只把真身换成化名', (
     });
     if (!created.ok) throw new Error('前置失败');
 
-    const got = await getSpiderComment(created.comment.id);
+    const got = await getSpiderComment(created.comment.id, { id: anon.id, role: 'core' });
     expect(got).toBeTruthy();
     expect(Object.keys(got!).sort()).toEqual([...CONTRACT_KEYS].sort());
     expect(got!.author.username).toBe('Alice');

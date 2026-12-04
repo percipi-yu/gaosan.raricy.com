@@ -1,19 +1,20 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // blog-service.ts — 博客业务逻辑（纯函数 + 显式参数；软删除：Blog.ignore = true 一律排除）
-// 【可见性不变量】三档是**角色维度**（本站改动，迁移 48）：
+// 【可见性不变量】四档，两种性质：link（凭链接可读，不由角色授予）+ 角色维度三档
 //   volunteer（仅志愿者及以上）/ core（仅核心用户及以上）/ public（公开）。
 //   **core+ 不再全读** —— 核心用户读不到「仅志愿者及以上」的文章。判定只有一处：
 //   ./visibility.ts 的 canReadVisibility；读口把它换算成 `visibility in (...)`。
+//   link 由 readScopeWhere 的显式 OR 放行「持有 URL 的人」，不进任何列表。
 // 【1】判「对外可见」永远用 EXTERNAL_VISIBILITIES / EXTERNAL_VISIBLE_BLOG_WHERE，绝不写
-//   visibility !== 'volunteer' / not: 'volunteer'（加第四档会静默放出去且不可逆）；
+//   visibility !== 'volunteer' / not: 'volunteer'（加档会静默放出去且不可逆）；
 //   tests/unit/blog-visibility-guard.test.ts 盯着。
 // 【2】不判档位的读口必须过共享出口：getExternallyVisibleBlog(id)（游客读一篇）/
 //   listIndexableBlogs()（sitemap）/ listPublicBlogs()（/explore）/ getBlogDetail(id, viewer)。
-// 【3】「对外可读」与「可列举 / 可索引」是两件事：本站只有 public 同时满足两者
-//   （旧 raricy 的 link 档「读得到但不进 sitemap」已随迁移 48 退役）。
+// 【3】「对外可读」与「可列举 / 可索引」是两件事：link 游客凭链接读得到，但只有 public
+//   同时进 sitemap / 公开列表 / 分享卡片。
 // 【4】volunteer / core 档**不是不存在**，是档位不够（访客拿到登录页）。管理员 / 站长自然
-//   在读得到的集合里，不需要额外豁免；作者不设后门（降权作者读不到自己当年的高挡文章 ——
-//   档位 vs 归属是两层，见 docs/architecture.md §8）。
+//   在读得到的集合里，不需要额外豁免；作者本人恒可读自己的文章（readScopeWhere 的 OR，
+//   否则降档后连改回去的入口都找不到）。
 // 【5】对外列表只有一个出口 listPublicBlogs，且必须与 sitemap 的 listIndexableBlogs 同一集合
 //   （都用 INDEXABLE_BLOG_WHERE）：可发现 = 爬虫抓得到 ⟺ 公开列表找得到；对外列表行不带
 //   任何计数（点赞/评论/鱼干），由 select 保证。tests/unit/explore-visibility-guard.test.ts 盯。
@@ -90,8 +91,9 @@ export function parseSortParam(raw: unknown): BlogSort {
 
 // ── 可见性判定（词汇本身在 ./blog-visibility，不变量见文件头）──────────────────
 //
-// 词汇（三档的名字 / 白名单 / parseVisibility / 人话标签）住在 `./blog-visibility` ——
-// 那是个**零依赖**模块，因为发文表单是客户端组件，而本文件拖着 prisma、进不了客户端包。
+// 词汇（四档的名字 / 白名单 / parseVisibility / 人话标签）住在 `./visibility.ts`，
+// `./blog-visibility` 是文章域的薄适配层 —— 两者都是**零依赖**模块，
+// 因为发文表单是客户端组件，而本文件拖着 prisma、进不了客户端包。
 // 判定与闸门留在本文件。
 
 /**
@@ -192,8 +194,8 @@ const DEFAULT_PER_PAGE = 200;
 async function blogListWhere(params: ListParams): Promise<Prisma.BlogWhereInput> {
   const where: Prisma.BlogWhereInput = {
     ignore: false,
-    // 站内列表也从「看不见」的一侧收口：可见性三档是角色维度，core 看不到
-    // 「仅志愿者及以上」的文章。缺省按游客（只 public）处理。
+    // 站内列表也从「看不见」的一侧收口：可见性是角色维度三档（link 另处理），
+    // core 看不到「仅志愿者及以上」的文章。缺省按游客（只 public）处理。
     visibility: { in: readableVisibilities(params.viewerRole ?? null) },
   };
   if (params.personalScope) {
@@ -593,7 +595,7 @@ export async function canReadBlog(id: string, viewer: BlogViewer | null): Promis
  * OG 图走它；文章详情页则因为要按会话分档（volunteer / core 档要按角色判）直接调
  * `getBlogDetail(id, user ? {id, isCore} : null)` —— 那条路会放行 link（持有链接的人
  * 能读）与作者本人，**别**把页面写成 `getExternallyVisibleBlog(id)`
- *（core+ 会看不到自己的 internal 文章，link 档也会整档消失）。
+ *（core+ 会看不到自己的 core 档文章，link 档也会整档消失）。
  * 具名出口是静态守卫（tests/unit/anonymous-read-guard.test.ts 的 GUARD_SYMBOLS）
  * 能认得的形状，也说明「这个调用点确实做了可见性判定」。
  */

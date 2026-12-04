@@ -14,6 +14,6 @@ export async function GET() {
   if (!user) return apiErr(401, '请先登录');
   if (!isCoreUser(user)) return apiErr(403, '需要核心用户权限');
 
-  const comments = await getRecentComments();
+  const comments = await getRecentComments({ id: user.id, role: user.role ?? 'user' });
   return Response.json(comments);
 }

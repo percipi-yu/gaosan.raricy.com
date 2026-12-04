@@ -27,6 +27,7 @@ import { avatarUrl } from '../avatar-refs';
 import { frameUrlFor } from '../frame-service';
 import { bubbleKeyFor } from '../bubble-service';
 import { isFocusLobbyBlocked } from '../focus-mode';
+import { canReadVisibility, readableVisibilities } from '../blog-visibility';
 import {
   CHAT_LOBBY_ID,
   CHAT_DELETED_TEXT,
@@ -103,7 +104,10 @@ function authorOf(a: {
   };
 }
 
-async function attachImagesAndReplies(rows: MessageRow[]): Promise<ChatMessageDTO[]> {
+async function attachImagesAndReplies(
+  rows: MessageRow[],
+  viewerId: string | null = null
+): Promise<ChatMessageDTO[]> {
   if (!rows.length) return [];
 
   // 图片：只关心是否仍可展示（存在且未软删）。图床图片一律以原始 URL 渲染。
@@ -173,8 +177,25 @@ async function attachImagesAndReplies(rows: MessageRow[]): Promise<ChatMessageDT
     content: { updatedAt: Date | null } | null;
   }>();
   if (blogIds.length) {
+    // 引用卡片只在「这篇提问对当前查看者可见」时下发；否则走 blog_missing 占位。
+    // 读侧必判：旧消息里的引用可能指向后来收紧档位的文章。
+    const viewerRole = viewerId
+      ? (
+          await prisma.user.findUnique({
+            where: { id: viewerId },
+            select: { role: true },
+          })
+        )?.role ?? null
+      : null;
     const bls = await prisma.blog.findMany({
-      where: { id: { in: blogIds }, ignore: false },
+      where: {
+        id: { in: blogIds },
+        ignore: false,
+        OR: [
+          { visibility: { in: readableVisibilities(viewerRole) } },
+          ...(viewerId ? [{ authorId: viewerId }] : []),
+        ],
+      },
       select: {
         id: true,
         title: true,
@@ -313,7 +334,7 @@ export async function searchChannelMessages(
     prisma.chatMessage.count({ where }),
   ]);
 
-  return { ok: true, messages: await attachImagesAndReplies(rows), total };
+  return { ok: true, messages: await attachImagesAndReplies(rows, userId), total };
 }
 
 export interface ListMessagesParams {
@@ -377,7 +398,7 @@ export async function listMessages(
     rows = descRows.reverse();
   }
 
-  const messages = await attachImagesAndReplies(rows);
+  const messages = await attachImagesAndReplies(rows, userId);
   return { ok: true, messages };
 }
 
@@ -417,7 +438,7 @@ export async function listMessagesSince(
     select: MESSAGE_SELECT,
   });
   const more = rows.length > limit;
-  const messages = await attachImagesAndReplies(more ? rows.slice(0, limit) : rows);
+  const messages = await attachImagesAndReplies(more ? rows.slice(0, limit) : rows, userId);
   return { messages, more };
 }
 
@@ -647,10 +668,20 @@ export async function sendMessage(input: SendMessageInput): Promise<SendMessageR
   if (blogId) {
     const blog = await prisma.blog.findFirst({
       where: { id: blogId, ignore: false },
-      select: { id: true },
+      select: { id: true, visibility: true, authorId: true },
     });
     if (!blog) {
-      return { ok: false, error: 'blogInvalid', message: '引用的博客不存在或已删除' };
+      return { ok: false, error: 'blogInvalid', message: '引用的提问不存在或不可见' };
+    }
+    // 只能引用自己读得到的提问：link 档由作者本人引用，别人即便有链接也不在私聊里扩散。
+    if (blog.authorId !== authorId) {
+      const author = await prisma.user.findUnique({
+        where: { id: authorId },
+        select: { role: true },
+      });
+      if (!canReadVisibility(blog.visibility, author?.role)) {
+        return { ok: false, error: 'blogInvalid', message: '引用的提问不存在或不可见' };
+      }
     }
   }
 
@@ -716,7 +747,7 @@ export async function sendMessage(input: SendMessageInput): Promise<SendMessageR
     }
   }
 
-  const [dto] = await attachImagesAndReplies([created]);
+  const [dto] = await attachImagesAndReplies([created], authorId);
 
   // 5) SSE 实时推送（尽力而为：推送失败不影响消息本身，下一次对账会补上）
   try {

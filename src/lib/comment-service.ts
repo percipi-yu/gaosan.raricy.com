@@ -29,6 +29,7 @@ import { logAdminAction } from './admin-user-service';
 import { avatarUrl } from './avatar-refs';
 import { frameUrlFor } from './frame-service';
 import { pseudonymAvatarUrl, pseudonymForSeq, resolvePseudonymSeqTx } from './anon-identity';
+import { canReadVisibility, readableVisibilities } from './blog-visibility';
 import type { Prisma } from '@prisma/client';
 
 // ── 序列化输出（snake_case —— 前端直接消费这个形状，别改成 camelCase）────────
@@ -319,7 +320,11 @@ function flatten(nodes: CommentNode[], out: CommentNode[] = []): CommentNode[] {
  * 当成「没有附件」（否则用户会以为引用丢了）。软删的评论一律不解析附件 —— 与
  * chat-service「软删即抹掉附件」一致，否则删掉的图仍能点开看原图。
  */
-async function attachAttachments(nodes: CommentNode[], rows: CommentRow[]): Promise<void> {
+async function attachAttachments(
+  nodes: CommentNode[],
+  rows: CommentRow[],
+  viewerId: string | null
+): Promise<void> {
   if (!nodes.length) return;
   const byId = new Map(rows.map((r) => [r.id, r]));
 
@@ -360,8 +365,25 @@ async function attachAttachments(nodes: CommentNode[], rows: CommentRow[]): Prom
     }
   >();
   if (quoteIds.length) {
+    // 引用卡片只在「这篇提问对当前查看者可见」时下发；否则按 blog_missing 占位。
+    // 读侧也要判，不能只靠写侧 —— 旧评论里的引用可能指向后来收紧档位的文章。
+    const viewerRole = viewerId
+      ? (
+          await prisma.user.findUnique({
+            where: { id: viewerId },
+            select: { role: true },
+          })
+        )?.role ?? null
+      : null;
     const blogs = await prisma.blog.findMany({
-      where: { id: { in: quoteIds }, ignore: false },
+      where: {
+        id: { in: quoteIds },
+        ignore: false,
+        OR: [
+          { visibility: { in: readableVisibilities(viewerRole) } },
+          ...(viewerId ? [{ authorId: viewerId }] : []),
+        ],
+      },
       select: {
         id: true,
         title: true,
@@ -469,7 +491,7 @@ export async function listCommentsForBlog(
     else roots.push(node);
   }
 
-  await attachAttachments(roots, rows);
+  await attachAttachments(roots, rows, viewerId);
   await attachViewerState(roots, rows, viewerId);
   return filterDeletedLeaves(roots);
 }
@@ -567,9 +589,22 @@ export async function createComment(input: CreateCommentInput): Promise<CreateCo
     if (quoteBlogId) {
       const blog = await prisma.blog.findFirst({
         where: { id: quoteBlogId, ignore: false },
-        select: { id: true },
+        select: { id: true, visibility: true, authorId: true },
       });
-      if (!blog) return { ok: false, error: 'blogInvalid', message: '引用的博客不存在或已删除' };
+      if (!blog) {
+        return { ok: false, error: 'blogInvalid', message: '引用的提问不存在或不可见' };
+      }
+      // 引用也是一种「把标题带进来」的读：只能引用自己读得到的文章。
+      // link 档由作者本人引用；别人即便手里有链接，也不在评论里扩散。
+      if (blog.authorId !== authorId) {
+        const author = await prisma.user.findUnique({
+          where: { id: authorId },
+          select: { role: true },
+        });
+        if (!canReadVisibility(blog.visibility, author?.role)) {
+          return { ok: false, error: 'blogInvalid', message: '引用的提问不存在或不可见' };
+        }
+      }
     }
   }
 
@@ -739,7 +774,7 @@ export async function createComment(input: CreateCommentInput): Promise<CreateCo
     // 刚创建的这一条自带附件（若用户是「引用图 / 引用博客」提交的）—— 解析一次再返回，
     // 否则前端要等到下次整树刷新才看得见自己刚发的图。
     const comment = serializeRow(node.row);
-    await attachAttachments([comment], [node.row]);
+    await attachAttachments([comment], [node.row], authorId);
     // 刚发的这条一定是自己的（列表接口才会按查看者算 is_mine，这里只有一条、
     // 而且作者就是调用者本人）—— 不补这一下，POST 的返回值会说自己删不掉自己刚发的评论。
     comment.is_mine = true;

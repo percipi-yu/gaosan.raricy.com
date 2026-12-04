@@ -16,7 +16,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!isCoreUser(user)) return apiErr(403, '需要核心用户权限');
 
   const { id } = await ctx.params;
-  const result = await getSpiderBlog(id);
+  const result = await getSpiderBlog(id, { id: user.id, role: user.role ?? 'user' });
   if (!result) return apiErr(404, '文章不存在'); // 不存在与已软删，同一个 404
 
   return Response.json({ meta: result.meta, content: result.content });

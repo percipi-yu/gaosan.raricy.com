@@ -16,7 +16,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!isCoreUser(user)) return apiErr(403, '需要核心用户权限');
 
   const { id } = await ctx.params;
-  const comment = await getSpiderComment(id);
+  const comment = await getSpiderComment(id, { id: user.id, role: user.role ?? 'user' });
   if (!comment) return apiErr(404, '评论不存在');
 
   return Response.json(comment);

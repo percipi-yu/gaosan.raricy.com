@@ -14,6 +14,7 @@ import { prisma } from './db';
 import type { Prisma } from '@prisma/client';
 import { isBackendOps } from './audit-context';
 import { parsePage, parsePerPage } from './pagination';
+import { ROLE_VISIBILITIES } from './visibility';
 
 const DEFAULT_PER_PAGE = 20;
 const MAX_PER_PAGE = 100;
@@ -40,6 +41,9 @@ export async function listAdminComments(params: AdminCommentListParams) {
   const perPage = parsePerPage(params.perPage, DEFAULT_PER_PAGE, MAX_PER_PAGE);
 
   const where: Prisma.BlogCommentWhereInput = isBackendOps() ? {} : { author: { archivedAt: null } };
+  // 「凭链接可读」不进管理端检索：那一档承诺连管理员都不该在后台捡到标题。
+  // 用 ROLE_VISIBILITIES 白名单（不是 `not: 'link'`），加新档时不会静默放进来。
+  where.blog = { is: { visibility: { in: [...ROLE_VISIBILITIES] } } };
   if (params.status === 'active') where.isDeleted = false;
   else if (params.status === 'deleted') where.isDeleted = true;
   // status='all' 或未指定：不过滤 isDeleted

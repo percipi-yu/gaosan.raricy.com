@@ -1152,7 +1152,7 @@ describe('评论点赞', () => {
     await toggleCommentLike(c.comment.id, liker.id);
 
     const { getSpiderComment } = await import('@/lib/spider-service');
-    const out = await getSpiderComment(c.comment.id);
+    const out = await getSpiderComment(c.comment.id, { id: author.id, role: 'core' });
     expect(out).not.toBeNull();
     expect(out).not.toHaveProperty('liked');
   });

@@ -265,7 +265,7 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
     expect(edit?.syntaxVersion).toBe('local-draft-2');
     expect(edit?.rendererOverride).toBe('reactive');
 
-    const spider = await getSpiderBlog(id);
+    const spider = await getSpiderBlog(id, { id: u.id, role: 'core' });
     expect(spider?.meta.format).toBe('reactive');
     expect(spider?.meta.syntax_version).toBe('local-draft-2');
     expect(spider?.content).toBe(REACTIVE_SOURCE);
@@ -276,7 +276,7 @@ describe('博客：syntax_version 落库 / 读出口派生 format', () => {
     const id = await createBlog(u.id, { ...BLOG_BASE, categoryId: null, visibility: 'core' });
 
     expect((await getBlogForEdit(id))?.format).toBe('markdown');
-    expect((await getSpiderBlog(id))?.meta.format).toBe('markdown');
+    expect((await getSpiderBlog(id, { id: u.id, role: 'core' }))?.meta.format).toBe('markdown');
   });
 });
 

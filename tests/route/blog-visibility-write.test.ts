@@ -2,7 +2,7 @@
 //
 // 【为什么单独一个文件】`visibility` 是 blogs 的第五个键，而 PUT 是**整体覆盖**：
 // 「缺键」这一种输入在两条路径上的正确语义**不同**，而它们共用同一个
-// `validateBlogData`（它对缺键一律回 `'internal'` 这个默认档）：
+// `validateBlogData`（它对缺键一律回 `'core'` 这个默认档）：
 //
 //   · **创建**（`POST /api/blogs`）—— 缺键 = 默认档 core。正确：新文章本来就该
 //     fail-closed（`docs/agent-domain-rules.md` §2.19 的表里 core 就是「默认」）。
