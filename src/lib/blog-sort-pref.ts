@@ -6,7 +6,7 @@
 //    不动 —— 迁移 effect 靠它读取存量值（对齐 chat.sidebarCollapsed 点号命名）。
 //  - cookie（COOKIE_NAME）：SSR 可见的镜像，让 /blog 首屏直接按偏好直出排序，
 //    消除「先按发布时间、水合后再翻成更新时间」的跳变。站点 cookie 惯例是
-//    下划线（raricy_session）。非 httpOnly：客户端 effect 要读它判断迁移分支。
+//    下划线（gaosan_session）。非 httpOnly：客户端 effect 要读它判断迁移分支。
 //
 // 本模块只导字面量，可被服务端页面与客户端组件同时 import，不会把任何
 // server-only 依赖拖进客户端包。

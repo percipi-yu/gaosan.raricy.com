@@ -6,7 +6,7 @@
 // CJK / 全角 / emoji 计 2，组合符计 0），并且在量之前先剥掉 ANSI 转义 ——
 // 否则颜色码会被算进列宽。
 //
-// 【颜色开关】今天 `npm run cli -- fish balance alice | cat` 会打出转义序列
+// 【颜色开关】今天 `npm run cli -- user list | cat` 会打出转义序列
 // （cli.mjs 时代无条件上色）。这一版按 NO_COLOR / TERM=dumb / 非 TTY / --no-color /
 // --json 任一命中即关闭；FORCE_COLOR=1 可强制保留（CI 日志要看颜色时用）。
 // ─────────────────────────────────────────────────────────────────────────────

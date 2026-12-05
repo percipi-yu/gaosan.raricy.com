@@ -17,17 +17,15 @@
 import { test, expect } from '@playwright/test';
 import { DOC_ENTRIES, GUIDE_CANONICAL_ROUTES, docHref } from '../../src/lib/docs-catalog';
 import { listSiteDocs } from '../../src/lib/site-docs';
-import { isRetiredDocSlug } from '../../src/lib/retired-features';
 
 /** 拿一份中文 slug 的文档与一份 ASCII slug 的文档 —— 两条 URL 路径都要走到。 */
 const ZH = DOC_ENTRIES.find(
-  (e) => /[一-龥]/.test(e.slug) && !GUIDE_CANONICAL_ROUTES[e.slug] && !isRetiredDocSlug(e.slug)
+  (e) => /[一-龥]/.test(e.slug) && !GUIDE_CANONICAL_ROUTES[e.slug]
 )!;
 const ASCII = DOC_ENTRIES.find(
   (e) =>
     !/[一-龥]/.test(e.slug) &&
-    !GUIDE_CANONICAL_ROUTES[e.slug] &&
-    !isRetiredDocSlug(e.slug)
+    !GUIDE_CANONICAL_ROUTES[e.slug]
 )!;
 
 test('索引页列出全部站点文档（开发者文档不再进索引）', async ({ page }) => {
@@ -54,8 +52,8 @@ test('旧计划书签保留章节并进入归档，旧架构专题锚点提供�
   await expect(page).toHaveURL(/\/docs\/archive\/test-suite-audit#sec-8$/);
   await expect(page.locator('[id="sec-8"]')).toBeVisible();
 
-  await page.goto('/docs/architecture#sec-6.17');
-  const topic = page.locator('tr').filter({ has: page.locator('[id="sec-6.17"]') });
+  await page.goto('/docs/architecture#sec-6.20');
+  const topic = page.locator('tr').filter({ has: page.locator('[id="sec-6.20"]') });
   await topic.getByRole('link').click();
   await expect(page).toHaveURL(/\/docs\/agent-domain-rules#sec-2\.23$/);
   await expect(page.locator('[id="sec-2.23"]')).toBeVisible();

@@ -1,21 +1,18 @@
 # 项目架构
 
-聪明山的主站负责页面、账号、权限与业务数据。实时游戏使用同仓的独立进程。本文说明进程之间如何协作、数据归谁管理，以及哪些约束会影响多个模块。
+本站是面向高三同学的答疑交流平台：主站负责页面、账号、权限与业务数据，保持单进程自洽。本文说明进程职责、数据归谁管理，以及哪些约束会影响多个模块。
 
 ## 1. 技术栈
 
-Next.js App Router 和 React 提供页面与 API。主站通过 Prisma 访问 SQLite，浏览器与实时进程通过 HTTP 或 WebSocket 连接服务端。博客与云剪贴板统一使用 ReactiveMD，服务端生成首屏；讨论在浏览器使用同一编译器和独立的静态策略，评论在客户端净化渲染，故事在服务端渲染。各管线的信任边界见 `docs/content-rendering.md`。
+Next.js App Router 和 React 提供页面与 API。主站通过 Prisma 访问 SQLite，浏览器通过 HTTP 与 SSE 连接服务端。博客与云剪贴板统一使用 ReactiveMD，服务端生成首屏；讨论在浏览器使用同一编译器和独立的静态策略，评论在客户端净化渲染。各管线的信任边界见 `docs/content-rendering.md`。
 
 ## 2. 进程拓扑
 
 ```text
 浏览器 ── HTTPS ── nginx ── 页面 / API ── Next.js ── Prisma / SQLite
-                       └── /realtime/* ── 实时游戏进程
-                                              │
-                                  内部 HTTP ──→ 主站票据与会话服务
 ```
 
-主站与实时进程共同启停。主站签发一次性票据、复核账号状态，实时进程持有游戏内状态。数据库和主站会话密钥只交给主站。主站的 SSE 订阅和限频桶驻留在本进程，实时进程另管自己的连接。协议与部署见 `docs/realtime.md`。
+主站是单进程：页面、Route Handler、业务服务、SSE 订阅与限频桶都在同一进程内。数据库与会话密钥只在本进程。协议与部署见 `docs/deploy.md`。
 
 ## 3. 目录布局
 
@@ -23,7 +20,6 @@ Next.js App Router 和 React 提供页面与 API。主站通过 Prisma 访问 SQ
 | --- | --- |
 | `src/app/` | 页面、Route Handler、页面组件 |
 | `src/lib/` | 业务服务、共享契约与数据库访问 |
-| `services/realtime/`、`shared/` | 实时进程、客户端与服务端共用的传输契约 |
 | `prisma/`、`scripts/` | 数据模型、手写迁移与运维入口 |
 | `instance/`、`public/static/` | 部署数据与用户文件、随应用分发的公共素材 |
 
@@ -43,19 +39,15 @@ Next.js App Router 和 React 提供页面与 API。主站通过 Prisma 访问 SQ
 
 ### 6.2 数据与时钟
 
-业务数据和鱼干账目共用 SQLite。库内历史时间沿用 UTC+8 墙上时间语义，业务读写使用 `src/lib/db-time.ts`。行情事件等真实 UTC 时间使用自己的时钟。变更模型时同步手写 SQL，流程见 `docs/deploy.md` §4。
+业务数据存于 SQLite。库内历史时间沿用 UTC+8 墙上时间语义，业务读写使用 `src/lib/db-time.ts`；真实 UTC 时间（如客户端计时）不套数据库时钟。变更模型时同步手写 SQL，流程见 `docs/deploy.md` §4。
 
-### 6.3 鱼干账目
+### 6.3 数据生命周期与资源标识
 
-`postEntry` 以整数存储单位（0.0001 鱼干）在调用者的事务内同时更新余额和流水。业务结果与账目一同提交，每个账户的余额等于其流水金额之和。转账、投喂、租用与结算复用这一入口。事务内只做本地工作，外部行情在事务外取得。余额不足属于业务拒绝，事务失败属于服务故障。
-
-#### 6.3.1 账户的历史边界
-
-账户服务曾独立部署。现在账目与业务同库，存量幂等记录继续保护可重试操作。历史数据兼容见 `docs/legacy-constraints.md`。
+删除默认是软删标记而非 `DELETE`，物理删除只在站长明确要求时执行。列表、直接读取、引用展开与长连接都遵守同一可见性判据；归档账号保留凭证与既有内容。资源标识用不可枚举的 UUID；需要对外分享的资源另发短公开 ID，且只在资源确实公开时存在。角色与归档见 `docs/access-control.md` §1/§3。
 
 ### 6.4 请求入口
 
-反代将域名和协议交给主站。中间件对状态变更请求校验来源，对需要安全传输的路径检查协议。资源级权限由各路由与服务判定。反代配置与故障排查见 `docs/deploy.md` §6/§13。
+反代将域名和协议交给主站。中间件对状态变更请求校验来源。资源级权限由各路由与服务判定。反代配置与故障排查见 `docs/deploy.md` §6/§13。
 
 ### 6.5 限频
 
@@ -67,7 +59,7 @@ Next.js App Router 和 React 提供页面与 API。主站通过 Prisma 访问 SQ
 
 ### 6.7 内容渲染
 
-授权先于正文编译。可复用的编译结果与按读者准备的数据分开，引用展开遵循被引用资源自身的访问条件。博客、剪贴板、消息和故事的渲染入口见 `docs/content-rendering.md`。
+授权先于正文编译。可复用的编译结果与按读者准备的数据分开，引用展开遵循被引用资源自身的访问条件。博客、剪贴板、消息与评论的渲染入口见 `docs/content-rendering.md`。
 
 ## 7. 典型数据流
 
@@ -75,15 +67,11 @@ Next.js App Router 和 React 提供页面与 API。主站通过 Prisma 访问 SQ
 
 校验凭据 → 创建带会话版本的 cookie → 后续请求复核用户与权限。长期连接与普通请求遵守相同的撤权边界。
 
-### 7.2 投喂
-
-业务服务校验文章、用户与额度 → 在同一事务写入业务记录及收付双方的账目 → 提交后返回结果。接口见 `docs/bot/like-feed-bot.md`。
-
-### 7.3 阅读文章
+### 7.2 阅读文章
 
 请求解析文章与查看者 → 先判对外可见性 → 编译源码并按权限准备引用 → 输出静态正文 → 浏览器接管交互。同一篇文章的成员与外部视图可以不同。
 
-### 7.4 浏览目录
+### 7.3 浏览目录
 
 站内目录按成员资格读取列表；公开目录、公开搜索和 sitemap 只枚举允许公开索引的文章。公开正文索引由白名单内容派生，可独立重建。
 
@@ -93,13 +81,12 @@ Next.js App Router 和 React 提供页面与 API。主站通过 Prisma 访问 SQ
 
 ## 9. 迁移史速查
 
-主站已从 Flask 切换至 Next.js，鱼干账户服务已并回主站。仍约束当前代码的历史格式与数据见 `docs/legacy-constraints.md`。迁移执行状态以目标数据库的迁移登记表为准。
+当前实现是 Next.js 单进程主站，手写迁移记录在 `prisma/migrations/`。仍约束当前代码的历史格式与数据见 `docs/legacy-constraints.md`。迁移执行状态以目标数据库的迁移登记表为准。
 
 ## 10. 风险与已知限制
 
 - SQLite 的写锁限制并发写入，业务事务应短小。部署备份须包含数据库及关联用户文件。见 `docs/deploy.md`。
 - 主站的 SSE、在线状态与限频依赖单实例。横向扩容前需要设计共享订阅、计数与撤权传播。
-- 钱包只有一个持久账源，新增写入口须复用记账事务；跨进程游戏认证须继续由主站复核。
 
 ## 11. 专题入口
 
@@ -107,20 +94,11 @@ Next.js App Router 和 React 提供页面与 API。主站通过 Prisma 访问 SQ
 
 | 主题 | 维护资料 |
 | --- | --- |
-| <span id="sec-6.8">画报与收款码</span> | `docs/agent-domain-rules.md` §2.17 |
 | <span id="sec-6.9">OAuth 接入</span> | `docs/oauth.md` |
 | <span id="sec-6.10">收藏夹</span> | `docs/agent-domain-rules.md` §2.21 |
 | <span id="sec-6.11">文章对外可见性</span> | `docs/agent-domain-rules.md` §2.19 |
 | <span id="sec-6.12">公开目录与索引</span> | `docs/agent-domain-rules.md` §2.19 |
-| <span id="sec-6.13"><span id="sec-杠杆、">练手盘</span></span> | `docs/agent-domain-rules.md` §2.7 |
-| <span id="sec-6.14">头像框</span> | `docs/agent-domain-rules.md` §2.22 |
 | <span id="sec-6.15">音频床</span> | `docs/agent-domain-rules.md` §2.16 |
 | <span id="sec-6.16">匿名评论</span> | `docs/agent-domain-rules.md` §2.20 |
-| <span id="sec-6.17">浏览器本地文件处理</span> | `docs/agent-domain-rules.md` §2.23 |
-| <span id="sec-6.18">聊天气泡</span> | `docs/guide/聊天气泡使用指南.md` |
-| <span id="sec-6.19">实时游戏与票据</span> | `docs/realtime.md` |
-| <span id="sec-6.20">私聊消息保存</span> | `docs/agent-domain-rules.md` §2.24 |
-| <span id="sec-6.21">个人主页</span> | `docs/guide/个人主页使用指南.md` |
-| <span id="sec-6.22">每日一言发行</span> | `docs/daily-quote.md` §1 |
+| <span id="sec-6.20">私聊消息保存</span> | `docs/agent-domain-rules.md` §2.23 |
 | <span id="sec-6.23">正文编译与首屏</span> | `docs/content-rendering.md` §1 |
-| <span id="sec-6.24">浏览器开发工具</span> | `docs/agent-domain-rules.md` §2.25 |

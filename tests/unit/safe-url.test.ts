@@ -16,8 +16,8 @@ import { safeNextPath, loginUrlWithNext, safeExternalReturnUrl } from '@/lib/saf
 
 describe('safeNextPath：只放行站内绝对路径', () => {
   it('站内路径原样放行', () => {
-    expect(safeNextPath('/checkin')).toBe('/checkin');
-    expect(safeNextPath('/fish/transactions')).toBe('/fish/transactions');
+    expect(safeNextPath('/settings')).toBe('/settings');
+    expect(safeNextPath('/kb/mine')).toBe('/kb/mine');
     expect(safeNextPath('/blog/abc-123?tab=1')).toBe('/blog/abc-123?tab=1');
   });
 
@@ -66,7 +66,7 @@ describe('safeNextPath：只放行站内绝对路径', () => {
 
   it('回跳到 API 没有意义（用户只会看到一坨 JSON）', () => {
     expect(safeNextPath('/api/auth/login')).toBe('/');
-    expect(safeNextPath('/api/checkin')).toBe('/');
+    expect(safeNextPath('/api/blogs')).toBe('/');
   });
 
   it('相对路径拒绝（不以 / 开头的一律不认）', () => {
@@ -77,8 +77,8 @@ describe('safeNextPath：只放行站内绝对路径', () => {
 
 describe('loginUrlWithNext', () => {
   it('站内路径拼进 next 且做 URL 编码', () => {
-    expect(loginUrlWithNext('/checkin')).toBe('/login?next=%2Fcheckin');
-    expect(loginUrlWithNext('/fish/transactions')).toBe('/login?next=%2Ffish%2Ftransactions');
+    expect(loginUrlWithNext('/settings')).toBe('/login?next=%2Fsettings');
+    expect(loginUrlWithNext('/kb/mine')).toBe('/login?next=%2Fkb%2Fmine');
   });
 
   it('首页不必带 next（省掉一个没用的参数）', () => {

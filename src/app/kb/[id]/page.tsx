@@ -134,7 +134,6 @@ export default async function KbDetailPage({ params }: { params: Promise<{ id: s
                 <Link href={`/u/${entry.authorId}`} className="read-hero__author">
                   <Avatar
                     userId={entry.authorId}
-                    frameUrl={entry.authorFrameUrl}
                     alt={entry.authorName}
                     className="read-hero__avatar"
                   />

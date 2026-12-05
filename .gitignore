@@ -1,7 +1,6 @@
 /node_modules
 /.next
 /.cache/
-/services/realtime/dist/
 /out
 next-env.d.ts
 # 本地 agent 指令：个人部署约定与私有信息只在本机保存，不入库。
@@ -59,10 +58,6 @@ coverage/
 # 挑着拷贝，由 `npm run prepare:emoji` 重建。素材是 Twemoji（CC BY 4.0，需署名），
 # 复制脚本会连 LICENSE.txt 一起生成。
 /public/static/emoji/
-
-# 格式转换器的浏览器引擎（ffmpeg.wasm / pdf.js worker / tesseract wasm 与语言包）
-# —— 同款：从锁版本的 npm 包拷贝，由 `npm run prepare:converter` 重建，不入库。
-/public/static/converter/
 
 # SCSS 的编译产物 —— 全站样式由 src/app/layout.tsx 直接 import 入口
 # src/styles-scss/main.scss，交给 Next 自己编译（dev 走 HMR，build 走 sass-loader），

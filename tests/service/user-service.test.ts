@@ -405,12 +405,11 @@ describe('changeOwnPassword：成功路径', () => {
   });
 
   it('只改密码，不误伤其它字段（角色、余额、邮箱）', async () => {
-    const u = await makeUserWithPassword('oldpassword', { role: 'admin', driedFish: 42 });
+    const u = await makeUserWithPassword('oldpassword', { role: 'admin', driedFish: 420000 });
     await changeOwnPassword(u.id, 'oldpassword', 'newpassword1', 'newpassword1');
     const row = await prisma.user.findUniqueOrThrow({ where: { id: u.id } });
     expect(row.role).toBe('admin');
-    expect(row.driedFish, '余额未被误伤（存储单位 = 0.0001 鱼干）').toBe(420000); // 42 鱼干 × 10000
-    expect(row.email).toBe(u.email);
+    expect(row.driedFish, '余额未被误伤（存储单位 = 0.0001 鱼干）').toBe(420000); // 42 鱼干 × 10000    expect(row.email).toBe(u.email);
   });
 });
 
@@ -790,18 +789,13 @@ describe('getPublicProfile', () => {
     expect(p!.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
-  it('heroTone 过身份条白名单：合法值原样给，脏值回落 null', async () => {
+  it('heroTone / frameUrl 恒为 null（装饰系统已移除，字段为接口兼容保留）', async () => {
     const u = await makeUser();
     expect((await getPublicProfile(u.id, null))!.heroTone).toBeNull();
 
+    // 库里残留的历史值不再回给页面：名片底色与头像框的渲染层已删。
     await prisma.user.update({ where: { id: u.id }, data: { profileHeroTone: 'mint' } });
-    expect((await getPublicProfile(u.id, null))!.heroTone).toBe('mint');
-
-    // 石墨是卡片色、不是身份条色；库里被手改成乱码也不能拼进 className。
-    for (const bad of ['graphite', 'neon', '']) {
-      await prisma.user.update({ where: { id: u.id }, data: { profileHeroTone: bad } });
-      expect((await getPublicProfile(u.id, null))!.heroTone).toBeNull();
-    }
+    expect((await getPublicProfile(u.id, null))!.heroTone).toBeNull();
   });
 
   // ── 档位：谁能看到「内容」 ────────────────────────────────────────────────

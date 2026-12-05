@@ -1,6 +1,6 @@
 # OAuth 2.0 身份绑定系统
 
-raricy.com 作为 **OAuth 2.0 Authorization Server**，让外部第三方应用以标准协议读取 raricy 用户的基础资料（id / username / avatar）。
+本站作为 **OAuth 2.0 Authorization Server**，让外部第三方应用以标准协议读取本站用户的基础资料（id / username / avatar）。
 
 > **版本范围**：v1 仅支持 `profile` scope，不开放任何写操作；access_token 长期有效（90 天），不发放 refresh_token。
 
@@ -20,13 +20,13 @@ raricy.com 作为 **OAuth 2.0 Authorization Server**，让外部第三方应用�
 
 | 端点 | 方法 | 鉴权 | 说明 |
 |------|------|------|------|
-| `/oauth/authorize` | GET | raricy session | 授权确认页（浏览器） |
-| `/api/oauth/authorize` | POST | raricy session | 用户点「同意」后 mint code，返回 **200 + `{redirect_to}`**（由前端做顶层跳转，**不是 302**） |
+| `/oauth/authorize` | GET | 本站会话 | 授权确认页（浏览器） |
+| `/api/oauth/authorize` | POST | 本站会话 | 用户点「同意」后 mint code，返回 **200 + `{redirect_to}`**（由前端做顶层跳转，**不是 302**） |
 | `/api/oauth/token` | POST | client (HTTP Basic / body) | code → access_token |
 | `/api/oauth/userinfo` | GET | `Authorization: Bearer` | 返回 `{sub, username, avatar_url}` |
 | `/api/oauth/revoke` | POST | 原始 token（body 或 Bearer） | 仅吊销该 token（RFC 7009），不读取会话 |
-| `/api/oauth/connections` | GET | raricy session | 当前用户已绑定的应用列表（**一应用一行**） |
-| `/api/oauth/connections/[applicationId]` | DELETE | raricy session | 解除与该应用的绑定（撤销全部令牌与未兑换授权码） |
+| `/api/oauth/connections` | GET | 本站会话 | 当前用户已绑定的应用列表（**一应用一行**） |
+| `/api/oauth/connections/[applicationId]` | DELETE | 本站会话 | 解除与该应用的绑定（撤销全部令牌与未兑换授权码） |
 | `/api/admin/oauth/applications` | GET / POST | owner | 列出 / 创建应用 |
 | `/api/admin/oauth/applications/[id]` | PATCH / DELETE | owner | 更新 / 软禁用 |
 
@@ -58,10 +58,10 @@ v1 不发放 refresh_token，因此**每次走完授权流程都会新签一条 
 ### 3a. CLI（推荐自动化 / 脚本场景）
 
 ```bash
-npm run cli -- oauth create-app "cattca-game" \
-  --homepage "https://cattca.example.com" \
-  -d "CattCa 站点的用户绑定" \
-  --redirect-uri "https://cattca.example.com/oauth/callback"
+npm run cli -- oauth create-app "third-party-app" \
+  --homepage "https://example.com" \
+  -d "第三方站点的用户绑定" \
+  --redirect-uri "https://example.com/oauth/callback"
 
 # 输出：
 #   client_id:     AbCdEf123...
@@ -85,11 +85,11 @@ npm run cli -- oauth create-app "cattca-game" \
 # 0) 应用信息
 CLIENT_ID="AbCdEf123..."
 CLIENT_SECRET="XyZ_987..."
-REDIRECT_URI="https://cattca.example.com/oauth/callback"
+REDIRECT_URI="https://example.com/oauth/callback"
 
-# 1) 把用户引导到 raricy 授权页
+# 1) 把用户引导到本站授权页
 #    （如果未登录会先跳 /login；登录后会带 next= 跳回此 URL）
-AUTH_URL="https://raricy.com/oauth/authorize?response_type=code&client_id=$CLIENT_ID&redirect_uri=$(python3 -c 'import urllib.parse; print(urllib.parse.quote("'$REDIRECT_URI'", safe=""))')&state=xyz&scope=profile"
+AUTH_URL="https://gaosan.raricy.com/oauth/authorize?response_type=code&client_id=$CLIENT_ID&redirect_uri=$(python3 -c 'import urllib.parse; print(urllib.parse.quote("'$REDIRECT_URI'", safe=""))')&state=xyz&scope=profile"
 # 在浏览器或 302 跳到 AUTH_URL
 
 # 2) 用户同意 → 外部应用收到 redirect：?code=XXX&state=xyz
@@ -99,19 +99,19 @@ CODE="用户授权后从回调 URL 中获取的 code"
 TOK_RES=$(curl -sS -u "$CLIENT_ID:$CLIENT_SECRET" \
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "grant_type=authorization_code&code=$CODE&redirect_uri=$(python3 -c 'import urllib.parse; print(urllib.parse.quote("'$REDIRECT_URI'", safe=""))')" \
-  https://raricy.com/api/oauth/token)
+  https://gaosan.raricy.com/api/oauth/token)
 # 响应：{"access_token":"...","token_type":"Bearer","expires_in":7776000,"scope":"profile"}
 ACCESS_TOKEN=$(echo "$TOK_RES" | jq -r .access_token)
 
 # 4) 读取用户资料
-curl -sS -H "Authorization: Bearer $ACCESS_TOKEN" https://raricy.com/api/oauth/userinfo
-# 响应：{"sub":"<user_id>","username":"...","avatar_url":"https://raricy.com/api/avatar/<user_id>"}
+curl -sS -H "Authorization: Bearer $ACCESS_TOKEN" https://gaosan.raricy.com/api/oauth/userinfo
+# 响应：{"sub":"<user_id>","username":"...","avatar_url":"https://gaosan.raricy.com/api/avatar/<user_id>"}
 
-# 5) 用户主动解除（在 raricy 网站 settings 页） 或应用替用户登出：
+# 5) 用户主动解除（在本站 settings 页） 或应用替用户登出：
 curl -sS -X POST -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d "{\"token\":\"$ACCESS_TOKEN\"}" \
-  https://raricy.com/api/oauth/revoke
+  https://gaosan.raricy.com/api/oauth/revoke
 # 200 {} — 之后该 token 在 /userinfo 立即返回 invalid_token
 ```
 
@@ -122,8 +122,8 @@ curl -sS -X POST -H "Authorization: Bearer $ACCESS_TOKEN" \
 ```jsonc
 {
   "sub":        "8a5268d8-abff-4241-bb57-bc526229cf00",   // OIDC 风格的稳定用户 ID
-  "username":   "oauth_test_1vi7nn",                       // raricy 用户名
-  "avatar_url": "https://raricy.com/api/avatar/8a5268d8-..." // null 表示未设头像（用占位图）
+  "username":   "oauth_test_1vi7nn",                       // 本站用户名
+  "avatar_url": "https://gaosan.raricy.com/api/avatar/8a5268d8-..." // null 表示未设头像（用占位图）
 }
 ```
 
@@ -136,7 +136,7 @@ curl -sS -X POST -H "Authorization: Bearer $ACCESS_TOKEN" \
 | 项 | 实现 |
 |----|------|
 | Token 存储 | DB 仅存 SHA-256 哈希作为 PK；原始 token 仅在响应里出现一次 |
-| `client_secret` 存储 | werkzeug 兼容 scrypt（自带盐），与 `User.passwordHash` 同款 |
+| `client_secret` 存储 | scrypt（自带盐），与 `User.passwordHash` 同款 |
 | `redirect_uri` 校验 | **精确字符串相等**（OAuth 2.0 Security BCP §4.1；无通配 / 前缀 / 子串） |
 | 客户端鉴权 | HTTP Basic 优先（RFC 6749 §2.3.1） |
 | 授权码单次使用 | Prisma 原子 `updateMany where {codeHash, applicationId, redirectUri, usedAt: null, expiresAt: {gt: now}}` —— **五个条件全中才消费**，恰好一次，且绑定到当初那对 client / redirect_uri |

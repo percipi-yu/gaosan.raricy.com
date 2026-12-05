@@ -110,7 +110,7 @@ export const INDEXABLE_VISIBILITIES = ['public'] as const;
  * 历史档位名 → 现行标签。只用于**读历史记录**（`blog_visibility_logs` 里躺着改名前
  * 写下的值），不参与任何判定。
  *
- * ⚠️ `link` 曾经在这里（raricy 的「凭链接可读」被迁移 48 改写成了 core）—— 现在它是
+ * ⚠️ `link` 曾经在这里（迁移 48 把旧值改写成了 core）—— 现在它是
  * **现行档位**，不在本表里。历史日志里的 'link' 由 `isVisibility` 命中、显示成现行
  * 标签「凭链接可读」：那正是它当年做的事，不算骗人。
  */

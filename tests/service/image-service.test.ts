@@ -1731,7 +1731,7 @@ describe('POST /api/images（上传内容校验接线）', () => {
       // Safari 常见形态：声明说 JPEG，字节是 HEIC —— 用户手里明明是一张照片
       [ftyp('heic'), 'image/jpeg', 'IMG_0002.jpg', ['HEIC']],
       [ftyp('qt  '), 'video/quicktime', 'IMG_0003.MOV', ['实况照片']],
-      [ftyp('avif'), 'image/avif', 'a.avif', ['AVIF', '/tool/convert']],
+      [ftyp('avif'), 'image/avif', 'a.avif', ['AVIF', 'JPEG']],
       [await pngBytes(), 'text/html', 'a.html', ['不支持的文件格式']],
     ];
 

@@ -24,16 +24,16 @@ export const runtime = 'nodejs';
  * 分得这么细是有原因的：原来所有「不是合格图片」都回同一句「文件内容与声明的格式
  * 不匹配」，而 iPhone 用户看到这句话时手里明明是一张照片 —— 因为 HEIC 既不是白名单
  * 格式、内容也认不出。三种情况要分别给出**能照着做**的动作：
- *   · HEIC → 先转 JPEG（站内格式转换器 / 图床页面会自动转）；
+ *   · HEIC → 先转 JPEG（图床页面会自动转）；
  *   · MOV → 那是实况照片的动态部分，不是图片；
- *   · AVIF → 转换器可转。
+ *   · AVIF → 服务端不收，需先转成 JPEG / PNG。
  */
 const REJECT_MESSAGES: Record<UploadRejectReason | 'heic', string> = {
   unsupported: '不支持的文件格式，仅允许 PNG、JPEG、GIF、WebP、SVG',
   mismatch: '文件内容与声明的格式不匹配',
   unknown: '无法识别图片内容：文件可能已损坏，或不是图片',
-  heic: '这是 iPhone 的 HEIC/HEIF 格式，服务端不收；请先转成 JPEG 再上传（图床页面与编辑器会自动转，也可以走 /tool/convert）',
-  avif: '暂不支持 AVIF，请先转成 JPEG / PNG（/tool/convert 可转）',
+  heic: '这是 iPhone 的 HEIC/HEIF 格式，服务端不收；请先转成 JPEG 再上传（图床页面与编辑器会自动转）',
+  avif: '暂不支持 AVIF，请先转成 JPEG / PNG 再上传',
   video: '这是视频文件，图床只收静态图片。iPhone 实况照片的 .MOV 是它的动态部分，请改传同一张照片的静态图（HEIC / JPEG）',
 };
 

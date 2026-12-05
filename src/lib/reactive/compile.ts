@@ -24,18 +24,18 @@ export interface ReactiveCompileOutcome {
 }
 
 const globals = globalThis as typeof globalThis & {
-  __raricyReactiveCompileCache?: ReactiveLruCache<LocalCompileResult>;
+  __gaosanReactiveCompileCache?: ReactiveLruCache<LocalCompileResult>;
 };
 
 function getCache() {
-  return globals.__raricyReactiveCompileCache ??= new ReactiveLruCache<LocalCompileResult>({
+  return globals.__gaosanReactiveCompileCache ??= new ReactiveLruCache<LocalCompileResult>({
     maxBytes: 64 * 1024 * 1024,
     maxEntries: 500,
   });
 }
 
 export function resetReactiveCompileCacheForTests(): void {
-  delete globals.__raricyReactiveCompileCache;
+  delete globals.__gaosanReactiveCompileCache;
 }
 
 export function stats() {

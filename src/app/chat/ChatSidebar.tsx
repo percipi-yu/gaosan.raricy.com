@@ -70,7 +70,6 @@ const SidebarRow = memo(function SidebarRow({
             ch.peer ? (
               <Avatar
                 userId={ch.peer.id}
-                frameUrl={ch.peer.frame_url}
                 alt=""
                 loading="lazy"
                 className="chat-chan__avatar"

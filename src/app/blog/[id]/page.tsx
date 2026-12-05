@@ -18,11 +18,10 @@ import ReactiveDocument from '@/app/components/reactive/ReactiveDocument';
 import Avatar from '@/app/components/Avatar';
 import BlogTimestamps from '@/app/components/BlogTimestamps';
 import CommentSection from '@/app/components/CommentSection';
-import FeedButton from '@/app/components/FeedButton';
+import BlogInteractions from '@/app/components/BlogInteractions';
 import FooterCopyOverride from '@/app/components/FooterCopyOverride';
 import ReadingProgress from '@/app/blog/ReadingProgress';
 import { getCurrentUser, hasAdminRights, isCoreUser } from '@/lib/auth';
-import { getFeedStatus } from '@/lib/feed-service';
 import { resolveReadRender } from '@/lib/reactive/read-render';
 import { isBlogFavorited } from '@/lib/favorite-service';
 import { jsonLdScript } from '@/lib/json-ld';
@@ -92,10 +91,10 @@ export async function generateMetadata({
 
 // 文章详情页 —— **两种视图**：
 //
-//   · 成员视图（core+）：与本站一直以来完全一致 —— 正文 + 点赞 / 投喂 / 收藏 /
+//   · 成员视图（core+）：与本站一直以来完全一致 —— 正文 + 点赞 / 收藏 /
 //     编辑入口 + 评论区。
 //   · 访客视图（未登录，或已登录但非 core）：标题、作者、文章时间、正文。**没有任何站内
-//     affordance** —— 不渲染 FeedButton（点赞、投喂、收藏、编辑、管理入口与三个计数
+//     affordance** —— 不渲染 BlogInteractions（点赞、收藏、编辑、管理入口与计数
 //     数字全挂在它身上），也不渲染 CommentSection（它是纯客户端拉取、首屏无 SSR，
 //     所以「不渲染」= 首屏 payload 里连一条评论都没有，不存在「下发了再藏起来」）。
 //
@@ -135,10 +134,9 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
   // 而 JSX 里要拿 `user.id`。（不用 `user!`：断言会把这个不变量藏起来。）
   const member = isCore && user ? user : null;
 
-  // 这三项只有成员视图用得上；访客与非 core 的登录用户不必查（省钱，也少三个活口）。
-  const [feedStatus, likeRow, favorited] = member
+  // 这两项只有成员视图用得上；访客与非 core 的登录用户不必查（省钱，也少两个活口）。
+  const [likeRow, favorited] = member
     ? await Promise.all([
-        getFeedStatus(blog.id, member.id),
         prisma.blogLike.findUnique({
           where: { uq_blog_like_blog_user: { blogId: blog.id, userId: member.id } },
           select: { deleted: true },
@@ -146,7 +144,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
         // 星标按钮的初始态。只查「有没有」—— 刻意**不查总数**：站内不显示被收藏数。
         isBlogFavorited(member.id, blog.id),
       ])
-    : [{ fed: 0 }, null, false];
+    : [null, false];
 
   // 渲染路径由服务端 read-render 决定：能编译出来就是 reactive（唯一正文渲染路径），
   // 否则 unavailable。页面不自己判管线，也不存在「交回旧 Markdown 渲染器」的分支。
@@ -260,7 +258,6 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
                 <Link href={`/u/${blog.authorId}`} className="read-hero__author">
                   <Avatar
                     userId={blog.authorId}
-                    frameUrl={blog.author?.frameUrl}
                     alt={blog.author?.username ?? ''}
                     className="read-hero__avatar"
                   />
@@ -286,16 +283,11 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
         </div>
 
         {member && (
-          <FeedButton
+          <BlogInteractions
             blogId={blog.id}
             blogTitle={blog.title}
-            initialFed={feedStatus.fed}
-            initialFishCount={blog.fishCount ?? 0}
             isAuth
             isCore
-            // 本站（高三：？）没有鱼干体系：不挂「投喂」与「投喂者名单」入口，
-            // 只留点赞 / 收藏 / 管理。写路径与名单组件仍保留（死代码）。
-            showFeed={false}
             initialLiked={!!likeRow && !likeRow.deleted}
             initialLikes={blog.likesCount ?? 0}
             canManage={isAdmin || isAuthor}

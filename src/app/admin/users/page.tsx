@@ -30,8 +30,6 @@ type UserRow = {
   username: string;
   role: string;
   currentlyBanned: boolean;
-  /** 头像框贴图地址（AdminUserRow.frameUrl）。 */
-  frameUrl: string | null;
 };
 
 // 用户管理
@@ -155,7 +153,6 @@ export default async function AdminUsersPage({
                     <div className="user-card__top">
                       <Avatar
                         userId={u.id}
-                        frameUrl={u.frameUrl}
                         alt={u.username}
                         imgClassName="user-card__avatar"
                       />

@@ -10,7 +10,7 @@
     "(CLAUDE.md「常用命令」第 2 条记着整件事)。",
     "",
     "所以「我只想确认自己改的代码类型对不对」这件事，不该被构建产物的陈旧度污染。",
-    "这份配置只查源码（src / tests / scripts / services），不读任何 .next 产物。",
+    "这份配置只查源码（src / tests / scripts），不读任何 .next 产物。",
     "",
     "实测（本机 8 核）：npm run typecheck 168.8s（exit 0）；只查 src 的变体 18.8s。",
     "改完一个文件想快速看一眼时，用 `npx tsc -p tsconfig.typecheck.json --noEmit` 仍然慢，",
@@ -34,13 +34,11 @@
     "tests/**/*.tsx",
     "scripts/**/*.ts",
     "scripts/*.mts",
-    "scripts/**/*.mjs",
-    "services/**/*.ts"
+    "scripts/**/*.mjs"
   ],
   "exclude": [
     "node_modules",
     ".next",
-    "services/realtime/dist",
     "tests/.tmp"
   ]
 }

@@ -29,7 +29,7 @@
 （建号与提权见 `chat-bot.md` §2，登录换 cookie 见 §3）。带上 cookie 后：
 
 ```bash
-curl -s -b jar.txt https://raricy.com/api/spider/favorites/123456
+curl -s -b jar.txt https://gaosan.raricy.com/api/spider/favorites/123456
 ```
 
 ---
@@ -60,12 +60,12 @@ Cookie），也没有专用的
 ```bash
 # 1) 由人工在浏览器里注册一次，并提权到 core+（chat-bot.md §2）
 # 2) 用账号密码换 cookie（存进 jar.txt）
-curl -s -c jar.txt -X POST https://raricy.com/api/auth/login \
+curl -s -c jar.txt -X POST https://gaosan.raricy.com/api/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"username":"mybot","password":"********"}'
 
 # 3) 带上 cookie 调本接口
-curl -s -b jar.txt https://raricy.com/api/spider/favorites/123456
+curl -s -b jar.txt https://gaosan.raricy.com/api/spider/favorites/123456
 ```
 
 | 情况 | 响应 |
@@ -73,7 +73,7 @@ curl -s -b jar.txt https://raricy.com/api/spider/favorites/123456
 | 没带 cookie，或 cookie 已过期 / 被作废 | `401` |
 | 已登录，但角色不是 core 及以上 | `403` |
 
-> Cookie 名 `raricy_session`，有效期 **30 天**，`HttpOnly`、`SameSite=Lax`。
+> Cookie 名 `gaosan_session`，有效期 **30 天**，`HttpOnly`、`SameSite=Lax`。
 > 改密码等操作会让旧 cookie 立刻失效（服务端有 `session_version` 快照）。
 > 收到 `401` 就重新登录一次即可。详见 `chat-bot.md` §3。
 
@@ -91,7 +91,7 @@ GET /api/spider/favorites/:id
 方括号与 `@` 是站内正文引用语法的一部分，调接口时**只传 6 位数字**）。
 
 ```bash
-curl -s -b jar.txt https://raricy.com/api/spider/favorites/123456
+curl -s -b jar.txt https://gaosan.raricy.com/api/spider/favorites/123456
 ```
 
 > ⚠️ 示例里的 `-b jar.txt` 不能省 —— 这条接口**要 core+ 登录**，不带 cookie 是 `401`。
@@ -120,7 +120,7 @@ curl -s -b jar.txt https://raricy.com/api/spider/favorites/123456
 | `author` | string | 收藏夹创建者的**用户名**（不是昵称、不是 ID） |
 | `count` | number | `blogs` 数组的长度。**目前恒等于 `blogs.length`**，将来若接口改为分页，这里会是总数 |
 | `blogs` | array | 条目列表，**最新的在前** |
-| `blogs[].id` | string | 文章 ID（UUID）。站内地址是 `https://raricy.com/blog/<id>` |
+| `blogs[].id` | string | 文章 ID（UUID）。站内地址是 `https://gaosan.raricy.com/blog/<id>` |
 | `blogs[].title` | string | 文章标题 |
 
 **文章列表最多 1000 条**（一个收藏夹的条目上限）。已删除的文章不会出现在列表里。
@@ -184,7 +184,7 @@ curl -s -b jar.txt https://raricy.com/api/spider/favorites/123456
 # 前置：jar.txt 是已登录的 core+ 账号 cookie（见 §2）
 ID="${1:?用法: $0 <6位收藏夹ID>}"
 
-resp=$(curl -s -b jar.txt -w '\n%{http_code}' "https://raricy.com/api/spider/favorites/${ID}")
+resp=$(curl -s -b jar.txt -w '\n%{http_code}' "https://gaosan.raricy.com/api/spider/favorites/${ID}")
 body=$(printf '%s' "$resp" | sed '$d')
 code=$(printf '%s' "$resp" | tail -n1)
 
@@ -198,7 +198,7 @@ import json, sys
 d = json.load(sys.stdin)
 print(f"收藏夹：{d[\"title\"]}（{d[\"count\"]} 篇，收藏者 @{d[\"author\"]}）")
 for b in d["blogs"]:
-    print(f"  - {b[\"title\"]}  https://raricy.com/blog/{b[\"id\"]}")
+    print(f"  - {b[\"title\"]}  https://gaosan.raricy.com/blog/{b[\"id\"]}")
 '
 ```
 
@@ -253,7 +253,7 @@ for b in d["blogs"]:
 
 ```http
 GET /api/favorites?blogId=<文章 UUID>
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 ```json
@@ -291,7 +291,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 POST /api/favorites
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "title": "值得重读的几篇", "isPublic": true }
@@ -386,7 +386,7 @@ DELETE /api/favorites/f_xxx/items/<文章 UUID>
 
 ```http
 POST /api/favorites/f_xxx/copy
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "isPublic": false }
@@ -409,7 +409,7 @@ Content-Type: application/json
 
 ```http
 GET /api/favorites/f_xxx/export
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 响应是**一个 JSON 文件下载**（不是信封），内容形如：
@@ -419,7 +419,7 @@ Cookie: raricy_session=<JWT>
   "version": 1,
   "title": "值得重读的几篇",
   "blogs": [
-    { "id": "<文章 UUID>", "title": "第一篇的标题", "url": "https://raricy.com/blog/<文章 UUID>" }
+    { "id": "<文章 UUID>", "title": "第一篇的标题", "url": "https://gaosan.raricy.com/blog/<文章 UUID>" }
   ]
 }
 ```
@@ -433,7 +433,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 POST /api/favorites/import
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "isPublic": true, "data": { /* 上面那个文件的全部内容 */ } }

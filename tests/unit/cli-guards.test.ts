@@ -71,20 +71,12 @@ const CLI_FILES = [CLI_ENTRY, ...collectFiles(CLI_DIR)];
  *   · format.ts   —— 纯展示辅助（ymd / ymdhms）。日期展示必须与站内同一口径
  *                    （库内存的是「UTC+8 墙上时间贴 Z 标签」，用本地时区 API 会再
  *                    平移 8 小时），与其在 CLI 里抄一份，不如直接复用。
- *   · frame-refs.ts —— 头像框的词汇表（key / 显示名 / 解析）。`frame grant` 需要它
- *                    做两件**必须静态**的事：向导的候选列表（choices 在模块顶层求值）
- *                    与 `validate`（同步）。依赖链只能含纯词汇模块 ——
- *                    客户端设置面板也要 import 它。
- *   · fish-units.ts —— 鱼干存储单位 ↔ 鱼干的换算（`unitsToFish` / `fishToUnits`）。
- *                    `fish` 命令的失败路径要把库里的存储单位报成鱼干。**必须复用** ——
- *                    在这里手写 `/ 10` 正是标度改动时的静默错值来源（真发生过），
- *                    tests/unit/fish-scale-guard.test.ts 也盯着这条。它零依赖。
  *
  * ⚠️ 白名单自校验：遍历每个成员的 import 和 re-export，依赖必须仍在同一白名单内。
- *    frame-refs 依赖共享 shop-refs；新增任何外部包或服务层依赖都会判红。
+ *    新增任何外部包或服务层依赖都会判红。
  *    （此前那条只钉 format.ts，加第二个成员时就会漏 —— 所以改成遍历。）
  */
-const LIB_ALLOWLIST = ['src/lib/format', 'src/lib/frame-refs', 'src/lib/fish-units', 'src/lib/shop-refs'];
+const LIB_ALLOWLIST = ['src/lib/format'];
 
 /** 在文件里跑一个正则，返回 `相对路径:行号` 形式的命中列表。 */
 function hits(re: RegExp): string[] {

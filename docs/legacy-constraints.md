@@ -17,10 +17,10 @@
 | 项 | 位置 | 为什么 |
 |---|---|---|
 | werkzeug 密码哈希格式 | `src/lib/password.ts` | 库里 `password_hash` 躺的是 werkzeug 生成的 `scrypt:N:r:p$salt$hex`。**生态库的默认选择**，不是我们的设计。新哈希也保持 werkzeug 可读（双向过渡），改动即等于让存量用户重置密码 |
-| Fernet 密钥派生自 `SECRET_KEY` | `src/lib/secret-box.ts` | 派生方式 `base64url(sha256(keySource))` 来自旧实现，且**当年的密钥源是旧站的 `SECRET_KEY`**。它当年服务两处凭证：用户发往账户微服务的 API Key、回调签名密钥。**前者随账户服务搬进站内一起消失，后者还是活的** —— 改了派生，`fish_webhook_endpoints.secret_encrypted` 全解不开，商户再也收不到回调、且**不可逆**。⚠️ **密钥源这一半已经可以摘掉**：写成 `FISH_ENCRYPTION_KEY`、跑 `fish webhook-rekey` 把存量重封过去即可（新行已经不碰 `SECRET_KEY` 了，见 `fish-webhook-service.ts` 的「回调签名密钥的钥匙」）—— 冻的只是**派生公式**，不是「必须挂在会话密钥上」 |
-| `users.fish_api_key_encrypted` 列 | `prisma/schema.prisma` | 站外账户微服务签发的用户 API Key 的 Fernet 密文。**该服务已搬进站内，这一列没有任何代码再读它**；**已随迁移 `42_retire_residual` 删除**（停服迁移：升级前先确认该列数据可弃或备份，删除不可逆）。看到 `account_sync_ledger` 里残留的键名别以为还有远端 |
-| `account_sync_ledger` 表名 | `prisma/schema.prisma`、`src/lib/fish-idempotency.ts` | 名字说的是「账户服务同步账本」（outbox），而那个机制已经不存在 —— 现在它只是一张**幂等记录**表，新行一律 `status='synced'`。表**刻意不改名**：里面有真的历史账（那些行的 payload/status 是当年对账的唯一凭据）。语义以 `fish-idempotency.ts` 头部为准 |
-| 时间戳的 TEXT 存储形态 | `src/lib/fish-service.ts`、`src/lib/db-time.ts` | SQLAlchemy 把 `datetime.now()` 按 `"YYYY-MM-DD HH:MM:SS.ffffff"` 写成 **TEXT**；新行是 INTEGER，**混存**。SQLite 跨存储类型比较按类型序不按数值，裸 SQL 日期函数一律不可靠 |
+| Fernet 密钥派生自 `SECRET_KEY` | `src/lib/secret-box.ts` | 派生方式 `base64url(sha256(keySource))` 来自旧实现。它当年服务两处凭证：用户发往账户微服务的 API Key、站外商户回调的签名密钥。**两处业务代码都已删除**，库里的存量密文仍按这个公式封着 —— 改动派生公式会让这些存量数据再也解不开、且**不可逆**。冻的只是**派生公式**，不是「必须挂在会话密钥上」 |
+| `users.fish_api_key_encrypted` 列 | `prisma/schema.prisma` | 站外账户微服务签发的用户 API Key 的 Fernet 密文。该服务退役后已无代码读它，**该列已随迁移 `42_retire_residual` 删除**（停服迁移：升级前先确认该列数据可弃或备份，删除不可逆）。看到 `account_sync_ledger` 里残留的键名别以为还有远端 |
+| `account_sync_ledger` 表名 | `prisma/schema.prisma` | 名字说的是「账户服务同步账本」（outbox），而那个机制与写入它的业务代码都已删除 —— 现在它只剩**幂等记录**的存量行。表**刻意不改名、数据保留**：里面有真的历史账（那些行的 payload/status 是当年对账的唯一凭据） |
+| 时间戳的 TEXT 存储形态 | `src/lib/db-time.ts` | SQLAlchemy 把 `datetime.now()` 按 `"YYYY-MM-DD HH:MM:SS.ffffff"` 写成 **TEXT**；新行是 INTEGER，**混存**。SQLite 跨存储类型比较按类型序不按数值，裸 SQL 日期函数一律不可靠 |
 | 物理库由 Alembic 建出 | `prisma/migrations/0_init/migration.sql` | 530 行基线是从 Alembic 管出来的真库反向生成的。接手已有库必须先 `mark` 不能 `up` |
 | `instance/` 目录名 | 项目根 | 旧框架的 instance 目录约定，Next 直接沿用。**存量文件全在里面** |
 | `?next=` 回跳语义 | `src/lib/safe-url.ts`、`src/lib/guard.ts` | 源自旧站的 `login_view` 行为，现在是既定契约（登录后必须回原页） |
@@ -38,7 +38,7 @@
 | identicon 算法 | `src/lib/identicon.ts` | md5 前 6 位取色、8×8 镜像网格、底色 (240,240,240)。**改则老用户头像图案全变** |
 | 字数统计正则 | `src/lib/blog-service.ts` 的 `countMarkdownWords` | 6 条清洗正则（代码块 / 行内代码 / 图片 / 链接 / HTML 标签 / Markdown 特殊字符；**只有代码块那条跨行**）。改则存量文章字数集体变化 |
 | 短 ID / 邀请码字符集 | `src/lib/short-id.ts`、`src/lib/invite-code.ts` | 要能继续校验**存量已发出的**码（12 位 base62，注册侧按 `length===12` 校验） |
-| 幂等键格式 | `src/lib/fish-idempotency.ts`、`fish-compensate.ts` | 客户端幂等键「1–48 位、`[A-Za-z0-9_.:-]`」是**对外契约**（`docs/bot/fish-bot.md` §6 按它写）。群发补偿的批次 ID 逐字节稳定是**刻意的**，为了让迁移前跑了一半的批次能续跑。**注意**：派生键前缀曾按「发往账户微服务、对方限 64 字符」设计（`xfer-{8位哈希}`）；该边界消失后 R3-314 已把**内部**身份命名空间加宽到 16 位哈希，读路径双读旧 8 位键（存量重放不变），客户端键的 1–48 位格式未变 |
+| 幂等键格式 | 库表 `account_sync_ledger` | 当年客户端幂等键的字符形状是「1–48 位、`[A-Za-z0-9_.:-]`」，写入它的业务代码已删除，**存量键数据保留**；派生键前缀与批次 ID 的逐字节稳定是为了让历史记录仍能对上。表与列不改名、不改形状 |
 | API JSON snake_case 形状 | `src/lib/blog-service.ts` 等 | **对外契约**：站外机器人按这个形状写死了。对外文档见 `docs/bot/` |
 | 权限档位语义 | `src/lib/guard.ts`、`src/lib/admin-user-service.ts` | 角色阶梯（user → core → admin → owner）是**产品设计**，见 `docs/architecture.md` §8 |
 | `session_version` 失效机制 | `src/lib/session.ts`、`src/lib/auth.ts` | 改密 / 禁言 / 强制下线要让旧会话立即失效 —— **安全需求** |
@@ -63,7 +63,7 @@ CLI 退出码与 `LEGACY_COMMANDS` 旧命令名。
 |---|---|---|
 | `instance/` | 项目根 | §1.1 的目录约定。**整套数据全在里面，不动** |
 | `public/static/**` | `public/static/{img,js}` | 「Next 的 `public/` + 旧站的 `static/`」两层叠。全站 30+ 处引用 `/static/...`，4 个 e2e 用例盯着 —— **改造成本远大于收益，不建议动** |
-| `static/js/core/base.js`、`static/js/cattca.js` | `public/static/js/` | 沿用的手写 JS：`base.js` 由 `src/app/layout.tsx` 用 `<Script>` 全站加载；`cattca.js` 是故事阅读器（`CattcaPlayer`）在浏览器里按需 `import` 的引擎。都是**在跑的代码**，不是残留 |
+| `static/js/core/base.js` | `public/static/js/` | 沿用的手写 JS：由 `src/app/layout.tsx` 用 `<Script>` 全站加载，是**在跑的代码**，不是残留 |
 | `instance/blogs/` | `instance/blogs/` | 6195 个**空目录**。`scripts/check-instance.mjs` 仍会创建它「以兼容老路径」 |
 | 环境变量名 | `IMAGE_UPLOAD_FOLDER` / `AVATARS_DIR` / `STORIES_DIR` / `STICKERS_DIR` | 全大写 + `_FOLDER` 后缀是旧站风格。**改名会打断生产 `.env.production`**，别动 |
 | `css:probe` 的产物名 | `src/styles-scss/compiled/probe.css` | 2026-09 由 `flask.css` 改名而来（唯一「名字里带 flask」的产物）。gitignored 的离线调试产物，消费方是 `tests/.tmp/*.html` 的探针 |
@@ -92,9 +92,9 @@ git ls-tree -r 7d7be1c^ --name-only app/ # 列出旧 app/ 全树
 三个提交 —— 细节不在这里留副本。
 
 再遇到这类注释时的**铁律：绝不整行删**（整行纯溯源除外）—— 「悬空引用」与「契约」常写在
-同一条里，整行删会把契约一起删掉。判例：`src/lib/fish-idempotency.ts` 里「键长这样是因为
-当年要发往账户微服务、对方限 64 字符」—— 出处（那条远端路径）已随账户服务搬进站内一起
-消失，但**格式本身仍是对外契约**（存量账目与站外机器人按它写），所以留契约、注历史。
+同一条里，整行删会把契约一起删掉。判例：旧账户微服务时期的幂等键格式「1–48 位、
+`[A-Za-z0-9_.:-]`」—— 出处（那条远端路径）早已删除，但**格式本身仍写在存量账目里**，
+所以留契约、去出处。
 做法是**去出处、留契约**（`// 对齐 Flask @authenticated_required：需核心用户` → `// 需核心用户（core+）`）。
 
 **刻意保留的**：`docs/architecture.md` §9「迁移史速查」、`docs/cli.md` 里
@@ -112,11 +112,11 @@ git ls-tree -r 7d7be1c^ --name-only app/ # 列出旧 app/ 全树
 下列迁移头部注释与现行实现已经不符，**以本节为现行口径**，迁移文件保持原样不改：
 
 - `1_oauth` —— 头部写「`redirect_uris` / `scopes` 是 JSON 字符串」。现行：`redirect_uris` 仍是 JSON；**`scopes` 是空格分隔字符串**（`scopesToString` = `join(' ')`，读侧 `parseStoredScopes`）。
-- `2_account_sync_ledger` —— 头部描述「本地事务 → 登记 pending → 提交后调远端 → synced / compensated / failed」的远端状态机。现行：账户服务已搬进站内、远端 HTTP 路径退役，这张表只做**站内幂等登记**（转账 / 补偿的幂等键唯一存储，见 `src/lib/fish-idempotency.ts`）。
+- `2_account_sync_ledger` —— 头部描述「本地事务 → 登记 pending → 提交后调远端 → synced / compensated / failed」的远端状态机。现行：账户服务与对应业务代码都已删除，这张表只保留**存量幂等记录**，不再有新写入。
 - `9_chat_prefs` —— 头部列了 `users.notify_chat`（聊天通知总开关）。现行：该列已被**迁移 10**（`10_drop_notify_chat`）删除，站内不再有账号级聊天通知开关（会话级静音 / 隐藏仍在 `chat_members`）。
-- `18_market_positions` —— 头部说系统账户「只存在于远端账户服务」、并把「远端同步失败的补偿事务删掉一行」列为唯一例外。现行：账户服务退役后练手盘在站内结算，**没有补偿删行**；仓位行仍绝不物理删除。
-- `23_market_leverage` —— 头部把白名单指向 `src/lib/market-service.ts` 的 `LEVERAGE_OPTIONS`。现行：杠杆词表已搬到 **`src/lib/market-leverage.ts`**（`MIN_LEVERAGE` / `MAX_LEVERAGE` / `LEVERAGE_PRESETS`；服务端只校验上下界，档位是纯 UI 快捷）。
-- `32_profile_block_sort` —— 头部说手机顺序单独存 `sort` 列。现行：**`sort` 列已被迁移 42 删除**；手机顺序改为桌面坐标的投影（`projectMobile`，按 (y, x) 排序），读路径不再读该列。
+- `18_market_positions` —— 头部说系统账户「只存在于远端账户服务」、并把「远端同步失败的补偿事务删掉一行」列为唯一例外。现行：账户服务与行情相关业务代码都已删除，`market_positions` 存量数据保留；仓位行仍绝不物理删除。
+- `23_market_leverage` —— 头部把白名单指向已删除的 `src/lib/market-service.ts`。现行：相关业务代码已删除，迁移文件保持原样不改写，数据保留。
+- `32_profile_block_sort` —— 头部说手机顺序单独存 `sort` 列。现行：**`sort` 列已被迁移 42 删除**，主页布置相关的代码也已删除；迁移文件保持原样不改写。
 - `35_reactive_md_format` —— 头部写「reactive 的写入闸门当前关闭」。现行：**写入已开放**，而且 `format` 列本身已在 **迁移 46** 退役 —— 正文语言由正文自己识别（`syntax_version` 非 NULL = 增强语法），编不过的正文不落库。
 
 ## 6. 假阳性清单（搜索时会误伤）
@@ -127,13 +127,13 @@ git ls-tree -r 7d7be1c^ --name-only app/ # 列出旧 app/ 全树
 |---|---|---|
 | `.py-4` / `.py-5` | `src/styles-scss/utilities/_spacing.scss` | **padding-block 工具类**，Bootstrap 命名 |
 | `dragStartRef.current.py` | `src/app/components/ImageLightbox.tsx` | 鼠标事件的 `pageY` 简写字段 |
-| `makeLegacyCheckin` / `legacyRoleCommands` | `tests/`、`scripts/cli/commands/roles.ts` | 「旧」指**本应用自己的旧实现** |
+| `legacyRoleCommands` | `scripts/cli/commands/roles.ts` | 「legacy」指**本应用自己的旧命令名**，是 CLI 的兼容入口 |
 | 「旧实现 / 原实现」 | `src/lib/chat-service.ts`、`tests/global-setup.ts` 等 | 同上 —— 绝大多数是 Next-vs-Next 的历史，**是解释回归的正当线索，别扫** |
-| `account_sync_ledger` ~ `ACCOUNT_SERVICE_*` | `prisma/`、`src/lib/fish-idempotency.ts`、`.env*` 的注释 | 站外 **FastAPI 账户微服务**（独立仓库）的遗物 —— 它是 Python，但**不是 Flask，也不是本仓的代码**。那个服务已于 2026-09 搬进站内，见 §1.1 的三行。其中 `users.fish_api_key_encrypted` 列已随迁移 `42_retire_residual` 删除；`account_sync_ledger` 表名与 `ACCOUNT_SERVICE_*` 变量保留/无效果，见 §8 |
+| `account_sync_ledger` ~ `ACCOUNT_SERVICE_*` | `prisma/`、`.env*` 的注释 | 站外 **FastAPI 账户微服务**（独立仓库）的遗物 —— 它是 Python，但**不是 Flask，也不是本仓的代码**。那个服务已于 2026-09 搬进站内，见 §1.1 的三行。其中 `users.fish_api_key_encrypted` 列已随迁移 `42_retire_residual` 删除；`account_sync_ledger` 表名与 `ACCOUNT_SERVICE_*` 变量保留/无效果，见 §8 |
 | `{{` / `{%` | 各处 `.tsx` | JSX 的 `style={{…}}` 双花括号，不是 Jinja |
 | `Bootstrap 风格 / Bootstrap-like / no Bootstrap` | 十几处 `src/styles-scss/**` 注释 | **本站完全不用 Bootstrap**，这些是**类比**：类名（`.card` / `.table` / `.m*-*`）沿用了 Bootstrap 的命名与外观习惯，实现全是我们自己的。删了这些注释不会少一行样式 |
 | `Bootstrap 的 show / 不是 Bootstrap 那套` | `CommentSection.tsx`、`ImagePickerModal.tsx`、两个 e2e 用例 | **防混淆警告**，价值高：站内 modal 的展开类是 `is-open` / `show`，与 Bootstrap 的不是一回事，写错就点不开 |
-| `Bootstrap Icons` | `src/lib/poster.ts`、`src/styles-scss/pages/blog/_menu.scss` | 一个**图标库**的名字，与 Bootstrap 框架无关 |
+| `Bootstrap Icons` | `src/styles-scss/pages/blog/_menu.scss` | 一个**图标库**的名字，与 Bootstrap 框架无关 |
 
 ## 7. 待决事项去向与已解决记录
 

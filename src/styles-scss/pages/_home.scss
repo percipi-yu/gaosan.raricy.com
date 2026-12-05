@@ -14,7 +14,7 @@
 .home-display { font-weight: 700; }
 
 /* 首页功能卡上的引导标签。改「淡底 + 同色字」的胶囊，与博客首页的
-   .blog-likes / .blog-comments / .blog-fish 三个统计胶囊同一套观感 ——
+   .blog-likes / .blog-comments 两个统计胶囊同一套观感 ——
    原先它们是「透明底 + 1px 描边 + Bootstrap 原始色」，既不在主题体系内，
    暗色下也不跟着变。 */
 .home-btn { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 500; text-decoration: none; cursor: pointer; border: none; transition: all v.$feedback-duration v.$feedback-easing; }

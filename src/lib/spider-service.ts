@@ -16,7 +16,7 @@
 // 取数口统一带 `SpiderViewer`：文章详情按 `readableVisibilities(role) + link + 作者本人`
 // 收口（link 档凭 URL 持有即通行，id 就是那串 URL）；评论列表按「所属文章对查看者可见」
 // 收口，并排除已软删文章 —— 否则一条评论的 `blog_id` 就能把 volunteer/link 帖子的
-// id 漏出来。别再回到「core+ 全读」的旧口径（那是 raricy 三档时代的规则）。
+// id 漏出来。别再回到「core+ 全读」的旧口径（那是早期三档时代的规则）。
 //   - getSpiderBlog     —— Blog 公开字段 + content/liked/user_fed
 //   - getRecentComments —— status='approved' 最近 100 条，含已删除占位
 //   - getSpiderComment  —— 按 id 查，is_deleted=false
@@ -153,7 +153,6 @@ export interface SpiderBlogMeta {
   ignore: boolean;
   likes_count: number;
   comments_count: number;
-  fish_count: number;
   category_id: number | null;
   category: string | null;
   category_path: string | null;
@@ -168,7 +167,6 @@ export interface SpiderBlogMeta {
   syntax_version: string | null;
   content: string;
   liked: boolean;
-  user_fed: boolean;
 }
 
 export interface SpiderBlogResult {
@@ -208,7 +206,6 @@ export async function getSpiderBlog(
       ignore: true,
       likesCount: true,
       commentsCount: true,
-      fishCount: true,
       categoryId: true,
       isFeatured: true,
       author: { select: { username: true } },
@@ -229,7 +226,6 @@ export async function getSpiderBlog(
     ignore: blog.ignore ?? false,
     likes_count: blog.likesCount ?? 0,
     comments_count: blog.commentsCount ?? 0,
-    fish_count: blog.fishCount ?? 0,
     category_id: blog.categoryId,
     category: blog.category?.name ?? null,
     category_path: blog.category ? categoryFullPath(blog.category) : null,
@@ -238,7 +234,6 @@ export async function getSpiderBlog(
     syntax_version: blog.content?.syntaxVersion ?? null,
     content, // 对齐 get_blog_detail：blog_dict['content'] = content
     liked: false, // 公开 DTO：不随调用者变化（理由见 getSpiderBlog 的注释）
-    user_fed: false, // 同 liked
   };
 
   return { meta, content };

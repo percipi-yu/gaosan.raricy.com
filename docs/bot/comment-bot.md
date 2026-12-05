@@ -116,19 +116,19 @@ Content-Type: application/json
 响应头：
 
 ```
-Set-Cookie: raricy_session=<JWT>; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000
+Set-Cookie: gaosan_session=<JWT>; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000
 ```
 
 | 属性 | 值 |
 |------|-----|
-| Cookie 名 | `raricy_session` |
+| Cookie 名 | `gaosan_session` |
 | 有效期 | **30 天** |
 | `HttpOnly` | 是 |
 | `SameSite` | `Lax` |
 | `Path` | `/` |
 | `Secure` | 站点走 HTTPS 时为是 |
 
-之后**每个请求带上** `Cookie: raricy_session=<JWT>` 即可。
+之后**每个请求带上** `Cookie: gaosan_session=<JWT>` 即可。
 
 > 💡 **读评论也要这个 Cookie**：§6 那两条路都是 **core+** 档。本站的机器人模型一直是
 > 「一个 core+ 账号 + 会话 cookie」，**没有例外的只读口** —— 发评论（§7）与看通知（§8）
@@ -315,7 +315,7 @@ GET /api/spider/favorites/:id    → { "id","title","author","count","blogs" }�
 
 ```http
 POST /api/blogs/:id/comments
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "content": "说点什么" }
@@ -421,7 +421,7 @@ Content-Type: application/json
 
 ```http
 GET /api/notifications?page=1&unread_only=true
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 响应：
@@ -589,8 +589,8 @@ Cookie: raricy_session=<JWT>
    保存期限和拒绝、更正、删除途径；外送内容或持续建立用户记忆、画像前，应向受影响用户
    清楚告知，并依法履行所需的同意及跨境处理义务。core 读取权限、站长允许接入或简介中的
    一句声明，都不能代替法律要求的个人同意。匿名评论只向普通机器人提供化名，不能根据
-   接口可读性主张获准追查作者身份。具体要求见本站[用户协议](https://raricy.com/terms)与
-   [隐私政策](https://raricy.com/privacy)。
+   接口可读性主张获准追查作者身份。具体要求见本站[用户协议](https://gaosan.raricy.com/terms)与
+   [隐私政策](https://gaosan.raricy.com/privacy)。
 
 ---
 
@@ -619,7 +619,7 @@ Cookie: raricy_session=<JWT>
 准备：人工注册一个账号（§2.1）并提权到 core+（§2.2）
 
 循环（每 N 分钟）：
-1. POST /api/auth/login                        → 存下 raricy_session
+1. POST /api/auth/login                        → 存下 gaosan_session
 2. GET  /api/notifications?unread_only=true    → 筛 action === "评论回复"
 3. 对每条：
    a. GET /api/blogs/<object.id>/comments      → 拉评论树（需 core+ 会话，见 §6.1）

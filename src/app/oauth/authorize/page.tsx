@@ -28,7 +28,7 @@ interface PageProps {
 const SCOPE_LABELS: Record<string, { title: string; desc: string }> = {
   profile: {
     title: '基础资料',
-    desc: '读取你的 raricy 用户 ID、用户名、头像',
+    desc: '读取你的用户 ID、用户名、头像',
   },
 };
 
@@ -66,7 +66,7 @@ export default async function AuthorizePage({ searchParams }: PageProps) {
   if (responseType && responseType !== 'code') {
     return (
       <ErrorCard title="不支持的 response_type">
-        raricy OAuth 2.0 仅支持 <code>response_type=code</code>。
+        本站 OAuth 2.0 仅支持 <code>response_type=code</code>。
       </ErrorCard>
     );
   }
@@ -101,7 +101,7 @@ export default async function AuthorizePage({ searchParams }: PageProps) {
   if (!app) {
     return (
       <ErrorCard title="未知应用">
-        client_id <code>{clientId}</code> 未在 raricy 注册。
+        client_id <code>{clientId}</code> 未在本站注册。
       </ErrorCard>
     );
   }
@@ -154,7 +154,7 @@ export default async function AuthorizePage({ searchParams }: PageProps) {
   if (unknown.length > 0) {
     return (
       <ErrorCard title="不支持的 scope">
-        raricy OAuth 不识别以下 scope：
+        本站 OAuth 不识别以下 scope：
         {unknown.map((s) => (
           <code key={s} style={{ marginLeft: 6 }}>
             {s}
@@ -193,7 +193,7 @@ export default async function AuthorizePage({ searchParams }: PageProps) {
               ）
             </>
           )}
-          {' '}申请访问你的 raricy 账号。
+          {' '}申请访问你的账号。
         </p>
 
         {app.description && (

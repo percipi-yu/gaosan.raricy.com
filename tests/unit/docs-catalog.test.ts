@@ -199,12 +199,14 @@ describe('resolveDocRef：反引号路径的解析', () => {
 
   it('根相对写法（最多的一种）', () => {
     expect(slugOf('bot/trade-bot', 'docs/architecture.md')).toBe('architecture');
-    expect(slugOf('deploy', 'docs/bot/fish-bot.md')).toBe('bot/fish-bot');
+    expect(slugOf('deploy', 'docs/bot/fish-bot.md')).toBe(null);
+    expect(slugOf('deploy', 'docs/bot/chat-bot.md')).toBe('bot/chat-bot');
   });
 
   it('兄弟裸名 —— 按引用所在目录解析', () => {
     expect(slugOf('cli', 'deploy.md')).toBe('deploy');
-    expect(slugOf('bot/trade-bot', 'fish-bot.md')).toBe('bot/fish-bot');
+    expect(slugOf('bot/trade-bot', 'fish-bot.md')).toBe(null);
+    expect(slugOf('bot/account-bot', 'chat-bot.md')).toBe('bot/chat-bot');
     expect(slugOf('guide/图床使用指南', '表情包使用指南.md')).toBe('guide/表情包使用指南');
   });
 

@@ -1,12 +1,11 @@
 /**
- * 归档/恢复仅限后台 CLI。状态、清余额、撤赞、撤凭据与审计必须一次提交。
+ * 归档/恢复仅限后台 CLI。状态、撤赞、撤凭据与审计必须一次提交。
  * 原内容的删除标志不改：展示按作者归档态收敛，恢复不会复活原本已删除的内容。
- * 已撤销的点赞、余额、凭据和仓位不随恢复返还。
+ * 已撤销的点赞、凭据和仓位不随恢复返还。
  */
 import { prisma } from './db';
 import { isBackendOps } from './audit-context';
 import { nowForDb } from './db-time';
-import { postEntry } from './fish-service';
 import { kickUser } from './chat-bus';
 import { kickTopbarUser } from './topbar-bus';
 import type { SafeUser } from './auth';
@@ -34,7 +33,7 @@ async function changeArchive(input: Input, archive: boolean): Promise<AdminResul
     const actor = await tx.user.findUnique({ where: { id: input.actor.id }, select: { role: true, archivedAt: true } });
     if (!actor || actor.archivedAt || actor.role !== 'owner') return { ok: false, code: 403, message: '需要有效的站长审计主体' };
     const target = await tx.user.findUnique({ where: { username: input.username }, select: {
-      id: true, username: true, archivedAt: true, driedFish: true,
+      id: true, username: true, archivedAt: true,
     } });
     if (!target) return { ok: false, code: 404, message: '用户不存在' };
     if (target.id === input.actor.id) return { ok: false, code: 403, message: '不能归档或恢复自己' };
@@ -47,9 +46,6 @@ async function changeArchive(input: Input, archive: boolean): Promise<AdminResul
       const commentLikes = await tx.commentLike.findMany({ where: { userId: target.id, deleted: false }, select: { commentId: true } });
       await tx.blogLike.updateMany({ where: { userId: target.id, deleted: false }, data: { deleted: true, deletedAt: now } });
       await tx.commentLike.updateMany({ where: { userId: target.id, deleted: false }, data: { deleted: true, deletedAt: now } });
-      if (target.driedFish !== 0) {
-        await postEntry(tx, { userId: target.id, units: -target.driedFish, type: 'archive_clear', description: '账号归档：清空钱包', referenceType: 'user', referenceId: target.id });
-      }
       const positions = await tx.marketPosition.updateMany({
         where: { userId: target.id, status: 'open' },
         // 无交易所成交：不伪造平仓价，独立终态不进正常交易盈亏统计。
@@ -79,7 +75,7 @@ async function changeArchive(input: Input, archive: boolean): Promise<AdminResul
         const likesCount = await tx.commentLike.count({ where: { commentId, deleted: false } });
         await tx.blogComment.update({ where: { id: commentId }, data: { likesCount } });
       }
-      Object.assign(metadata, { clearedUnits: target.driedFish, blogLikes: blogLikes.length, commentLikes: commentLikes.length, positions: positions.count });
+      Object.assign(metadata, { blogLikes: blogLikes.length, commentLikes: commentLikes.length, positions: positions.count });
     } else {
       await tx.user.update({ where: { id: target.id }, data: {
         archivedAt: null, archiveReason: null, archivedBy: null, sessionVersion: { increment: 1 },
@@ -93,7 +89,7 @@ async function changeArchive(input: Input, archive: boolean): Promise<AdminResul
       ...action, adminId: input.actor.id, targetUserId: target.id,
       objectType: 'user', objectId: target.id, reason, visibility: 'internal', metadata,
     });
-    return { ok: true, message: archive ? `已归档 ${target.username}` : `已恢复 ${target.username}（余额、点赞、凭据和仓位不恢复）` };
+    return { ok: true, message: archive ? `已归档 ${target.username}` : `已恢复 ${target.username}（点赞、凭据和仓位不恢复）` };
   }, { timeout: 30000 });
   if (result.ok) {
     const user = await prisma.user.findUnique({ where: { username: input.username }, select: { id: true } });

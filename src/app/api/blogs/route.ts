@@ -96,7 +96,6 @@ export async function GET(req: Request) {
       createdAt: Date | null;
       likesCount?: number | null;
       commentsCount?: number | null;
-      fishCount?: number | null;
       isFeatured?: boolean | null;
       category?: {
         name: string;
@@ -119,7 +118,6 @@ export async function GET(req: Request) {
       snippet: b.snippet ?? null,
       likes_count: b.likesCount ?? 0,
       comments_count: b.commentsCount ?? 0,
-      fish_count: b.fishCount ?? 0,
       is_featured: b.isFeatured ?? false,
       category: b.category?.name ?? null,
       // 完整路径直接交给 categoryFullPath（service 的 select 已带 parentId / parent.name）。

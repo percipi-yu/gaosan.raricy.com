@@ -227,9 +227,11 @@ export function __resetRateLimitStore() {
 // ⚠️ **分钟档与日档必须一起看**：日档要 ≥ 分钟档 × 一段合理时长，否则放宽分钟档
 // 只是把撞墙时间往后推，撞的还是同一个日档，而日档一撞就是锁满整个滑动窗口。
 export const RULES = {
-  quoteSubmitDaily: { limit: 5, windowMs: 24 * 60 * 60 * 1000 },
-  /** 一次连接一张短票据，按用户计数；只供站内联机页面使用。 */
-  realtimeLaunch: { limit: 10, windowMs: 60 * 1000 },
+  /**
+   * 知识库投稿（每用户每天 5 次）。
+   * 桶键：kb-submit:{用户 id} —— rule 不参与分桶，前缀自带。
+   */
+  kbSubmitDaily: { limit: 5, windowMs: 24 * 60 * 60 * 1000 },
   likeHourly: { limit: 300, windowMs: 60 * 60 * 1000 },
   likeDaily: { limit: 1500, windowMs: 24 * 60 * 60 * 1000 },
   commentDaily: { limit: 8000, windowMs: 24 * 60 * 60 * 1000 },
@@ -274,75 +276,6 @@ export const RULES = {
   passwordPerUser: { limit: 20, windowMs: 60 * 1000 },
   passwordPerIp: { limit: 120, windowMs: 60 * 1000 },
   passwordGlobal: { limit: 240, windowMs: 60 * 1000 },
-  /**
-   * 鱼干转账（鱼干市场）。**唯一有配额的鱼干写路径** —— 投喂 / 签到 / CLI 都没有，
-   * 因为它们只能把钱给「文章作者」或「系统」，而转账是唯一能把鱼干推给任意第三方的
-   * 路径：没有配额的话，一个脚本能把鱼干当消息刷给别人（连带刷出站内通知）。
-   * 现行额度 100/时、500/天 —— 2026-10 由 30/200 放宽（刻意的产品口径调整）。
-   * 键必须自带自己的前缀（transfer:h: / transfer:d:）—— rule 不参与分桶，
-   * 复用别的前缀会与那边共用计数桶、互相吃额度。
-   */
-  transferHourly: { limit: 100, windowMs: 60 * 60 * 1000 },
-  transferDaily: { limit: 500, windowMs: 24 * 60 * 60 * 1000 },
-  /**
-   * 鱼干练手盘（/fish/trade）的开仓与平仓。
-   * 【它防的不是刷屏，是出站流量 + 远端写入】每笔成交都要**现取一次行情**
-   *（一次真实出站 HTTP，见 market-price.ts）外加**一次远端账户服务转账**。
-   * 不封顶的话，一个脚本就能拿本站当代理去刷行情源、顺手把账户服务的写队列灌满。
-   * 【为什么比转账松】转账是 100/时 —— 它在给别人发通知（防的是骚扰）；练手盘
-   * 谁也不打扰。20/分与 300/天对正常看盘的人绰绰有余，对脚本则是一道硬墙。
-   * 桶键：trade:h:{用户 id} / trade:d:{用户 id} —— 前缀自带。
-   * **别复用 transfer:**（rule 不参与分桶，共用前缀会让两条路互相吃额度）。
-   */
-  tradeMinute: { limit: 20, windowMs: 60 * 1000 },
-  tradeDaily: { limit: 300, windowMs: 24 * 60 * 60 * 1000 },
-  /**
-   * 鱼干商城的**租头像框**（/api/fish/market/rent）。
-   *
-   * 【为什么有】它是第二类「用户可以反复自助触发、每次都要写库」的鱼干消费
-   *（第一类是转账）。每次租用是一个事务里的三笔写（扣鱼干 + 流水 + 持有行），
-   * 而余额固然是花销的天花板，**它却不是写次数的天花板** —— 一个手上攒了几百条
-   * 鱼的脚本可以拿 1 天 × N 次把 user_frames 的到期时刻推到几年后，
-   * 顺手刷出几百行流水。这两个上界都该有。
-   * 【为什么这么定】转账 100/时是因为它在给别人发通知（防骚扰）；
-   * 租框谁也不打扰，30/时 + 200/天对正常人是一辈子碰不到的数。
-   * 桶键：framerent:h:{用户 id} / framerend:d:{用户 id} —— 前缀自带。
-   * **别复用 transfer:**（rule 不参与分桶，共用前缀会让两条路互相吃额度）。
-   *
-   * ⚠️ **这两条没有对应地写进 `docs/bot/`** —— 与全站其它配额不同，那不是漏了：
-   *    `/api/fish/market/rent` **只认会话**（站外脚本调不到，理由见该 route.ts
-   *    的文件头），所以「租金」不是对外契约，站外读者那边没有可复述的东西。
-   *    做限频审计的人别把它当成缺口补一份文档。
-   */
-  frameRentHourly: { limit: 30, windowMs: 60 * 60 * 1000 },
-  frameRentDaily: { limit: 200, windowMs: 24 * 60 * 60 * 1000 },
-  /**
-   * 鱼干市场的**无状态**接口（凭据随请求走，不签发会话）。
-   * **成功也计数** —— 与会话路径不同：无状态路径每次请求都要跑一次 scrypt
-   * （32MB + 数十毫秒），不封顶就是一个廉价的 CPU / 内存放大器；
-   * 会话路径只验 JWT，不花这个 CPU，因此不消耗这条配额。
-   * 桶键：fish-api:{用户名小写} / fish-api:ip:{IP}。
-   * 失败另有更紧的一道：与 /api/auth/login 共用 login:user: / login:ip:（见 credential-auth.ts）。
-   */
-  fishApiPerUser: { limit: 20, windowMs: 60 * 1000 },
-  fishApiPerIp: { limit: 120, windowMs: 60 * 1000 },
-  /**
-   * 鱼干市场的**只读凭据**（`Authorization: Bearer`）。
-   * **不跑 scrypt**，所以上面那两条 CPU 闸门一概不适用 —— 那两条的判据是
-   * 「这次请求烧了一次密码哈希」，这里没有烧。给 20/分反而是无谓的掣肘：
-   * 对账机器人正常就是几分钟一轮，但补历史时的突发拉取不该被卡死。
-   * 但读也不能无限：这条挡的是持有者自己写了个死循环。
-   * 桶键：fish-token:{用户 id} / fish-token:ip:{IP} —— 前缀自带，**别复用 fish-api:**
-   *（rule 不参与分桶，共用前缀会让两条路互相吃额度）。
-   */
-  fishTokenPerUser: { limit: 120, windowMs: 60 * 1000 },
-  fishTokenPerIp: { limit: 600, windowMs: 60 * 1000 },
-  /**
-   * 画报 / 收款码的 PNG 生成。一次请求 = 一次 sharp 光栅化（1500×2480，几十毫秒 CPU），
-   * 不封顶就能被拿来烤 CPU。桶键：poster:{用户 id}。
-   * 预览与下载各算一次，30/分对正常使用绰绰有余。
-   */
-  posterMinute: { limit: 30, windowMs: 60 * 1000 },
   /**
    * 新建收藏夹。对照 voteCreateHourly（10/h）取宽松一档 —— 收藏夹是**用户整理自己
    * 书签**的动作，正常人手速也就建几个；真正的总量闸是 FAVORITE_PER_USER_MAX=200

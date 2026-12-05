@@ -501,7 +501,7 @@ function ChatMessageItemInner({
 
   // 纯图片 / 纯博客引用消息没有正文 → 不画空气泡；已删消息仍显示占位泡
   const contentBlock = msg.content || msg.is_deleted ? (
-    <ChatBubble bubbleKey={msg.is_deleted ? null : msg.author.bubble_key} mentioned={!msg.is_deleted && mentioned}>
+    <ChatBubble mentioned={!msg.is_deleted && mentioned}>
       {msg.is_deleted ? (
         <span className="chat-msg__deleted">{msg.content}</span>
       ) : (
@@ -636,7 +636,6 @@ function ChatMessageItemInner({
         as="button"
         userId={msg.author.id}
         src={msg.author.avatar_url}
-        frameUrl={msg.author.frame_url}
         alt={msg.author.username}
         loading="lazy"
         className="chat-msg__avatar"

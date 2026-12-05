@@ -88,20 +88,6 @@ vi.mock('@/lib/chat-bus', async (importOriginal) => {
   };
 });
 
-// ── DTO 构建故障注入（create 成功后、attachImagesAndReplies 抛错）──────────────
-const frameGate = vi.hoisted(() => ({ fail: false }));
-
-vi.mock('@/lib/frame-service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/frame-service')>();
-  return {
-    ...actual,
-    frameUrlFor: (row: Parameters<typeof actual.frameUrlFor>[0]) => {
-      if (frameGate.fail) throw new Error('injected dto failure');
-      return actual.frameUrlFor(row);
-    },
-  };
-});
-
 import {
   __resetChatGenerations,
   __setChatGenerationClockForTest,
@@ -197,7 +183,6 @@ beforeEach(async () => {
   sendGate.forced = null;
   sendGate.throwError = false;
   busGate.fail = false;
-  frameGate.fail = false;
   accessGate.hold = false;
   accessGate.entered = 0;
   accessGate.releases = [];
@@ -684,29 +669,6 @@ describe('完成：一次落库、竞争与错误映射', () => {
     // 不能恢复 active：分块被拒（终态冲突），而非被接受
     const late = await chunk(author.id, created.generation_id, 2, 'x');
     expect(late).toMatchObject({ ok: false, status: 409, error: 'conflict' });
-  });
-
-  it('onPersisted 之后 DTO 构建失败仍按 completed 返回原 id', async () => {
-    const author = await makeCore();
-    const created = await createGen(author.id);
-    await chunk(author.id, created.generation_id, 1, '持久化成功');
-
-    frameGate.fail = true; // attachImagesAndReplies 抛错（create 已提交，onPersisted 已记录）
-    const done = await complete(author.id, created.generation_id, 1);
-    frameGate.fail = false;
-    expect(done).toMatchObject({ ok: true, httpStatus: 200 });
-    if (!done.ok) return;
-    expect(done.result.status).toBe('completed');
-    expect(done.result.message_id).toBeTypeOf('number');
-    expect(done.result.chat_message).toBeUndefined();
-    expect(await prisma.chatMessage.count()).toBe(1);
-
-    const replay = await complete(author.id, created.generation_id, 1);
-    expect(replay).toMatchObject({ ok: true, httpStatus: 200 });
-    if (!replay.ok) return;
-    expect(replay.result.message_id).toBe(done.result.message_id);
-    expect(await prisma.chatMessage.count()).toBe(1);
-    expect(sendGate.calls).toBe(1);
   });
 
   it('onPersisted 之后广播失败仍按 completed 返回原 id', async () => {

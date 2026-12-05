@@ -8,8 +8,8 @@
 // 三件事退化成「按文件名排」—— 索引页是给人看的目录，顺序是编辑决定。更要紧的是
 // 反过来的那一半：扫描方案下**漏掉一份文档不会有任何症状**（它只是不出现），而
 // 登记表方案下 `tests/unit/docs-catalog.test.ts` 会当场报「磁盘上有、表里没有」。
-// 与本仓其它静态台账（`FRAME_KEYS`、头像落点表）同一条纪律：**静默少一个**是最难
-// 发现的一类故障，宁可让人加文档时多写一行。
+// 与本仓其它静态台账同一条纪律：**静默少一个**是最难发现的一类故障，宁可让人加
+// 文档时多写一行。
 //
 // 【路径即 slug】条目的 `slug` 就是文件相对 `docs/` 的路径去掉 `.md`，URL 也原样用它
 //（`docs/bot/chat-bot.md` → `/docs/bot/chat-bot`）。**刻意不做第二套命名**：另起一套
@@ -19,7 +19,7 @@
 // 不一致时读者会在目录里看到 A、点进去看到 B。守卫按「去掉反引号与多余空白后相等」
 // 比对，所以 H1 里的行内代码（`内容引用语法 \`[@ ]\` 使用指南`）不会逼着索引也带反引号。
 //
-// 六个功能内指南是规范地址；同一份 Markdown 的 /docs/guide/... 地址永久跳转。
+// 五个功能内指南是规范地址；同一份 Markdown 的 /docs/guide/... 地址永久跳转。
 // 本文件**零 import**：它被服务端页面与 node 侧的守卫测试共用，别把 fs / marked
 // 或者任何 Next 专有的东西拖进来。
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,7 +29,7 @@ export const DOC_GROUPS = [
   {
     key: 'guide',
     title: '给玩家与创作者',
-    description: '站内功能的用法：图床、音频床、剪贴板、投票、收藏夹、头像框、表情包、故事脚本。',
+    description: '站内功能的用法：图床、音频床、剪贴板、投票、收藏夹、表情包与编辑器。',
   },
   {
     key: 'bot',
@@ -70,14 +70,6 @@ export interface DocEntry {
  * 数组顺序即索引页顺序（组内自上而下）。
  */
 export const DOC_ENTRIES: readonly DocEntry[] = [
-  {
-    group: 'guide', slug: 'guide/每日一言使用指南', title: '每日一言使用指南',
-    summary: '签到后查看每日一言、共鸣投喂、私密收藏与投稿审核。',
-  },
-  {
-    group: 'guide', slug: 'guide/聊天气泡使用指南', title: '聊天气泡使用指南',
-    summary: '气泡的租用、选择、到期、历史消息展示与款式维护。',
-  },
   // ── 给玩家与创作者 ────────────────────────────────────────────────────────
   {
     group: 'guide',
@@ -123,51 +115,9 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
   },
   {
     group: 'guide',
-    slug: 'guide/头像框使用指南',
-    title: '头像框使用指南',
-    summary: '怎么换头像框、怎么用鱼干租一款、到期之后会怎样。',
-  },
-  {
-    group: 'guide',
-    slug: 'guide/头像框出图规范',
-    title: '头像框出图规范',
-    summary: '给画师的出图规格（自包含，可整份转发）。',
-  },
-  {
-    group: 'guide',
-    slug: 'guide/cattca-guide',
-    title: 'Cattca 入门指南',
-    summary: 'Cattca 互动叙事的零基础入门。',
-  },
-  {
-    group: 'guide',
-    slug: 'guide/cattca-syntax',
-    title: 'Cattca 脚本语法文档',
-    summary: '脚本语法的逐条参考。',
-  },
-  {
-    group: 'guide',
-    slug: 'guide/story-module',
-    title: '故事模块',
-    summary: '故事区的文件结构、合集嵌套与 URL。',
-  },
-  {
-    group: 'guide',
     slug: 'guide/编辑器使用指南',
     title: '编辑器使用指南',
     summary: '手机上的工具条与「更多工具」、Enter 与 Shift+Enter 的差别。',
-  },
-  {
-    group: 'guide',
-    slug: 'guide/格式转换器使用指南',
-    title: '格式转换器使用指南',
-    summary: '八个能力区的本地转换（文件不出浏览器）、用途预设、损失说明与各档限额。',
-  },
-  {
-    group: 'guide',
-    slug: 'guide/个人主页使用指南',
-    title: '个人主页使用指南',
-    summary: '积木墙：能放什么、五档尺寸、每块 / 身份条的底色、电脑拖动摆放与手机上下移、内容不可用之后。',
   },
 
   // ── 给机器人开发者 ────────────────────────────────────────────────────────
@@ -197,18 +147,6 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
   },
   {
     group: 'bot',
-    slug: 'bot/checkin-bot',
-    title: '签到机器人接入说明',
-    summary: 'core+ 一次请求签到；每人每天一次，固定奖励 3 条鱼干。',
-  },
-  {
-    group: 'bot',
-    slug: 'bot/like-feed-bot',
-    title: '点赞与投喂机器人接入说明',
-    summary: '文章与评论点赞（切换式）、投喂鱼干、名单、删自己的评论。',
-  },
-  {
-    group: 'bot',
     slug: 'bot/image-bot',
     title: '图床机器人接入说明',
     summary: 'multipart 上传、部分成功的响应形状、配额与直链。',
@@ -233,24 +171,6 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
   },
   {
     group: 'bot',
-    slug: 'bot/fish-bot',
-    title: '鱼干机器人接入说明（无状态接口）',
-    summary: '只读凭据与无状态转账、余额、流水；收银台与收款回调。',
-  },
-  {
-    group: 'bot',
-    slug: 'bot/fish-bank-example',
-    title: '一个最小的鱼干银行（可运行的参考实现）',
-    summary: '建号 / 凭据 / 回调 / 收款 / 验签 / 提现 / 对账，整段可复制。',
-  },
-  {
-    group: 'bot',
-    slug: 'bot/trade-bot',
-    title: '练手盘机器人接入说明',
-    summary: '行情 / 开仓 / 平仓；成交价现取、结算公式、下单限频与两个静默陷阱。',
-  },
-  {
-    group: 'bot',
     slug: 'bot/favorite-bot',
     title: '收藏夹接口（读站内共享收藏夹 · 站内写入）',
     summary: '按 6 位 ID 读站内共享收藏夹；站内写入的接口与所有者限定。',
@@ -261,13 +181,7 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
     group: 'dev',
     slug: 'architecture',
     title: '项目架构',
-    summary: '主站与实时进程、数据归属、跨模块契约与典型数据流。',
-  },
-  {
-    group: 'dev',
-    slug: 'daily-quote',
-    title: '每日一言发行与结算',
-    summary: '每日发行、版本审核、共鸣结算与迁移边界。',
+    summary: '单进程主站的数据归属、跨模块契约与典型数据流。',
   },
   {
     group: 'dev',
@@ -295,15 +209,9 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
   },
   {
     group: 'dev',
-    slug: 'realtime',
-    title: '实时游戏服务',
-    summary: '同仓独立实时进程、认证首帧、游戏接入契约、连接生命周期与部署。',
-  },
-  {
-    group: 'dev',
     slug: 'cli',
     title: '运维 CLI',
-    summary: '交互式向导与命令式用法；角色、用户、内容检索与恢复、鱼干、头像框、邀请码、审计、申诉。',
+    summary: '交互式向导与命令式用法；角色、用户、内容检索与恢复、邀请码、审计、申诉。',
   },
   {
     group: 'dev',
@@ -345,7 +253,7 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
     group: 'dev',
     slug: 'agent-domain-rules',
     title: '子系统修改约定',
-    summary: '按任务查询权限、账目、渲染、通知和各业务模块的修改边界与实现入口。',
+    summary: '按任务查询权限、渲染、通知和各业务模块的修改边界与实现入口。',
   },
   {
     group: 'dev',
@@ -358,114 +266,6 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
     slug: 'legacy-constraints',
     title: '历史遗留约束清单',
     summary: '哪些老东西不能删、为什么不能删。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/format-converter-implementation',
-    title: '格式转换器首轮实施记录',
-    summary: '本地转换器首轮选型、交付范围与历史验证。',
-  },
-  {
-    group: 'plan',
-    slug: 'plan/README',
-    title: '计划与待办',
-    summary: '当前工作、验收依据、待决策事项与计划交付约定。',
-  },
-  {
-    group: 'plan',
-    slug: 'plan/story-rebuild-plan',
-    title: '故事区重做计划',
-    summary: '故事区的作品样板、内容编辑与分批出版流程。',
-  },
-  {
-    group: 'plan',
-    slug: 'plan/story-review-tooling',
-    title: '故事初审与编辑工作台设计',
-    summary: '故事初审、复审、作品建档与增量更新的工具设计。',
-  },
-  {
-    group: 'plan',
-    slug: 'plan/story-editorial-design',
-    title: '故事编辑、美术与出版流程',
-    summary: '作者确认、作品定稿、配图与出版包的设计。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/daily-quote-refactor-plan',
-    title: '每日一言重构计划',
-    summary: '投稿、重审、共鸣与收藏的重构设计和交付记录。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/daily-quote-repair-plan',
-    title: '每日一言修复方案',
-    summary: '往期回看、共鸣累计和旧记录处理的修复经过。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/craft-games-design',
-    title: '手工间小游戏设计',
-    summary: '织布机、剪纸与水面印花的玩法取舍与落地记录。',
-  },
-  {
-    group: 'plan',
-    slug: 'plan/yiwen-chapter-two',
-    title: '异文第二章关卡设计：对读',
-    summary: '镜映、实验卡与多底稿交互的关卡设计。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/editor-plan',
-    title: '编辑器换代方案（Vditor → CodeMirror 6）',
-    summary: '编辑器迁移的设计、阶段交付与历史验证。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/format-converter-roadmap',
-    title: '格式转换器长期规划（能力版图与转换路线）',
-    summary: '本地转换能力的原始规划、选型与验收设计。',
-  },
-  {
-    group: 'plan',
-    slug: 'plan/maintenance-plan',
-    title: '文档核对后的维护待办',
-    summary: '样式维护的核对位置与站长可见性轨迹的验收条件。',
-  },
-  {
-    group: 'plan',
-    slug: 'plan/page-transition-plan',
-    title: '切页动画方案（P0–P2）',
-    summary: '页面过渡的分层设计、风险与原型。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/chat-reactive-streaming-design',
-    title: 'Chat ReactiveMD 渲染与机器人流式输出设计',
-    summary: '讨论区正文渲染、临时 SSE 与一次性正式发布的设计。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/reactive-md-simplification-plan',
-    title: 'ReactiveMD 功能与架构简化方案',
-    summary: '源码编译、快照退役与迁移解耦的设计经过。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/reactive-md-unification-plan',
-    title: 'ReactiveMD 全量应用与编辑器重整计划',
-    summary: '统一渲染、编辑器工具栏与快照设计的历史记录。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/reactive-md-migration-plan',
-    title: 'ReactiveMD 接入博客区方案（渲染器换代）',
-    summary: '早期渲染器接入、引用组件与版本设计。',
-  },
-  {
-    group: 'archive',
-    slug: 'archive/test-suite-audit',
-    title: '测试套件价值审计与精简清单',
-    summary: '测试分层的原始审计、取舍与当时的验收记录。',
   },
   {
     group: 'dev',
@@ -481,12 +281,6 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
   },
   {
     group: 'dev',
-    slug: 'market-design-notes',
-    title: '练手盘设计说明',
-    summary: '从 market-*.ts 文件头抽出的行情源、结算、强平与统计的设计背景。',
-  },
-  {
-    group: 'dev',
     slug: 'src-lib-index',
     title: 'src/lib 根目录索引',
     summary: '由 npm run lib:index 生成的根目录 TS 文件清单：行数、职责与导出。',
@@ -497,8 +291,65 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
     title: '文档索引',
     summary: '本目录的索引与互指规范（给改文档的人）。',
   },
-];
 
+  // ── 计划与待办 ────────────────────────────────────────────────────────────
+  {
+    group: 'plan',
+    slug: 'plan/README',
+    title: '计划与待办',
+    summary: '当前工作、验收依据、待决策事项与计划交付约定。',
+  },
+  {
+    group: 'plan',
+    slug: 'plan/maintenance-plan',
+    title: '文档核对后的维护待办',
+    summary: '样式维护的核对位置与站长可见性轨迹的验收条件。',
+  },
+  {
+    group: 'plan',
+    slug: 'plan/page-transition-plan',
+    title: '切页动画方案（P0–P2）',
+    summary: '页面过渡的分层设计、风险与原型。',
+  },
+
+  // ── 历史归档 ──────────────────────────────────────────────────────────────
+  {
+    group: 'archive',
+    slug: 'archive/chat-reactive-streaming-design',
+    title: 'Chat ReactiveMD 渲染与机器人流式输出设计',
+    summary: '讨论区正文渲染、临时 SSE 与一次性正式发布的设计。',
+  },
+  {
+    group: 'archive',
+    slug: 'archive/editor-plan',
+    title: '编辑器换代方案（Vditor → CodeMirror 6）',
+    summary: '编辑器迁移的设计、阶段交付与历史验证。',
+  },
+  {
+    group: 'archive',
+    slug: 'archive/reactive-md-migration-plan',
+    title: 'ReactiveMD 接入博客区方案（渲染器换代）',
+    summary: '早期渲染器接入、引用组件与版本设计。',
+  },
+  {
+    group: 'archive',
+    slug: 'archive/reactive-md-simplification-plan',
+    title: 'ReactiveMD 功能与架构简化方案',
+    summary: '源码编译、快照退役与迁移解耦的设计经过。',
+  },
+  {
+    group: 'archive',
+    slug: 'archive/reactive-md-unification-plan',
+    title: 'ReactiveMD 全量应用与编辑器重整计划',
+    summary: '统一渲染、编辑器工具栏与快照设计的历史记录。',
+  },
+  {
+    group: 'archive',
+    slug: 'archive/test-suite-audit',
+    title: '测试套件价值审计与精简清单',
+    summary: '测试分层的原始审计、取舍与当时的验收记录。',
+  },
+];
 /** 站外仓库地址 —— 文档正文里指向源码的链接改写到这儿（见 rewriteDocHref）。 */
 export const REPO_URL = 'https://github.com/percipi-yu/gaosan.raricy.com';
 const REPO_BLOB = `${REPO_URL}/blob/main`;
@@ -517,7 +368,6 @@ export const GUIDE_CANONICAL_ROUTES: Readonly<Record<string,string>> = {
   'guide/云剪贴板使用指南':'/clipboard/guide',
   'guide/投票箱使用指南':'/vote/guide',
   'guide/收藏夹使用指南':'/favorite/guide',
-  'guide/cattca-guide':'/tool/cattca-guide',
 };
 
 export function docHref(slug: string): string {

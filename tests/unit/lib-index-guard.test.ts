@@ -96,10 +96,9 @@ describe('docs/src-lib-index.md：生成物与磁盘对账', () => {
 
   it('表格恰好覆盖 src/lib 根目录全部 *.ts（多一个少一个都报）', () => {
     const disk = filesOnDisk();
-    // 根目录文件数基线：2026-11 时 158 个（知识库模块 6 个 + 可见性词表 visibility.ts
-    // + 管理员批量私聊 admin-dm-service.ts）；退役清单 retired-features.ts 加入后为 163。
+    // 根目录文件数基线：2026-12 清理（退役功能 / 装饰系统 / 开发者工具代码删除）后为 117。
     // 真的增减文件时，这里和索引一起改。
-    expect(disk.length, 'src/lib 根目录 .ts 数量变了（基线 163）').toBe(163);
+    expect(disk.length, 'src/lib 根目录 .ts 数量变了（基线 117）').toBe(117);
 
     const rows = tableRows(buildLibIndexMarkdown());
     expect(
@@ -147,8 +146,8 @@ describe('--headers：长头注释报告', () => {
     expect(counts, '报告没有按头注释行数倒序').toEqual([...counts].sort((a, b) => b - a));
     expect(Math.min(...counts), '报告混进了未超过阈值的文件').toBeGreaterThan(HEADER_LINE_THRESHOLD);
 
-    // 基线时最长的是 frame-service.ts（109 行）。头注释的背景被抽到 docs/ 后会自然变短，
-    // 所以这里按**当前磁盘**重算最长项，不把文件名钉死（钉死会在抽取完成后制造假红）。
+    // 不把最长项的文件名钉死：头注释的背景会随抽取上下浮动，
+    // 钉死会在抽取完成后制造假红。这里按**当前磁盘**重算最长项。
     const longest = [...entries].sort(
       (a, b) => b.headerLines - a.headerLines || a.name.localeCompare(b.name)
     )[0];

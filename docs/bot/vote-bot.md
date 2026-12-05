@@ -67,8 +67,8 @@ Content-Type: application/json
 { "username": "mybot", "password": "********" }
 ```
 
-响应会 `Set-Cookie: raricy_session=<JWT>`（`HttpOnly`、`SameSite=Lax`、**30 天**）。
-之后每个请求带上 `Cookie: raricy_session=<JWT>` 即可。
+响应会 `Set-Cookie: gaosan_session=<JWT>`（`HttpOnly`、`SameSite=Lax`、**30 天**）。
+之后每个请求带上 `Cookie: gaosan_session=<JWT>` 即可。
 
 > ⚠️ **写请求会校验来源**，跨站会被拦成 `403 跨源请求被拒绝 (CSRF)`。
 > 用任何 HTTP 客户端都没问题，但**别在浏览器页面里用 `fetch` 跨站调它**。
@@ -113,7 +113,7 @@ const realMs = new Date(created_at).getTime() - 8 * 3600 * 1000;
 
 ```http
 POST /api/votes
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "title": "今晚吃什么？", "options": ["火锅", "烧烤", "随便"] }
@@ -141,7 +141,7 @@ Content-Type: application/json
 
 > ✅ `id` 是 **9 位 base62**（大小写字母 + 数字）的**字符串**，不是自增数字。
 > **建完请把它存下来** —— 投票、锁定、删除都要靠它。
-> 站内地址是 `https://raricy.com/vote/<id>`。
+> 站内地址是 `https://gaosan.raricy.com/vote/<id>`。
 
 ### 4.3 建之前想清楚：投票改不了
 
@@ -178,7 +178,7 @@ Content-Type: application/json
 
 ```http
 POST /api/votes/aB3dE7gHi/vote
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "optionId": 42 }
@@ -226,7 +226,7 @@ Content-Type: application/json
 
 ```http
 GET /api/votes/aB3dE7gHi
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 需 **core+ 登录**（未登录 `401`，非 core `403`，不存在 `404 投票不存在`）。
@@ -269,7 +269,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 GET /api/votes
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 **只列你自己创建的**（`ignore=false`，最新在前）：
@@ -308,7 +308,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 PATCH /api/votes/aB3dE7gHi
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "locked": true }
@@ -338,7 +338,7 @@ Content-Type: application/json
 
 ```http
 DELETE /api/votes/aB3dE7gHi
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 ```json
@@ -441,9 +441,9 @@ Cookie: raricy_session=<JWT>
 ## 12. 最小可用流程
 
 ```js
-// 0. 登录（见 chat-bot.md §3），拿到 raricy_session（此处存进 cookie 变量）
+// 0. 登录（见 chat-bot.md §3），拿到 gaosan_session（此处存进 cookie 变量）
 // 1. 建投票
-const created = await (await fetch('https://raricy.com/api/votes', {
+const created = await (await fetch('https://gaosan.raricy.com/api/votes', {
   method: 'POST',
   headers: { cookie, 'content-type': 'application/json' },
   body: JSON.stringify({ title: '今晚吃什么？', options: ['火锅', '烧烤', '随便'] }),
@@ -451,10 +451,10 @@ const created = await (await fetch('https://raricy.com/api/votes', {
 const voteId = created.data.id;          // 9 位字符串，存下来
 
 // 2. 投之前先看自己投没投过（省一次配额，也避免必然失败的请求）
-const detail = await (await fetch(`https://raricy.com/api/votes/${voteId}`, { headers: { cookie } })).json();
+const detail = await (await fetch(`https://gaosan.raricy.com/api/votes/${voteId}`, { headers: { cookie } })).json();
 if (detail.data.user_voted === null) {
   const optionId = detail.data.options[0].id;   // 注意：是 id，不是下标
-  const res = await fetch(`https://raricy.com/api/votes/${voteId}/vote`, {
+  const res = await fetch(`https://gaosan.raricy.com/api/votes/${voteId}/vote`, {
     method: 'POST',
     headers: { cookie, 'content-type': 'application/json' },
     body: JSON.stringify({ optionId }),
@@ -464,13 +464,13 @@ if (detail.data.user_voted === null) {
 
 // 3. 收场：二选一
 //    锁定（保留结果、停止投票）—— 推荐
-await fetch(`https://raricy.com/api/votes/${voteId}`, {
+await fetch(`https://gaosan.raricy.com/api/votes/${voteId}`, {
   method: 'PATCH',
   headers: { cookie, 'content-type': 'application/json' },
   body: JSON.stringify({ locked: true }),
 });
 //    删除（对外消失，票留在库里）—— 慎用
-// await fetch(`https://raricy.com/api/votes/${voteId}`, { method: 'DELETE', headers: { cookie } });
+// await fetch(`https://gaosan.raricy.com/api/votes/${voteId}`, { method: 'DELETE', headers: { cookie } });
 ```
 
 断线 / `401` → 重新登录（`docs/bot/chat-bot.md` §3）。`429` → 退避到下一个窗口。

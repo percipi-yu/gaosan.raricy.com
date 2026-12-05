@@ -372,7 +372,6 @@ describe('chat-generation-reducer：不可变性与事件类型边界', () => {
       { type: 'resync' },
       { type: 'typing', channel_id: 'ch-1', user_id: 'u1', username: '小明' },
       { type: 'read', channel_id: 'ch-1', user_id: 'u1', message_id: 3 },
-      { type: 'appearance' },
       { type: 'message', channel_id: 'ch-1', message: { id: 1 } as never },
     ];
     for (const ev of events) {

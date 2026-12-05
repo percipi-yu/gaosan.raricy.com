@@ -41,14 +41,7 @@ process.env.E2E_DB = E2E_DB;
 const E2E_STICKERS_DIR = path.resolve(__dirname, 'tests/.tmp/e2e-stickers');
 process.env.STICKERS_DIR = E2E_STICKERS_DIR;
 
-// 头像框素材同理（同样是两个进程都要知道）。不设它 frame-service 会去扫 repo 根的
-// public/static/frames（入库的真实素材），断言会随仓库内容而变。
-const E2E_FRAMES_DIR = path.resolve(__dirname, 'tests/.tmp/e2e-frames');
-process.env.FRAMES_DIR = E2E_FRAMES_DIR;
-
-const PORT = 3100; // 避开开发用的 3000
-const MARKET_PORT = 3102; // 练手盘行情替身，见 tests/e2e/mock-market-price.ts
-const REALTIME_PORT = 3103;
+const PORT = 3110; // 避开开发用的 3000，也避开本机其他仓库占着的 3100
 
 /**
  * 真正仍按视口分支的 spec —— mobile project 只跑这些（见下方 projects 的注解）。
@@ -109,16 +102,6 @@ const RESPONSIVE_SPECS: RegExp[] = [
   // inert / 焦点行为与操作结果，按 viewportSize() 分档（<360px 有兜底）。
   // 桌面那一遍同样要跑 —— 宽屏分支不能无人验证。
   /favorite-layout\.spec\.ts$/,
-  // 小鱼干账户操作在窄屏保持可点且不撑宽页面 ——
-  // 同样是只有浏览器排版才说得清的事实。桌面那一遍验的是「文案没被压掉」。
-  /fish-layout\.spec\.ts$/,
-  // 个人主页的积木墙：桌面是 4 列网格（位置契约），手机是两列流式（顺序契约 +
-  // 底部固定工具条的几何与遮挡）。两种布局的判据完全不同，两遍都必须跑。
-  /\/profile-board\.spec\.ts$/,
-  // 练手盘三栏工作台：四段阶梯里有两段只在窄视口走得到（自选变横向条、落成单列），
-  // 而三栏那一档（desktop）同样要量 —— 列被内容撑破、网格里的 SVG 塌成 0，
-  // 两件事在源码里都完全正常，只有真视口量得出来。
-  /fish-trade-chart\.spec\.ts$/,
   // iOS「添加到主屏幕」适配：触屏字段字号、根文档 manifest / Apple 元数据与图标、
   // 返回落点。字号那条的**正向**分支只有 mobile（coarse 指针）才验得到；桌面那一遍
   // 同时验「桌面值没被改动」这条反向分支，两遍都要跑。
@@ -171,18 +154,6 @@ export default defineConfig({
 
   webServer: [
     {
-      // 行情源替身。**不是可选项**：练手盘的成交价是下单那一刻现取的，e2e 里不拦住
-      // 就是真去打币安 —— 用例会随「墙内通不通、当时价格多少」随机成败，而
-      // 「涨了 mint / 跌了 burn」这类断言需要一个确定的涨跌。
-      command: `npx tsx tests/e2e/mock-market-price.ts`,
-      port: MARKET_PORT,
-      reuseExistingServer: false,
-      timeout: 30_000,
-      env: {
-        E2E_MARKET_PORT: String(MARKET_PORT),
-      },
-    },
-    {
     // 用统一生产入口而非 dev，同时覆盖主站与实时服务的共同启动，
     // 且 dev 模式的 Fast Refresh 会干扰「脚本加载时序」这类用例。
     command: `node scripts/start.mjs start -p ${PORT}`,
@@ -193,56 +164,19 @@ export default defineConfig({
       NODE_ENV: 'production',
       DATABASE_URL: `file:${E2E_DB}`,
       SECRET_KEY: 'e2e-test-secret-key',
-      // 回调签名密钥的专用加密钥匙。**故意给一个与 SECRET_KEY 不同的值**：
-      // 两条写路径（登记回调 / 换密钥）在缺它时是**响亮失败**（503），漏设的话
-      // 以后写回调的用例会以一个看不出根因的 503 收场。
-      FISH_ENCRYPTION_KEY: 'e2e-test-fish-encryption-key',
       // 站点走 http://127.0.0.1 —— 若下发 Secure cookie，浏览器会丢弃它，
       // 登录会「成功但不粘」。这正是线上踩过的坑；此处显式关掉，
       // 另有专门用例验证该判定逻辑本身。
       COOKIE_SECURE: 'false',
-      // 画报 / 收款码的二维码前缀取自 SITE_URL（见 src/lib/site-url.ts）。
+      // 分享图 / OG 图的绝对地址取自 SITE_URL（见 src/lib/site-url.ts）。
       // 不显式给的话会回落到 .env 里的 http://localhost:3000 —— 图照样能出，
-      // 但二维码指向的是开发端口而不是这个测试服务器，等于测了个假的。
+      // 但绝对地址指向的是开发端口而不是这个测试服务器，等于测了个假的。
       SITE_URL: `http://127.0.0.1:${PORT}`,
-      // 空值覆盖本机 .env 中可能存在的旧设置，验证统一入口自动生成内部凭据。
-      REALTIME_SERVICE_TOKEN: '',
-      REALTIME_PORT: String(REALTIME_PORT),
-      REALTIME_ALLOWED_ORIGINS: '',
-      REALTIME_AUTH_BASE_URL: '',
-      REALTIME_PUBLIC_ORIGIN: `ws://127.0.0.1:${REALTIME_PORT}`,
       // 限频桶的快照落盘/回灌必须隔离到 tests/.tmp —— 不设它就会读写项目真实的
       // instance/rate-limit-snapshot.json：跑一次 e2e 就把测试用户的配额写进
       // 那边的持久状态（实测攒出 e2e-user-core 的 like 桶），且下一次启动还会
       // 回灌进来。测试不该碰 instance/ 下的任何东西（同 DATABASE_URL 的纪律）。
       RATE_LIMIT_SNAPSHOT_PATH: path.resolve(__dirname, 'tests/.tmp/e2e-rate-limit.json'),
-      // 回调投递的定时器**必须关掉**：e2e 里根本没有接收端，让它跑起来就是一个
-      // 后台循环对着不存在的地址反复重试。src/lib/webhook-drainer.ts 里那道
-      // `NODE_ENV === 'test'` 的保险在这里**盖不住** —— e2e 跑的是 next start，
-      // NODE_ENV 是 production。所以这一条是 e2e 侧唯一的闸门。
-      FISH_WEBHOOK_DRAIN_MS: '0',
-      // 练手盘的行情轮询同理必须关掉 —— 理由与上一条同款（e2e 跑的是 next start，
-      // NODE_ENV 是 production，market-poll-drainer 里那道 `NODE_ENV === 'test'`
-      // 的保险在这里盖不住）。行情由用例自己按需触发，不靠后台循环。
-      MARKET_POLL_MS: '0',
-      // 行情流（常驻 WebSocket）更要关：e2e 的行情替身**只有 HTTP、没有 WS 端点**，
-      // 不关它就会去连真实币安（违反「e2e 不能打真实外网」），而且展示价会开始跟真价走，
-      // fish-trade.spec.ts 那几条「展示价 == 80000」的断言跟着变脆。
-      // 理由同上面两条：next start 是 production，模块内那道 NODE_ENV 保险盖不住。
-      MARKET_STREAM_SILENCE_MS: '0',
-      // 强平引擎：**刻意不置 0，而是置成 1 小时** —— 与上面那三条的理由不一样，
-      // 别顺手「统一」成 0。
-      //   · 置 0 = 关掉强平 = **杠杆开仓也一起关掉**（openPosition 的闸门问的是
-      //     isLiquidationRunning）。于是 leverage 那几条用例根本买不进杠杆仓，
-      //     整个功能在 e2e 里测不到。
-      //   · 置一个很大的数 = 循环**起来了**（闸门打开、杠杆能买），但这一跑里
-      //     一次也不会 tick（setInterval 不会立刻执行第一次）—— 「e2e 不打真实外网」
-      //     与「e2e 不靠后台时序」两条纪律都还在。
-      // 强平本身的用例在 tests/service 与 tests/unit（直接调 sweepLiquidations），
-      // 不靠 e2e 里那条 15 秒的循环 —— 等定时器是不可靠的测法。
-      MARKET_LIQUIDATE_MS: '3600000',
-      // 行情源指向替身 —— 见上面那个 webServer 条目的说明。
-      MARKET_PRICE_BASE_URL: `http://127.0.0.1:${MARKET_PORT}`,
       AVATARS_DIR: path.resolve(__dirname, 'tests/.tmp/e2e-avatars'),
       IMAGE_UPLOAD_FOLDER: path.resolve(__dirname, 'tests/.tmp/e2e-images'),
       // ⚠️ 音频这个**尤其不能漏**：没设它的话，e2e 的每次音频上传都会静默写进
@@ -252,7 +186,6 @@ export default defineConfig({
       // 表情素材同理：不设它就会去扫项目真实的 instance/stickers（本机可能真有素材），
       // 「空素材」这类用例会因此随机通过或失败。
       STICKERS_DIR: E2E_STICKERS_DIR,
-      FRAMES_DIR: E2E_FRAMES_DIR,
       // 发文日限额：生产是 20（src/lib/blog-service.ts）。全量 e2e 共用一个库，几十个
       // 用例各发一篇，会在长跑中途 429（不是产品回归，见 docs/known-red.md §11）。
       // 放宽只在测试服务生效：必须同时有 E2E_TEST=1 且 DATABASE_URL 在 tests/.tmp 下，

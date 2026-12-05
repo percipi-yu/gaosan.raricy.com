@@ -8,7 +8,7 @@
 // 自己那几个选择器 —— 没有任何东西会报警。改版前界面上的映射有 4 份手工副本、
 // 覆盖 4~5 个码，正是这么来的。这条守卫把它变成一次编译期性质的红。
 //
-// 【判据】扫 `src/**` 与 `scripts/cli/commands/**`（后者是 `frame_*` 两个码的家），
+// 【判据】扫 `src/**` 与 `scripts/cli/commands/**`（后者曾是 `frame_*` 两个码的家），
 // 取 `action: '<ascii>'` 形式的字面量，跳过注释行。取值限定 ASCII snake_case，
 // 于是 `sendNotification({ action: '禁言通知' })` 那 11 个中文通知标签天然不入围 ——
 // 它们与动作共用了 `action` 这个键名，是这条守卫最容易误伤的地方。
@@ -38,9 +38,23 @@ const NON_AUDIT_LITERALS = new Map<string, string>([
 
 /**
  * 有意退役、但为历史日志仍留在 `AUDIT_ACTIONS` 白名单里的码 —— 它们不再有任何写入方。
- * 今天为空。加进来时请连同「为什么退役」写一行。
+ * 加进来时请连同「为什么退役」写一行。
  */
-const RETIRED_ACTIONS: readonly string[] = [];
+const RETIRED_ACTIONS: readonly string[] = [
+  // 头像框 / 聊天气泡装备系统整体退役（2026-12）：发放 / 收回只能由站长 CLI 执行，
+  // 命令已删除；历史审计日志仍要用这四个码渲染。
+  'frame_grant',
+  'frame_revoke',
+  'bubble_grant',
+  'bubble_revoke',
+  // 每日一言整体退役（2026-12）：发布 / 审核 / 下架 / 删除 / 恢复的写路径已随代码删除，
+  // 历史审计日志仍要用这几个码渲染。
+  'daily_quote_approve',
+  'daily_quote_reject',
+  'daily_quote_retire',
+  'daily_quote_delete',
+  'daily_quote_restore',
+];
 
 function isCommentLine(line: string): boolean {
   const t = line.trim();
@@ -127,7 +141,7 @@ describe('audit-action-guard', () => {
     expect(files.length, '扫描面太小，守卫等于没开').toBeGreaterThan(100);
     const rels = files.map((f) => path.relative(ROOT, f).split(path.sep).join('/'));
     expect(rels).toContain('src/lib/admin-user-service.ts');
-    expect(rels).toContain('scripts/cli/commands/frames.ts');
+    expect(rels).toContain('scripts/cli/commands/blogs.ts');
   });
 
   it('★ 产出自检 ★ 合成样本里未登记的码会被抓出来', () => {

@@ -46,7 +46,7 @@ export default async function AdminOAuthPage() {
           </>
         }
         title="OAuth 应用"
-        subtitle="注册并管理可调用 raricy 身份绑定的第三方应用。"
+        subtitle="注册并管理可调用本站账号的第三方应用。"
       />
 
       <div className="admin-container">

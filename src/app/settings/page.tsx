@@ -6,26 +6,19 @@ import OAuthConnectionsList from './OAuthConnectionsList';
 import PageHeader from '../components/PageHeader';
 
 interface ProfileState {
-  /** 自己的 id：装备面板要拿它把框预览叠在**本人头像**上。 */
-  id: string;
   bio: string;
   notifyLike: boolean;
   notifyEdit: boolean;
   notifyDelete: boolean;
   notifyAdmin: boolean;
-  showRecentBlogs: boolean;
-  showRecentComments: boolean;
 }
 
 const EMPTY: ProfileState = {
-  id: '',
   bio: '',
   notifyLike: true,
   notifyEdit: true,
   notifyDelete: true,
   notifyAdmin: true,
-  showRecentBlogs: true,
-  showRecentComments: true,
 };
 
 interface Alert {
@@ -38,7 +31,6 @@ export default function SettingsPage() {
   const [state, setState] = useState<ProfileState>(EMPTY);
   const [savingBio, setSavingBio] = useState(false);
   const [bioAlert, setBioAlert] = useState<Alert | null>(null);
-  const [privacyAlert, setPrivacyAlert] = useState<Alert | null>(null);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -65,14 +57,11 @@ export default function SettingsPage() {
         }
         if (data.code === 200 && data.profile) {
           setState({
-            id: data.profile.id ?? '',
             bio: data.profile.bio ?? '',
             notifyLike: !!data.profile.notifyLike,
             notifyEdit: !!data.profile.notifyEdit,
             notifyDelete: !!data.profile.notifyDelete,
             notifyAdmin: !!data.profile.notifyAdmin,
-            showRecentBlogs: !!data.profile.showRecentBlogs,
-            showRecentComments: !!data.profile.showRecentComments,
           });
           setLoadState('ready');
         } else {
@@ -113,9 +102,8 @@ export default function SettingsPage() {
   }, [loadState]);
 
   // 分组与页面里的两个 <section> 一一对应。
-  // 本站（高三：？）没有鱼干体系，也不再提供「浏览偏好」（专注模式）与「外观」
-  // （头像框 / 聊天气泡）两栏 —— 原来只剩「鱼干接口」一张卡片的「开发接入」整段
-  // 早已连带撤掉。剩下这两段是账号真正还需要设置的东西。
+  // 本站只保留账号真正还需要设置的东西：个人简介与安全 / 已绑定应用。
+  // 主页布置、头像框、聊天气泡等装饰能力已随个人主页简化整体退役。
   const groups = [
     ['profile', '资料'],
     ['security', '安全与应用'],
@@ -143,31 +131,6 @@ export default function SettingsPage() {
     } finally {
       setSavingBio(false);
       setTimeout(() => setBioAlert(null), 3000);
-    }
-  }
-
-  async function savePrivacy(key: 'showRecentBlogs' | 'showRecentComments', value: boolean) {
-    const next = { ...state, [key]: value };
-    setState(next);
-    try {
-      const res = await fetch('/api/users/me', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify(next),
-      });
-      const result = await res.json();
-      if (res.ok && result.code === 200) {
-        setPrivacyAlert({ msg: '隐私设置已保存', type: 'success' });
-      } else {
-        setPrivacyAlert({ msg: result.message || '保存失败', type: 'danger' });
-        setState((s) => ({ ...s, [key]: !value }));
-      }
-    } catch {
-      setPrivacyAlert({ msg: '网络错误，请稍后再试', type: 'danger' });
-      setState((s) => ({ ...s, [key]: !value }));
-    } finally {
-      setTimeout(() => setPrivacyAlert(null), 3000);
     }
   }
 
@@ -225,10 +188,6 @@ export default function SettingsPage() {
     ? `settings-alert settings-alert--${passwordAlert.type}`
     : 'settings-alert d-none';
 
-  const privacyAlertClass = privacyAlert
-    ? `settings-alert settings-alert--${privacyAlert.type}`
-    : 'settings-alert d-none';
-
   return (
     <div className="settings-page container">
       <PageHeader title="设置" />
@@ -273,48 +232,6 @@ export default function SettingsPage() {
         >
           {savingBio ? '保存中…' : '保存'}
         </button>
-      </div>
-
-      {/* ====== Section 3: Privacy ====== */}
-      <div className="settings-card">
-        <div className="settings-card__header">
-          <span className="icon icon-gear"></span>
-          <h3 className="settings-card__title">主页隐私设置</h3>
-        </div>
-        <p className="settings-card__desc">主页内容由你在主页上自行布置；下面两项控制默认展示与资料接口</p>
-        <div className={privacyAlertClass} id="privacyAlert">{privacyAlert?.msg ?? ''}</div>
-
-        <div className="settings-toggle-row">
-          <div className="settings-toggle-row__label">
-            <span className="settings-toggle-row__title">默认展示最近文章</span>
-            <span className="settings-toggle-row__desc">还没布置主页时，自动展示最近四篇对外可读的文章；关掉后默认为空。亲手加的文章块不受影响</span>
-          </div>
-          <label className="settings-toggle">
-            <input
-              type="checkbox"
-              id="toggleBlogs"
-              checked={state.showRecentBlogs}
-              onChange={(e) => savePrivacy('showRecentBlogs', e.target.checked)}
-            />
-            <span className="settings-toggle__slider"></span>
-          </label>
-        </div>
-
-        <div className="settings-toggle-row">
-          <div className="settings-toggle-row__label">
-            <span className="settings-toggle-row__title">在资料接口中提供最近评论</span>
-            <span className="settings-toggle-row__desc">评论不会出现在个人主页（保护匿名评论者）；关闭后，第三方应用读取资料时也拿不到最近评论</span>
-          </div>
-          <label className="settings-toggle">
-            <input
-              type="checkbox"
-              id="toggleComments"
-              checked={state.showRecentComments}
-              onChange={(e) => savePrivacy('showRecentComments', e.target.checked)}
-            />
-            <span className="settings-toggle__slider"></span>
-          </label>
-        </div>
       </div>
 
       </section>

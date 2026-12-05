@@ -5,7 +5,7 @@ import { renderDocMarkdown } from '@/lib/docs-service';
 import { ArrowLeft } from 'lucide-react';
 
 // Markdown 指南页面的共享外壳：从 docs/guide/ 读取仓库内可信文档，服务端渲染为
-// HTML（fenced code + tables），并统一排版样式。六个页面（cattca / 云剪贴板 /
+// HTML（fenced code + tables），并统一排版样式。五个页面（云剪贴板 /
 // 图床 / 音频床 / 投票箱 / 收藏夹）共用，避免每页复制一份外壳。
 //
 // 用法：每个 guide 页面自行 export metadata 标题，然后
@@ -54,7 +54,7 @@ export function GuideShell({
   );
 }
 
-// 工具页导航区里的「使用指南」入口小胶囊（样式对齐 cattca 编辑器的语法指南入口）。
+// 工具页导航区里的「使用指南」入口小胶囊。
 export function GuidePill({ href, label = '使用指南' }: { href: string; label?: string }) {
   return (
     <Link

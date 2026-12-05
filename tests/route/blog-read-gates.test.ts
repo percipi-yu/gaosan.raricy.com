@@ -1,7 +1,7 @@
 // 「仅志愿者及以上」文章的**子资源出口**必须复判可见性 —— route 层。
 //
 // 【两件事别混】档位（core+）管的是「你有没有资格用博客区」，可见性（volunteer / core /
-// public）管的是「这一篇你能读哪一篇」。评论 / 点赞 / 投喂各自一条路由，历史上只判了前者：
+// public）管的是「这一篇你能读哪一篇」。评论 / 点赞各自一条路由，历史上只判了前者：
 // 于是核心用户拿到 id 就能读到私有文章的整个评论树，还能往自己读不到的文章里发评论 / 点赞
 // （都会给作者推通知）。本文件钉住「读不到就一律 404，与详情口同形」。
 //
@@ -24,7 +24,6 @@ vi.mock('next/headers', () => ({
 import { GET as getBlog } from '@/app/api/blogs/[id]/route';
 import { GET as listComments, POST as createComment } from '@/app/api/blogs/[id]/comments/route';
 import { POST as likeBlog } from '@/app/api/blogs/[id]/like/route';
-import { POST as feedBlog } from '@/app/api/blogs/[id]/feed/route';
 import { createSessionToken } from '@/lib/session';
 import { makeBlog, makeUser, prisma, resetDb } from '../helpers/db';
 
@@ -192,7 +191,7 @@ describe('评论写口必须过文章可见性', () => {
   });
 });
 
-describe('点赞 / 投喂必须过文章可见性', () => {
+describe('点赞必须过文章可见性', () => {
   it('核心用户不能给志愿者档文章点赞', async () => {
     const author = await makeUser({ role: 'volunteer' });
     const blog = await makeBlog({ authorId: author.id, visibility: 'volunteer' });
@@ -202,22 +201,6 @@ describe('点赞 / 投喂必须过文章可见性', () => {
     const res = await likeBlog(post(`http://localhost/api/blogs/${blog.id}/like`), params(blog.id));
     expect(res.status).toBe(404);
     expect(await prisma.blogLike.count({ where: { blogId: blog.id } })).toBe(0);
-  });
-
-  it('核心用户不能给志愿者档文章投喂鱼干', async () => {
-    const author = await makeUser({ role: 'volunteer' });
-    const blog = await makeBlog({ authorId: author.id, visibility: 'volunteer' });
-
-    const core = await makeUser({ role: 'core', driedFish: 10 });
-    await login(core.id);
-    const res = await feedBlog(
-      post(`http://localhost/api/blogs/${blog.id}/feed`, { amount: 1 }),
-      params(blog.id)
-    );
-    expect(res.status).toBe(404);
-    // 鱼干没有被扣走
-    const after = await prisma.user.findUnique({ where: { id: core.id }, select: { driedFish: true } });
-    expect(after?.driedFish).toBe(core.driedFish);
   });
 
   it('核心档文章的点赞照常可用（回归）', async () => {

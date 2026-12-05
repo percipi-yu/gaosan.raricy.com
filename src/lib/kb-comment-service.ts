@@ -30,7 +30,6 @@ import { nowForDb } from './db-time';
 import { hasAdminRights } from './auth';
 import { rateLimit, RULES } from './rate-limit';
 import { avatarUrl } from './avatar-refs';
-import { frameUrlFor } from './frame-service';
 import { logAdminAction } from './admin-user-service';
 import { toContentHtml } from './comment-service';
 import { COMMENT_CAPTION_MAX, COMMENT_TEXT_MAX } from './comment-shared';
@@ -135,7 +134,7 @@ function serializeRow(row: CommentRow): KbCommentNode {
         username: archived ? '已删除用户' : row.author?.username ?? null,
         is_admin: !archived && row.author ? hasAdminRights(row.author) : false,
         avatar_url: !archived && row.author ? avatarUrl(row.author.id) : null,
-        frame_url: archived ? null : frameUrlFor(row.author),
+        frame_url: null,
       };
 
   return {

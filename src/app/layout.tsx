@@ -13,8 +13,7 @@ import SmoothWheelScroll from './components/SmoothWheelScroll';
 import SiteScrollbar from './components/SiteScrollbar';
 import Scrollbars from './components/Scrollbars';
 import FrameBuster from './components/FrameBuster';
-import { getCurrentUser, isCoreUser } from '@/lib/auth';
-import { frameUrlFor } from '@/lib/frame-service';
+import { getCurrentUser } from '@/lib/auth';
 import { siteBaseUrl } from '@/lib/site-url';
 
 export const metadata: Metadata = {
@@ -78,16 +77,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             只判 user 不判 core：铃铛人人都有，红点由服务端快照里的闸门给 false
             （对齐 count 路由；讨论入口也正是对所有登录用户保留的）。 */}
         {user && <meta name="notification-stream-url" content="/api/notifications/stream" />}
-        {/* 签到是 core+ 档：非核心用户不给这个 meta，base.js 就不会去轮询、
-            也不会点亮一个骗人的「可签到」徽标（它只看 checked_in 字段，
-            403 响应里没有该字段 → 会被当成「没签到」而常亮）。
-            入口本身仍留在顶栏，点进去是 403 —— 与讨论、博客同一种待遇。 */}
-        {isCoreUser(user) && <meta name="checkin-api-url" content="/api/checkin" />}
         {user && <meta name="logout-url" content="/api/auth/logout" />}
         <script dangerouslySetInnerHTML={{ __html: noFlashScript }} />
       </head>
       <body>
-        <Navbar user={user} frameUrl={frameUrlFor(user)} />
+        <Navbar user={user} />
         {/* 移动端展开顶栏时的暗色蒙版。必须挂在 header 的**紧邻兄弟**上：放进 header
             内部的话，fixed 子元素再低的 z-index 也画在 header 背景之上，会把整条顶栏
             一起压暗（_header.scss 的 .site-navbar-scrim）。 */}

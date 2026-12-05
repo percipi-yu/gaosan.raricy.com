@@ -14,7 +14,7 @@
 | 公网 IP | `39.96.64.94`（注意不是 `36.96.64.94`，那是本机最常抄错的一处） |
 | 仓库工作目录 | `/srv/gaosan` |
 | 本机 git 中转裸仓库 | `/srv/gaosan.git`（Windows 用 `git push server main` 推这里） |
-| 数据目录 | `/srv/gaosan/instance`（库、头像、图床、音频、故事、表情包） |
+| 数据目录 | `/srv/gaosan/instance`（库、头像、图床、音频、表情包） |
 | 生产库 | `/srv/gaosan/instance/database/db.db` |
 | 运行身份 | `gaosan`（uid 999） |
 | 端口 | 主站 `127.0.0.1:3000`、实时服务 `127.0.0.1:3033`，均不对外 |
@@ -105,7 +105,6 @@ SQLite 在 WAL 模式下需要**同目录**写 `-wal` / `-shm`，所以 `chown` 
 cd /srv/gaosan
 cp .env.production.example .env.production
 SECRET=$(openssl rand -base64 48)
-FISHKEY=$(openssl rand -base64 32)
 # 用编辑器写入下列内容（注释单独占行，不要跟在值后面）
 chmod 600 .env.production && chown gaosan:gaosan .env.production
 ln -sfn /srv/gaosan/.env.production /srv/gaosan/.env
@@ -120,15 +119,9 @@ ALLOWED_ORIGINS="gaosan.raricy.com"
 COOKIE_SECURE=""
 TURNSTILE_AVAILABLE="False"
 NEXT_PUBLIC_TURNSTILE_AVAILABLE="False"
-FISH_ENCRYPTION_KEY="<openssl rand -base64 32>"
-FISH_WEBHOOK_DRAIN_MS="0"
-MARKET_POLL_MS="0"
-MARKET_STREAM_SILENCE_MS="0"
-MARKET_LIQUIDATE_MS="0"
 AVATARS_DIR="/srv/gaosan/instance/avatars"
 IMAGE_UPLOAD_FOLDER="/srv/gaosan/instance/images"
 AUDIO_UPLOAD_FOLDER="/srv/gaosan/instance/audio"
-STORIES_DIR="/srv/gaosan/instance/stories"
 STICKERS_DIR="/srv/gaosan/instance/stickers"
 NODE_ENV="production"
 ```
@@ -138,8 +131,6 @@ NODE_ENV="production"
 三个都读）。少了软链，站点能起来、但迁移与建号会报 `DATABASE_URL 未设置`。
 
 四个 `proxy_set_header`、`COOKIE_SECURE` 与 `SITE_URL` 的取值理由见 `docs/deploy.md` §6/§8。
-`MARKET_*` 三个变量关掉练手盘的三个后台循环（本站无该入口），`FISH_WEBHOOK_DRAIN_MS=0`
-关掉鱼干回调投递。若仓库后续版本把这些功能整体下线，这几个变量会一起失效，删掉即可。
 
 ### 2.5 依赖与 Prisma Client
 
@@ -154,7 +145,7 @@ npx prisma generate
 
 - `--include=dev` 不能省：迁移脚本走 `vite-node`。
 - **不要加 `--omit=optional`**：`sharp` 的 linux 预编译二进制是 optional dependency。
-- 不要 `--ignore-scripts`：`postinstall` 生成 `public/static/emoji` 与 `public/static/converter`。
+- 不要 `--ignore-scripts`：`postinstall` 生成 `public/static/emoji`。
 - 一次 `npm ci` 在这台机器上要十几分钟，**只有 `package-lock.json` 变了才重跑**。
 
 ### 2.6 建库与迁移
@@ -217,16 +208,7 @@ systemctl status gaosan --no-pager
 journalctl -u gaosan -n 50 --no-pager
 ```
 
-`npm start` 会同时拉起主站与 `services/realtime/`，后者缺失时启动器直接报
-`缺少实时服务构建，请先运行 npm run build`。
-
-启动日志里这三行是**预期的**（对应 2.4 的 `MARKET_*=0`）：
-
-```
-[market-poller] MARKET_POLL_MS=0，行情轮询已关闭。
-[market-stream] MARKET_STREAM_SILENCE_MS=0，行情流已关闭。
-[market-liquidator] MARKET_LIQUIDATE_MS=0，强平引擎已关闭（杠杆开仓同时关闭）。
-```
+`npm start` 只拉起主站进程，日志里不应出现任何「实时服务 / 行情 / 回调投递」进程。
 
 ### 2.9 nginx 与 TLS
 
@@ -270,8 +252,7 @@ certbot --nginx -d gaosan.raricy.com --redirect -n --agree-tos -m 你的邮箱
 ## 3. 构建：本机唯一的事故点
 
 `npm run build` = 校验 PWA 图标 → `prisma generate` → 复制转换器资产 →
-`next build`（V8 堆上限 1280MB）→ 编译实时服务。产物是 `.next/` 与
-`services/realtime/dist/`。
+`next build`（V8 堆上限 1280MB）。产物是 `.next/`。
 
 ### 3.1 三条铁律
 
@@ -350,8 +331,8 @@ npm run diagnose -- --url https://gaosan.raricy.com
 | 段 | 期望 |
 | --- | --- |
 | 0 运行时、1 环境变量、2 数据库文件、3 时间戳、5 中文字体、7 线上活体 | 必须全绿 |
-| 4 回调签名密钥 | 库里没有密文时只会给「无法验证」的警告，本站无此功能，忽略 |
-| 6 练手盘行情源 | 与本站无关，红黄均忽略 |
+| 4 回调签名密钥 | 历史功能已下线；库里没有密文时只会给「无法验证」的警告，忽略 |
+| 6 行情源 | 历史功能已下线，红黄均忽略 |
 
 功能验收（脚本测不到）：登录 → 退出 → 用邀请码注册 → 发一条纯文字提问 →
 发一条带图提问 → 两个账号互发私聊 → `/kb` 投稿并用志愿者账号审核 → `/docs` 打开站点文档。
@@ -437,4 +418,3 @@ apt install -y fail2ban && systemctl enable --now fail2ban   # 22 端口长期�
 - `docs/deploy.md` —— 通用部署机制：`.env` 变量详解、迁移矩阵、systemd/nginx 原理、备份与排障
 - `docs/cli.md` —— 运维 CLI（角色、用户、邀请码、内容检索与恢复）
 - `docs/known-red.md` —— 测试与构建排障口径
-- `docs/realtime.md` —— 与主站共同启停的实时服务

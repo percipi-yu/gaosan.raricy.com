@@ -149,7 +149,6 @@ export default function NewChatModal({
                     >
                       <Avatar
                         userId={u.id}
-                        frameUrl={u.frame_url}
                         alt=""
                         loading="lazy"
                         imgClassName="chat-new-item__avatar"

@@ -4,7 +4,7 @@
 //
 // 由 BlogReactions 挂在 .read-controls 的第一行（与 点赞 / 投喂 并列）。刻意单独一个
 // 组件而不是塞进点赞/投喂那一块：读者写路径只负责「收藏」这一条事实，管理/删除弹窗
-// 已拆到 BlogManageDialogs，壳层 FeedButton 只做布局与 overlay 编排。
+// 已拆到 BlogManageDialogs，壳层 BlogInteractions 只做布局与 overlay 编排。
 //
 // 与点赞/投喂的三处**刻意不同**：
 //   • **没有计数徽标** —— 站内不显示一篇文章的被收藏数（收藏夹可以复制，那个数字既
@@ -53,7 +53,7 @@ export default function FavoriteButton({ blogId, initialFavorited }: Props) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  // 选择器是站内 dialog，必须与兄弟弹窗（FeedButton / DailyQuoteModal）同一套键盘契约：
+  // 选择器是站内 dialog，必须与兄弟弹窗（BlogInteractions 等）同一套键盘契约：
   // Esc 关闭、打开时焦点进弹窗、关闭时归还给触发按钮。`.modal` 关闭态是 display:none，
   // 不加这段时 Tab 会继续在背景内容里走，读屏也读不出「这是个弹窗」。
   useEffect(() => {

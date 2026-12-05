@@ -16,15 +16,11 @@ import path from 'node:path';
 import { PrismaClient } from '@prisma/client';
 import { hashPassword } from '../../src/lib/password';
 import { nowForDb } from '../../src/lib/db-time';
-import { fishToUnits } from '../../src/lib/fish-units';
-import classicQuotes from '../../src/data/daily-quote-classics.json';
 import { installTestConstraints } from '../helpers/db-constraints';
 import {
   E2E_STICKERS,
   DIRECTORY_SEED,
   SEED_PASSWORD,
-  SEED_FRAME_KEYS,
-  SEED_FRAME_KEY,
   SEED_USERS,
   SEED_CATEGORY,
   SEED_BLOG,
@@ -126,31 +122,6 @@ function seedStickers() {
 }
 
 /**
- * 造头像框素材（public/static/frames 的等价物，指向 tests/.tmp/e2e-frames）。
- *
- * 【为什么必须隔离】FRAMES_DIR 不设时 frame-service 回落到 repo 根的
- * public/static/frames —— 那是真实素材（**入库的那份**），断言会随仓库内容而变；
- * 而 e2e 要的是「一个确定的、自己能控制的素材集」（同 seedStickers）。
- * 空目录也不够：没有素材时 frameUrlFor 的第三道闸会把框判成「暂不显示」，
- * 正向用例就永远看不到框。
- */
-function seedFrames() {
-  const root = process.env.FRAMES_DIR;
-  if (!root) throw new Error('缺少 FRAMES_DIR —— 见 playwright.config.ts 的 webServer.env');
-  if (!root.includes(`${path.sep}tests${path.sep}.tmp${path.sep}`)) {
-    throw new Error(`拒绝在非测试目录上造头像框素材：${root}`);
-  }
-  fs.rmSync(root, { recursive: true, force: true });
-  fs.mkdirSync(root, { recursive: true });
-  // 文件名就是白名单里的 key（frame-service 只认 <key>.png）。
-  // **每一款都要写** —— 只写第一款的话，面板上其余几项会标「素材缺失」，
-  // 而那既不是用例想测的东西，也会让人误以为素材逻辑坏了。
-  for (const key of SEED_FRAME_KEYS) {
-    fs.writeFileSync(path.join(root, `${key}.png`), PNG_1X1);
-  }
-}
-
-/**
  * 拦住并发的第二轮 e2e。
  *
  * 库名每轮唯一，但端口、种子素材目录及限频快照仍共享。两轮不能并行：
@@ -189,7 +160,6 @@ export default async function globalSetup() {
   fs.mkdirSync(path.dirname(E2E_DB), { recursive: true });
   acquireLock();
   seedStickers();
-  seedFrames();
   // 库名每轮唯一，天然从零开始。webServer 先于 globalSetup 启动，探活可能
   // 已让 SQLite 创建并打开本轮空库；Windows 此时 unlink 会 EBUSY，截断也不安全。
   // 只补不存在的文件（引擎要求它存在），绝不替换已被本轮服务器打开的文件。
@@ -219,11 +189,6 @@ export default async function globalSetup() {
   try {
     // 与 Vitest 模板安装同一份约束及搜索索引 SQL。
     installTestConstraints(E2E_DB, PROJECT_ROOT);
-    await prisma.dailyQuote.createMany({ data: classicQuotes.map((quote) => ({
-      id: quote.id, kind: 'builtin', content: quote.content, contentKey: quote.content_key,
-      category: quote.category, sourceType: 'quotation', sourceName: quote.source, sourceUrl: quote.source_url,
-      authorName: quote.author, status: 'approved', createdAt: nowForDb(),
-    })) });
     // 密码哈希必须真算：登录用例走的是真实的 verifyPassword（werkzeug scrypt），
     // 塞占位串会让「登录成功」这条主链路根本跑不起来。
     const passwordHash = await hashPassword(SEED_PASSWORD);
@@ -241,57 +206,6 @@ export default async function globalSetup() {
           driedFish: 0,
           focusMode: u.focusMode ?? false, // @ 提及通知的排除用例（见 seed.ts）
           createdAt: nowForDb(), // 全库时间戳语义 = UTC+8 墙上时间，见 src/lib/db-time.ts
-        },
-      });
-    }
-
-    // ── 头像框：两个账号各戴一个 ──────────────────────────────────────────
-    //
-    // ⚠️ **直接写库，不走 frame-service** —— 本进程显式构造了自己的 prisma client
-    //（见上面「显式传 url」那段：这里的 .env 指向别的库），而 frame-service 用的是
-    // **默认** client，调它会打到错的库上。种子数据本来也是构造状态、不走业务链路。
-    //
-    // framed = 永久；framedExpired = 已过期。后者正是「限时框到期后」的真实状态：
-    // 列上留着过期的值、**没有任何清理**（判定是只读的，见迁移 20 头部），
-    // 所以 frameUrlFor 会判成 null。
-    const past = new Date(nowForDb().getTime() - 60_000);
-    await prisma.userFrame.create({
-      data: {
-        userId: SEED_USERS.framed.id,
-        frameKey: SEED_FRAME_KEY,
-        expiresAt: null,
-        source: 'system',
-        createdAt: nowForDb(),
-      },
-    });
-    await prisma.user.update({
-      where: { id: SEED_USERS.framed.id },
-      data: { equippedFrameKey: SEED_FRAME_KEY, equippedFrameExpiresAt: null },
-    });
-    await prisma.userFrame.create({
-      data: {
-        userId: SEED_USERS.framedExpired.id,
-        frameKey: SEED_FRAME_KEY,
-        expiresAt: past,
-        source: 'system',
-        createdAt: nowForDb(),
-      },
-    });
-    await prisma.user.update({
-      where: { id: SEED_USERS.framedExpired.id },
-      data: { equippedFrameKey: SEED_FRAME_KEY, equippedFrameExpiresAt: past },
-    });
-
-    // framedIdle：**持有但不戴**，而且持有**全部**几款（装备面板那条用例要从「没戴」
-    // 开始点，同时要能覆盖「网格里有好几项」这个排布）。
-    for (const f of SEED_FRAME_KEYS) {
-      await prisma.userFrame.create({
-        data: {
-          userId: SEED_USERS.framedIdle.id,
-          frameKey: f,
-          expiresAt: null,
-          source: 'system',
-          createdAt: nowForDb(),
         },
       });
     }
@@ -383,7 +297,7 @@ export default async function globalSetup() {
         content: { create: { content: '目录测试正文', updatedAt: new Date(now.getTime() - i * 1000) } },
       } });
     }
-    for (const id of [DIRECTORY_SEED.likedId, DIRECTORY_SEED.fedId]) {
+    for (const id of [DIRECTORY_SEED.likedId]) {
       await prisma.blog.create({ data: {
         id, authorId: SEED_USERS.owner.id, title: id, description: '目录互动范围样本',
         categoryId: directoryChild.id, ignore: false, createdAt: now,
@@ -391,7 +305,6 @@ export default async function globalSetup() {
       } });
     }
     await prisma.blogLike.create({ data: { blogId: DIRECTORY_SEED.likedId, userId: SEED_USERS.directory.id } });
-    await prisma.blogFeed.create({ data: { blogId: DIRECTORY_SEED.fedId, userId: SEED_USERS.directory.id, amount: fishToUnits(1) } });
     await prisma.blogComment.createMany({ data: [
       { id: 'e2e-directory-comment', blogId: DIRECTORY_SEED.likedId, authorId: SEED_USERS.directory.id, content: '目录评论范围', createdAt: now },
       { id: 'e2e-directory-anon-comment', blogId: DIRECTORY_SEED.likedId, authorId: SEED_USERS.directory.id, content: '同篇匿名评论', anonSeq: 1, createdAt: now },

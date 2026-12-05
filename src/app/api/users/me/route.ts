@@ -21,10 +21,8 @@ export async function GET() {
       showRecentBlogs: user.showRecentBlogs,
       showRecentComments: user.showRecentComments,
       focusMode: user.focusMode,
-      // 专注模式子项原值（设置页三颗开关要回显；实际闸门见 src/lib/focus-mode.ts）
+      // 专注模式子项原值（设置页开关要回显；实际闸门见 src/lib/focus-mode.ts）
       focusBlockLobby: user.focusBlockLobby,
-      focusBlockGames: user.focusBlockGames,
-      focusBlockFishTrade: user.focusBlockFishTrade,
       // JSON 文本 → 数组（null = 未自定义，沿用站长默认集合；[] = 明确不屏蔽）
       focusHideCategories: parseFocusHiddenCategories(user.focusHideCategories),
     },

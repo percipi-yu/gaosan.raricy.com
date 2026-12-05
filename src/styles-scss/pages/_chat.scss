@@ -961,28 +961,7 @@
   max-width: 100%;
 }
 
-// 蓝底直角的底色与正文一起适配主题，避免深色底仍配深色字。
-// 纯图片不套付费气泡；删除占位不传气泡 key，保持统一样式。
-.chat-msg__content[data-bubble='blue-square']:not(:has(> .chat-msg__md--single-image)) {
-  border-radius: 0;
-  background: color-mix(in srgb, var(--color-brand-primary) 18%, var(--color-background-card));
-}
-.chat-msg__content[data-bubble='blue-square'].chat-msg__content--mention:not(:has(> .chat-msg__md--single-image)) {
-  background: color-mix(in srgb, var(--color-brand-primary) 30%, var(--color-background-card));
-}
-// 蓝色直角只描蓝边，底色与 .chat-main 使用同一令牌，预览也呈现聊天区底色。
-// 边框占用的尺寸从内边距扣除，普通与 @ 高亮保持相同的正文位置与外部尺寸。
-.chat-msg__content[data-bubble='blue-outline-square']:not(:has(> .chat-msg__md--single-image)) {
-  padding: 7px 15px;
-  border: 1px solid var(--color-brand-primary);
-  border-radius: 0;
-  background: var(--color-background-page);
-}
-.chat-msg__content[data-bubble='blue-outline-square'].chat-msg__content--mention:not(:has(> .chat-msg__md--single-image)) {
-  padding: 6px 14px;
-  border-width: 2px;
-}
-// 默认气泡的 @ 高亮用品牌淡底；蓝底款加深底色，描边款加粗边框。
+// @ 高亮：品牌淡底（气泡皮肤已退役，只剩默认这一种）。
 .chat-msg__content--mention {
   background: var(--color-brand-secondary);
 }
@@ -1078,8 +1057,7 @@
 // 手指按住消息时给一层「正在按」的淡色，图片叠一层淡遮罩；滑动 / 长按触发 /
 // 松手都会立刻摘掉（类名由 ChatMessageItem 的指针接线切换）。
 //
-// 气泡那层用伪元素而不是改 background-color：data-bubble 的三款气泡各有底色，
-// 统一抹成一种颜色会当场毁掉用户挑的款式。伪元素只看「这一块被按住了」。
+// 气泡那层用伪元素而不是改 background-color：伪元素只看「这一块被按住了」。
 @mixin chat-bubble-tint {
   content: '';
   position: absolute;

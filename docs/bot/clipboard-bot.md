@@ -59,7 +59,7 @@ Content-Type: application/json
 { "username": "mybot", "password": "********" }
 ```
 
-响应会 `Set-Cookie: raricy_session=<JWT>`（`HttpOnly`、`SameSite=Lax`、**30 天**）。
+响应会 `Set-Cookie: gaosan_session=<JWT>`（`HttpOnly`、`SameSite=Lax`、**30 天**）。
 
 > ⚠️ **写请求会校验来源**，跨站会被拦成 `403 跨源请求被拒绝 (CSRF)`。
 > 非浏览器客户端本来就不发 `Origin`/`Referer`，天然通过 —— **不要**伪造一个。
@@ -72,7 +72,7 @@ Content-Type: application/json
 
 ```http
 POST /api/clipboard
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 {
@@ -134,7 +134,7 @@ Content-Type: application/json
 
 ```http
 GET /api/clipboard
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 ```json
@@ -154,7 +154,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 GET /api/clipboard/a1b2c3d4
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 ```jsonc
@@ -200,7 +200,7 @@ Cookie: raricy_session=<JWT>
 
 ```http
 PUT /api/clipboard/a1b2c3d4
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 Content-Type: application/json
 
 { "title": "新标题", "content": "新正文", "publicity": false }
@@ -232,7 +232,7 @@ Content-Type: application/json
 
 ```http
 DELETE /api/clipboard/a1b2c3d4
-Cookie: raricy_session=<JWT>
+Cookie: gaosan_session=<JWT>
 ```
 
 - **作者本人或站长**可删（不是你的且你不是站长 → `403 您不是该剪贴板的作者，无法删除！`）
@@ -345,8 +345,8 @@ Cookie: raricy_session=<JWT>
 ## 11. 最小可用流程
 
 ```js
-const BASE = 'https://raricy.com';
-const cookie = 'raricy_session=<JWT>';    // 登录见 chat-bot.md §3
+const BASE = 'https://gaosan.raricy.com';
+const cookie = 'gaosan_session=<JWT>';    // 登录见 chat-bot.md §3
 const H = { cookie, 'content-type': 'application/json' };
 
 // 1. 建一条（三个字段都必传）

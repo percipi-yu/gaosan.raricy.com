@@ -4,12 +4,11 @@ export const BLOG_SCOPES = [
   { value: 'mine', label: '我发布的', icon: 'icon-pencil-fill' },
   { value: 'liked', label: '我赞过的', icon: 'icon-heart-fill' },
   { value: 'commented', label: '我评论过的', icon: 'icon-chat-dots_new' },
-  { value: 'fed', label: '我投喂过的', icon: 'icon-fish' },
 ] as const;
 
 export type BlogScope = (typeof BLOG_SCOPES)[number]['value'];
 export type PersonalBlogScope = Exclude<BlogScope, 'all'>;
 
 export function parseBlogScope(raw: unknown): BlogScope {
-  return raw === 'mine' || raw === 'liked' || raw === 'commented' || raw === 'fed' ? raw : 'all';
+  return raw === 'mine' || raw === 'liked' || raw === 'commented' ? raw : 'all';
 }

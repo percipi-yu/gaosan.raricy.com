@@ -1,16 +1,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // focus-mode.ts — 专注模式共享字面量 / 判定（零依赖，server/client 均可 import）
 //
-// 专注模式是账号级偏好（DB users.focus_mode）。**总开关 + 四个可分别配置的
-// 屏蔽项**：
+// 专注模式是账号级偏好（DB users.focus_mode）。**总开关 + 可分别配置的屏蔽项**：
 //   · 博客栏目（focus_hide_categories，用户自选；NULL = 沿用站长标记的默认集合）
 //   · 讨论大区（focus_block_lobby）
-//   · 玩具区（focus_block_games）
-//   · 鱼干练手盘（focus_block_fish_trade）
 //
 // 这里只放不依赖 prisma 的纯判定与字面量：
-//   · 三个 `isFocus*Blocked` 是**服务端闸门与客户端渲染共用的唯一判据** ——
-//     别在页面 / 路由里自己写 `user.focusMode && user.focusBlockX`（漏掉总开关
+//   · `isFocusLobbyBlocked` 是**服务端闸门与客户端渲染共用的唯一判据** ——
+//     别在页面 / 路由里自己写 `user.focusMode && user.focusBlockLobby`（漏掉总开关
 //     就是「没开专注模式也被屏蔽」，只判子项则相反，两种都不报错）。
 //   · 设置页锚点 / 403 文案也在这里，避免各处字符串漂移。
 //
@@ -20,7 +17,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * 专注模式下的统一文案。**现在只剩服务端在用**（大区与四个练手盘接口的 403 message）
+ * 专注模式下的统一文案。**现在只剩服务端在用**（大区接口的 403 message）
  * —— 界面层的入口改成了「用不了就整段不渲染」，没有禁用态、也就没有 hover title 了。
  */
 export const FOCUS_MODE_BLOCKED_TITLE = '已开启专注模式，无法使用该功能';
@@ -32,23 +29,11 @@ export const FOCUS_MODE_SETTINGS_HREF = '/settings#focus-mode';
 export interface FocusFlags {
   focusMode?: boolean | null;
   focusBlockLobby?: boolean | null;
-  focusBlockGames?: boolean | null;
-  focusBlockFishTrade?: boolean | null;
 }
 
 /** 讨论大区是否对当前查看者不可用。 */
 export function isFocusLobbyBlocked(u: FocusFlags | null | undefined): boolean {
   return !!u && u.focusMode === true && u.focusBlockLobby !== false;
-}
-
-/** 玩具区是否对当前查看者不可用。 */
-export function isFocusGamesBlocked(u: FocusFlags | null | undefined): boolean {
-  return !!u && u.focusMode === true && u.focusBlockGames !== false;
-}
-
-/** 鱼干练手盘（含统计页与四个接口）是否对当前查看者不可用。 */
-export function isFocusFishTradeBlocked(u: FocusFlags | null | undefined): boolean {
-  return !!u && u.focusMode === true && u.focusBlockFishTrade !== false;
 }
 
 /**
@@ -143,8 +128,6 @@ export interface FocusCategoryOption {
 export interface FocusSettingsValues {
   enabled: boolean;
   blockLobby: boolean;
-  blockGames: boolean;
-  blockFishTrade: boolean;
 }
 
 export interface FocusStatePayload {

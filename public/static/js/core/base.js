@@ -4,7 +4,6 @@
 const userAuthenticatedMeta = document.querySelector('meta[name="user-authenticated"]');
 const notificationApiUrlMeta = document.querySelector('meta[name="notification-api-url"]');
 const notificationStreamUrlMeta = document.querySelector('meta[name="notification-stream-url"]');
-const checkinApiUrlMeta = document.querySelector('meta[name="checkin-api-url"]');
 const logoutUrlMeta = document.querySelector('meta[name="logout-url"]');
 
 // 安全地解析JSON
@@ -22,7 +21,6 @@ window.notificationApiUrl = notificationApiUrlMeta ? notificationApiUrlMeta.cont
 // 顶栏实时流（SSE）。与上面的 notificationApiUrl 是两个不同的东西：
 // 前者是补丁推送，后者是兜底快照，缺一不可（见 scheduleHeartbeat 的注释）。
 window.notificationStreamUrl = notificationStreamUrlMeta ? notificationStreamUrlMeta.content : null;
-window.checkinApiUrl = checkinApiUrlMeta ? checkinApiUrlMeta.content : null;
 
 console.log('用户认证状态:', window.isUserAuthenticated);
 console.log('通知API URL:', window.notificationApiUrl);
@@ -169,7 +167,7 @@ function createToastContainer() {
 // 落地前比对 rev，期间有推送落地就丢弃这份可能更旧的快照 —— 那个字段的权威值已经由
 // 推送写了，另一个字段的权威值来自首帧快照，丢掉是安全的。
 
-const TOPBAR_STATE_KEY = '__raricyTopbar';
+const TOPBAR_STATE_KEY = '__gaosanTopbar';
 
 function topbarState() {
     if (!window[TOPBAR_STATE_KEY]) {
@@ -259,38 +257,6 @@ function updateNotificationCount() {
 }
 
 window.updateNotificationCount = updateNotificationCount;
-
-// 获取并更新签到状态（绿点提示）
-function updateCheckinIndicator() {
-    if (!window.isUserAuthenticated) {
-        return;
-    }
-
-    if (!window.checkinApiUrl) {
-        return;
-    }
-
-    fetch(window.checkinApiUrl)
-        .then(response => response.json())
-        .then(data => {
-            const badge = document.getElementById('checkinBadge');
-            if (!badge) return;
-            // 亮徽标 = 「今天还没签 **且** 够格签」。can_check_in 为 false 只出现在
-            // 「未归档 core+ 之外 / 当前禁言」这类明确没资格的情形（2026-11-07 P01 起
-            // 不再与「发过文章」挂钩）—— 不亮是为了避免点亮一个点进去必然 403 的假徽标。
-            // 字段缺失（旧响应）同样按不亮处理，宁可少提示也别骗人。
-            if (data.can_check_in === true && !data.checked_in) {
-                badge.style.display = 'flex';
-            } else {
-                badge.style.display = 'none';
-            }
-        })
-        .catch(error => {
-            console.error('获取签到状态失败:', error);
-        });
-}
-
-window.updateCheckinIndicator = updateCheckinIndicator;
 
 const themeConfig = {
     light: {
@@ -573,7 +539,7 @@ window.enhanceFileInputs = enhanceFileInputs;
 //
 // 只在新增节点是/含 file input 时才调度，避免讨论区流式渲染时每帧空扫一遍 DOM。
 // enhanceFileInputs 自身有 data-filepick 幂等守卫，重复调用无副作用。
-const FILE_OBSERVER_KEY = '__raricyFileObserver';
+const FILE_OBSERVER_KEY = '__gaosanFileObserver';
 
 function watchFileInputs() {
     const w = window;
@@ -622,7 +588,7 @@ function watchFileInputs() {
 // 用 AbortController 收集本轮 init 注册的所有监听器：再次进入 initSiteChrome()
 // （HMR、SPA 重挂载、或测试反复执行）时先 abort 上一轮，避免监听器累积 ——
 // 头像下拉的 click 委托尤其需要这个：多次注册会让 toggle.click() 触发 N 次切 .open。
-const SITE_CHROME_CTRL_KEY = '__raricySiteChromeAbort';
+const SITE_CHROME_CTRL_KEY = '__gaosanSiteChromeAbort';
 
 function initSiteChrome() {
     const w = window;
@@ -632,7 +598,6 @@ function initSiteChrome() {
     const { signal } = ctrl;
 
     updateNotificationCount();
-    updateCheckinIndicator();
     scheduleHeartbeat();
     startTopbarStream();
     enhanceFileInputs();
@@ -752,7 +717,7 @@ function initSiteChrome() {
     // 移动端：点导航链接后收起 navbar。
     // Navbar 在 root layout 里，Next 客户端路由跳转不会重建它，.open 会跨页残留。
     // 用事件委托而不是逐个绑定 `a.site-link`：登录后 router.refresh() 会插入
-    // 通知 / 签到 / 用户下拉等链接，逐个绑定收不到它们；委托到 .site-navbar 后
+    // 通知 / 用户下拉等链接，逐个绑定收不到它们；委托到 .site-navbar 后
     // 任意 <a>（含 site-brand、登录、用户下拉菜单项）点击都会收起。
     if (siteNavbar) {
         siteNavbar.addEventListener('click', function (e) {

@@ -66,10 +66,10 @@ export interface ChatAuthorDTO {
   id: string;
   username: string;
   avatar_url: string;
-  /** 头像框贴图地址；null = 没戴 / 已过期 / 素材缺失。**判定已在服务层做完**。 */
+  /** 头像框贴图地址。已退役：恒为 null（字段保留给既有读口）。 */
   frame_url: string | null;
-  /** 服务端判定的作者当前有效气泡；null 为默认。 */
-  bubble_key: import('./bubble-refs').BubbleKey | null;
+  /** 聊天气泡皮肤 key。已退役：恒为 null（字段保留给既有读口）。 */
+  bubble_key: string | null;
   is_admin: boolean;
 }
 
@@ -231,7 +231,6 @@ export interface ChatStreamReadEvent {
 }
 
 export type ChatStreamEvent =
-  | { type: 'appearance' }
   | ChatStreamMessageEvent
   | ChatStreamResyncEvent
   | ChatStreamTypingEvent

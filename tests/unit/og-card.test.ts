@@ -1,4 +1,4 @@
-// 文章分享卡片（OG 图）—— src/lib/poster.ts 的 buildBlogOgSvg / ogTextLayout。
+// 文章分享卡片（OG 图）—— src/lib/og-render.ts 的 buildBlogOgSvg / ogTextLayout。
 //
 // 【为什么值得单独测】这张图**没人会去肉眼看**：它是给微信 / QQ / Twitter 的抓取器
 // 看的，生成错了站内一点症状都没有（页面照常、接口照常 200）。而它有两个**只在这张图
@@ -9,7 +9,7 @@
 //      PNG」的断言全绿，因为叠字不影响 PNG 的合法性。所以这里按**最坏情况**断几何。
 //   2. 动态文本未转义 → sharp 直接抛（或更糟，把用户输入当 SVG 结构执行）。铁律四。
 //
-// 顺带钉住两条**刻意的缺失**：不放二维码、不画任何计数（理由见 poster.ts 那段注释）——
+// 顺带钉住两条**刻意的缺失**：不放二维码、不画任何计数（理由见 og-render.ts 文件头）——
 // 它们不是「还没做」，是决定不做，所以要能被改动绊住。
 
 import { describe, it, expect } from 'vitest';
@@ -24,7 +24,7 @@ import {
   buildBlogOgSvg,
   estimatedEm,
   ogTextLayout,
-} from '@/lib/poster';
+} from '@/lib/og-render';
 
 const base = {
   title: '一篇普通文章的标题',

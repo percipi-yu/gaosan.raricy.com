@@ -29,8 +29,9 @@
 //     （客户端也一样），与真实 Date.now() 相减就差 8 小时，本地时区 API 就会再平移一次。
 //     注意规则 3 匹配的是 Date.now()，而 hoursUntil() 用的是 nowForDb().getTime() ——
 //     正确写法天然不命中，所以它不需要白名单。
-//   · 唯一的白名单是 WHITELIST（db-time.ts，规则 1–2 用）与 LOCALE_WHITELIST
-//     （cattca 页，规则 4 用）。
+//   · 唯一的白名单是 WHITELIST（db-time.ts，规则 1–2 用）；规则 4 暂无豁免。
+//     规则 5 另有一条**方向不同的**豁免：首页帆船的「按日推进」读的是访客本地日历日
+//     （不是库内时间戳），见 LOCAL_GETTER_WHITELIST 的说明。
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { describe, expect, it, vi, afterEach } from 'vitest';
@@ -62,11 +63,17 @@ const WHITELIST = [path.join('src', 'lib', 'db-time.ts')];
 
 /** 规则 4–5 的展示层扫描范围。 */
 const SRC_DIR = 'src';
+/** 规则 4 的 toLocale* 豁免（目前为空 —— cattca 工具页下线后已无合法豁免）。 */
+const LOCALE_WHITELIST: string[] = [];
 /**
- * toLocale* 的唯一豁免：cattca 的时间戳写进 localStorage 用的是 `new Date().toISOString()`
- * （真实时刻），读回来再 toLocaleString 是自洽的，与库内墙上时间无关。
+ * 规则 5 的本地 getter 豁免。
+ *
+ * 只收一类：**不读库内时间戳、而是读「访客本地日历日」的纯展示计算**。
+ * 目前只有 `src/lib/home-sea.ts` 的 `sailboatVoyageProgress` —— 帆船按日历日线性推进，
+ * 注释里写明「先取本地年月日再折算 UTC 零点做减法」。它不是库内时间戳，也不做跨端数据
+ * 比较，套 getUTC* 反而会让「某某日零点前进一档」在非 UTC 时区错位。
  */
-const LOCALE_WHITELIST = [path.join('src', 'app', 'tool', 'cattca', 'page.tsx')];
+const LOCAL_GETTER_WHITELIST: string[] = [path.join('src', 'lib', 'home-sea.ts')];
 
 // 规则正则（带 g，供 matchAll 使用）
 const RE_ARGLESS_NEW_DATE = /new\s+Date\s*\(\s*\)/g;
@@ -262,7 +269,7 @@ describe('db-time 静态守卫：库内时间戳只准用同一把钟', () => {
   });
 
   it('规则 5：src/ 下无本地 getter（读墙上时间必须用 getUTC*）', () => {
-    const bad = scan(displaySpec(RE_LOCAL_GETTER));
+    const bad = scan(displaySpec(RE_LOCAL_GETTER, LOCAL_GETTER_WHITELIST));
     expect(
       bad,
       '以下位置用本地 getter 读库内时间戳 —— 会按运行环境时区平移，' +

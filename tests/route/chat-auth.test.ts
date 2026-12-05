@@ -22,7 +22,7 @@ const { session } = vi.hoisted(() => ({ session: { token: undefined as string | 
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) =>
-      name === 'raricy_session' && session.token ? { name, value: session.token } : undefined,
+      name === 'gaosan_session' && session.token ? { name, value: session.token } : undefined,
     set: () => {},
   }),
 }));
@@ -38,7 +38,6 @@ import { GET as listMessages, POST as sendMessage } from '@/app/api/chat/channel
 import { POST as hideChannel } from '@/app/api/chat/channels/[id]/hide/route';
 import { POST as readChannel } from '@/app/api/chat/channels/[id]/read/route';
 import { GET as searchChannel } from '@/app/api/chat/channels/[id]/search/route';
-import { GET as channelAppearance } from '@/app/api/chat/channels/[id]/appearance/route';
 import { POST as typing } from '@/app/api/chat/channels/[id]/typing/route';
 import { POST as viewing } from '@/app/api/chat/channels/[id]/viewing/route';
 import { DELETE as deleteMessage } from '@/app/api/chat/messages/[id]/route';
@@ -106,7 +105,6 @@ const cases: { name: string; call: () => Promise<Response>; canProbeAllow?: bool
   { name: 'POST /api/chat/channels/:id/hide', call: () => hideChannel(post('/x'), ctx(CHAT_LOBBY_ID)) },
   { name: 'POST /api/chat/channels/:id/read', call: () => readChannel(post('/x'), ctx(CHAT_LOBBY_ID)) },
   { name: 'GET  /api/chat/channels/:id/search', call: () => searchChannel(url('/x?q=x'), ctx(CHAT_LOBBY_ID)) },
-  { name: 'GET  /api/chat/channels/:id/appearance', call: () => channelAppearance(url('/x'), ctx(CHAT_LOBBY_ID)) },
   { name: 'POST /api/chat/channels/:id/typing', call: () => typing(post('/x'), ctx(CHAT_LOBBY_ID)) },
   { name: 'POST /api/chat/channels/:id/viewing', call: () => viewing(post('/x'), ctx(CHAT_LOBBY_ID)) },
   { name: 'DELETE /api/chat/messages/:id', call: () => deleteMessage(new Request('http://localhost/x', { method: 'DELETE' }), ctx('999999')) },

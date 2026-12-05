@@ -322,24 +322,6 @@ a {
     }
 }
 
-.blog-fish {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    border-radius: 999px;
-    color: var(--color-brand-primary);
-    background: var(--color-brand-secondary);
-    font-size: 15px;
-    font-weight: bold;
-    padding: 4px 12px;
-
-    .icon {
-        width: 1rem;
-        height: 1rem;
-        color: var(--color-brand-primary);
-    }
-}
-
 .blog-description {
     color: var(--color-text-secondary);
     font-size: 0.9rem;

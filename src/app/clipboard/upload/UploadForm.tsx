@@ -399,7 +399,7 @@ export default function UploadForm({ clip }: { clip?: EditClip }) {
       }
     } catch (error) {
       console.error(error);
-      const msg = '出错了qaq，快去找raricy';
+      const msg = '出错了 qaq，请稍后重试或联系站长';
       if (stayOnPage) {
         toast(msg, 'error');
       } else {

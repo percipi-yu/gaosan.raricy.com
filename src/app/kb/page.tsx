@@ -186,7 +186,6 @@ export default async function KbIndexPage({
                         >
                           <Avatar
                             userId={item.authorId}
-                            frameUrl={item.authorFrameUrl}
                             alt={item.authorName}
                           />
                           <span>{item.authorName}</span>

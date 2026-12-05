@@ -11,9 +11,9 @@ import { SEED_USERS, SEED_BLOG } from './seed';
 import { loginViaApi } from './helpers';
 
 test.describe('未登录访问受控页面', () => {
-  test('退役的 /checkin 返回 410（不再跳登录页）', async ({ page }) => {
+  test('已删除的 /checkin 返回 404（路由不存在，不再有 410 闸）', async ({ page }) => {
     const res = await page.goto('/checkin');
-    expect(res?.status(), '签到已退役，闸门在中间件').toBe(410);
+    expect(res?.status(), '签到已整体下线').toBe(404);
   });
 
   test('/admin 跳转登录页，并带上回跳地址', async ({ page }) => {
@@ -181,7 +181,7 @@ test.describe('角色门控', () => {
 //
 // 上面那组测的是页面门控。而这批 API 一度只判了「登录」不判「核心用户」——
 // role=user（注册了但从没用邀请码认证的人）用不了界面，却 curl 得动：
-// 点赞、建剪贴板、投票、建投票、投喂、申诉，实测全部 200。
+// 点赞、建剪贴板、投票、建投票、申诉，实测全部 200。
 // 邀请码/core 体系的意义就是「未认证用户不能做这些」，等于整体失效。
 //
 // 页面挡了、接口没挡，是这一类漏洞的共同形状 —— 所以这里只打接口，不走 UI。
@@ -189,15 +189,12 @@ test.describe('角色门控', () => {
 test.describe('核心用户门槛（接口层）', () => {
   // 这些接口一律 core+ 档
   //
-  // 【只留 route 层没覆盖的】点赞 / 投喂 / 评论点赞等博客域 handler 的三连
-  // （匿名 401 / 非 core 403 / core 放行）已由 tests/route/blog-auth.test.ts:146,148,150
-  // 逐条钉住；投票在 tests/route/vote-auth.test.ts:123-124。签到接口已随功能退役
-  // （中间件 410），不再有角色闸可测。这些在 route 层跑得更快、
+  // 【只留 route 层没覆盖的】点赞 / 评论点赞等博客域 handler 的三连
+  // （匿名 401 / 非 core 403 / core 放行）已由 tests/route/blog-auth.test.ts 逐条钉住；
+  // 投票在 tests/route/vote-auth.test.ts:123-124。这些在 route 层跑得更快、
   // 还能断言文案，e2e 里不再复述。留下来的是**没有 route 用例**的三个读/写口：
   // 剪贴板列表、建剪贴板、图床列表 —— 删掉它们，"页面挡了、接口没挡" 这个漏洞形状
   // 就只剩页面那一半的覆盖。
-  //
-  // ⚠️ 退役的签到写接口（POST /api/checkin）已由中间件统一 410，不在此列。
   const CASES: Array<{ name: string; method: 'GET' | 'POST'; path: string; body?: object }> = [
     { name: '剪贴板列表', method: 'GET', path: '/api/clipboard' },
     { name: '建剪贴板', method: 'POST', path: '/api/clipboard', body: { title: 't', content: 'c', publicity: true } },
@@ -222,7 +219,7 @@ test.describe('核心用户门槛（接口层）', () => {
         c.method === 'GET'
           ? await page.request.get(c.path)
           : await page.request.post(c.path, { data: c.body ?? {} });
-      // 不断言 200：投喂会因余额不足给 400，那是业务规则，与权限无关。
+      // 不断言 200：业务规则可能给 400，与权限无关。
       // 只要不是 403，就说明权限这关放行了。
       expect(res.status(), `${c.method} ${c.path} 不该把核心用户挡在外面`).not.toBe(403);
 
@@ -249,14 +246,14 @@ test.describe('核心用户门槛（接口层）', () => {
 // 这一组用例把两半都钉住，免得下次又有人「顺手对齐」把它藏回去。
 // ─────────────────────────────────────────────────────────────────────────────
 test.describe('入口保留：非核心用户看得到讨论入口，但进不去', () => {
-  test('匿名访客：顶栏保留讨论，玩具区已退役（首页无卡片、URL 410）', async ({ page }) => {
+  test('匿名访客：顶栏保留讨论，玩具区已移除（首页无卡片、URL 404）', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.site-nav a[href="/chat"]')).toHaveCount(1);
     await expect(page.locator('.home-grid a[href="/game"]')).toHaveCount(0);
     await expect(page.locator('.home-grid a[href="/chat"]')).toHaveCount(0);
 
     const res = await page.goto('/game');
-    expect(res?.status(), '玩具区已退役：页面统一 410').toBe(410);
+    expect(res?.status(), '玩具区已移除：路由不存在').toBe(404);
   });
 
   test('普通用户（role=user）：入口在，/chat 原地 403', async ({ page }) => {

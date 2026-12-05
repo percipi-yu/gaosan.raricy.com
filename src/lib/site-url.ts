@@ -4,11 +4,11 @@
 // 解析链：SITE_URL → ALLOWED_ORIGINS 第一项 → ''（相对路径）。
 //
 // 【为什么必须是服务端专用变量】SITE_URL 没有 NEXT_PUBLIC_ 前缀，不会内联进客户端
-// 包。要用它的地方（OAuth userinfo 的绝对 avatar_url、画报里二维码的前缀）都在服务端，
+// 包。要用它的地方（OAuth userinfo 的绝对 avatar_url、OG 图等）都在服务端，
 // 把结果当 prop 往下传即可 —— 不要为了「前端也能读」去加 NEXT_PUBLIC_SITE_URL，
 // 那会凭空多出第二个真相源（sitemap.ts / robots.ts 已经在读它了）。
 //
-// 历史：这段逻辑原先内联在 oauth.ts 的 siteOrigin() 里。画报也要拼绝对 URL，
+// 历史：这段逻辑原先内联在 oauth.ts 的 siteOrigin() 里。OG 图等也要拼绝对 URL，
 // 于是搬到这里 —— 两条用途共用一份，别再各写一遍回退链。
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -47,7 +47,7 @@ function configuredOrigin(): string {
 /**
  * 站点 origin（形如 `https://gaosan.raricy.com`，**不含**尾部斜杠与路径）。
  * 解析失败或未配置 → console.warn + 返回 ''（调用方自行决定退化行为：
- * avatar_url 退化为相对路径、画报直接 503）。
+ * avatar_url 退化为相对路径、OG 图直接 503）。
  */
 export function siteOrigin(): string {
   const origin = configuredOrigin();

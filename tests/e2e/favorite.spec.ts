@@ -45,7 +45,7 @@ test('收藏一篇博客：星标变「已收藏」，且按钮上没有计数�
   await expect(btn).toHaveAttribute('aria-label', '收藏');
   await expect(btn).toHaveAttribute('aria-pressed', 'false');
   // ★ 需求：站内不显示一篇文章的被收藏数 —— 按钮上不许有计数徽标
-  await expect(btn.locator('.like-count-badge, .fish-count-badge')).toHaveCount(0);
+  await expect(btn.locator('.like-count-badge')).toHaveCount(0);
 
   // 建一个私密收藏夹并顺手收藏本文（选择器里的「创建私密收藏夹」）
   await btn.click();
@@ -58,14 +58,14 @@ test('收藏一篇博客：星标变「已收藏」，且按钮上没有计数�
 
   // 关掉弹窗再看一眼按钮：仍然没有计数徽标（收藏后也不许冒出来）
   await page.keyboard.press('Escape');
-  await expect(btn.locator('.like-count-badge, .fish-count-badge')).toHaveCount(0);
+  await expect(btn.locator('.like-count-badge')).toHaveCount(0);
 
   // 刷新后状态保持（说明是真写进库了，不是前端自作主张）
   await page.reload();
   await expect(page.locator('#favorite-btn')).toHaveAttribute('aria-label', '已收藏');
 });
 
-test('私密收藏夹：页面上**一个 ID 都不出现**，也没有二维码入口', async ({ page }) => {
+test('私密收藏夹：页面上**一个 ID 都不出现**', async ({ page }) => {
   const user = await registerFreshUser(page, { core: true });
   const blogId = await createBlog(page, `私密用例 ${uniqueTag()}`);
 
@@ -90,8 +90,6 @@ test('私密收藏夹：页面上**一个 ID 都不出现**，也没有二维码
   // 标题（`私密用例 ${uniqueTag()}`，base36 可能连出 6 个数字）与日期，整页正则会产生
   // 约 1e-3 的假红；句柄只可能渲染在 `.favorite-handle` 里。
   await expect(page.locator('.favorite-handle')).toHaveCount(0);
-  // 也没有二维码入口（二维码只对公开收藏夹生成）
-  await expect(page.getByRole('button', { name: /分享二维码/ })).toHaveCount(0);
 
   // 导出**可以**用（需求：私密也能导出 JSON），且导出物里没有句柄 / 性质字段
   const exported = await page.request.get(`/api/favorites/${created.favorite.id}/export`);
@@ -109,7 +107,7 @@ test('私密收藏夹：页面上**一个 ID 都不出现**，也没有二维码
   void user;
 });
 
-test('公开收藏夹：显示 6 位 ID、有二维码入口、spider 接口需 core+ 才可读', async ({ page }) => {
+test('公开收藏夹：显示 6 位 ID、spider 接口需 core+ 才可读', async ({ page }) => {
   await registerFreshUser(page, { core: true });
   const blogId = await createBlog(page, `公开用例 ${uniqueTag()}`);
 
@@ -123,8 +121,6 @@ test('公开收藏夹：显示 6 位 ID、有二维码入口、spider 接口需 
   await page.goto(`/favorite/${publicId}`);
   await expect(page.locator('body')).toContainText('公开夹子');
   await expect(page.locator('.favorite-handle')).toContainText(publicId);
-  // 公开的才有二维码入口（画报由 PosterModal 打开，图在点开时才取）
-  await expect(page.getByRole('button', { name: /分享二维码/ })).toBeVisible();
 
   // spider 出口需 core+：拿一个**没有会话**的 context 去打得被挡下。
   // 这条曾经免认证，2026-09 起与站点的机器人模型（core+ 账号 + cookie）一致。
@@ -294,7 +290,7 @@ test('工具箱「站务工具」里有「我的收藏夹」入口，点进去�
   await registerFreshUser(page, { core: true });
   await page.goto('/tool');
 
-  // 站务工具区默认就展开（开发者工具收在另一张 /tool/dev 合集卡里）
+  // 站务工具区默认就展开
   const entry = page.locator('a.tool-new-card[href="/favorite"]');
   await expect(entry).toBeVisible();
   await entry.click();

@@ -16,7 +16,7 @@ it('只吊销所持原始 token，跨站 cookie 不增加权限，其他令牌�
   const { application } = await createOAuthApplication({ name: 'test', redirectUris: ['https://example.com/cb'] }, owner.id);
   const first = await createAccessToken(application.id, owner.id, ['profile']);
   const second = await createAccessToken(application.id, owner.id, ['profile']);
-  const res = await POST(request({}, { authorization: `Bearer ${first.token}`, origin: 'https://other.example', cookie: 'raricy_session=irrelevant' }));
+  const res = await POST(request({}, { authorization: `Bearer ${first.token}`, origin: 'https://other.example', cookie: 'gaosan_session=irrelevant' }));
   expect(res.status).toBe(200);
   expect(await validateAccessToken(first.token)).toBeNull();
   expect(await validateAccessToken(second.token)).not.toBeNull();

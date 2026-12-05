@@ -55,7 +55,7 @@ export interface FeatherTune {
   shardSeconds: number;
 }
 
-export const FEATHER_TUNE_STORAGE_KEY = 'raricy:home-feather-tune';
+export const FEATHER_TUNE_STORAGE_KEY = 'gaosan:home-feather-tune';
 
 /**
  * 默认值 = 定稿值。站长在 `?tune` 面板上调完就定在这里，首页按这组跑，控制条不再挂出来。

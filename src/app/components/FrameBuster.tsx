@@ -6,7 +6,7 @@ import { lockPageScroll } from '@/lib/scroll-lock';
 
 // FrameBuster —— 页面被**跨站** <iframe> 嵌入时，弹一个居中模态框，给用户「跳出」入口。
 //
-// ⚠️ **与头像框（avatar frame / frame-service）无关，只是同名不同义**：这里的 frame 是
+// ⚠️ **与头像框（avatar frame）无关，只是同名不同义**：这里的 frame 是
 // iframe，那边的 frame 是挂件。两者没有 import 关系，别把它们当同一子系统合并。
 //
 // 【只跨站弹】同站嵌入（hostname 相同或互为子域）与正常访问一律不渲染任何东西。
@@ -44,7 +44,7 @@ import { lockPageScroll } from '@/lib/scroll-lock';
 // 嵌入方又设了 Referrer-Policy: no-referrer）什么都不渲染 —— 证明不了跨站就不打扰，
 // 代价是这一小撮 Firefox 用户看不到跳出入口。
 //
-// 【误判】isSameSite 只比 hostname，兄弟子域（a.raricy.com 嵌 b.raricy.com）会被
+// 【误判】isSameSite 只比 hostname，兄弟子域（a.example.com 嵌 b.example.com）会被
 // 当成跨站，多弹一个框 —— 无害，宁多勿少。
 //
 // 【失效场景】父页面若写了 <iframe sandbox> 且既没开 allow-top-navigation(-by-user-activation)
@@ -80,7 +80,7 @@ function topAncestorOrigin(): string | null {
 }
 
 /** 粗粒度同站判定：域名相同或互为子域。精确判定要公共后缀表，不值得为此引依赖；
- *  兄弟子域（a.raricy.com 嵌 b.raricy.com）会被误判成跨站，多弹一个框，无害。 */
+ *  兄弟子域（a.example.com 嵌 b.example.com）会被误判成跨站，多弹一个框，无害。 */
 function isSameSite(a: string, b: string): boolean {
   try {
     const ha = new URL(a).hostname.toLowerCase();

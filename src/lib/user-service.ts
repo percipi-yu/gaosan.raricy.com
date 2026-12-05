@@ -11,11 +11,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { prisma } from './db';
-import { frameUrlFor } from './frame-service';
 import { readableVisibilities } from './blog-visibility';
 import { kickUser } from './chat-bus';
 import { publishToUser } from './topbar-bus';
-import { isHeroTone, type Tone } from './profile-blocks';
 import {
   isFocusLobbyBlocked,
   parseFocusHiddenCategories,
@@ -80,11 +78,8 @@ export interface PublicProfile {
   username: string;
   avatarPath: string | null;
   /**
-   * 头像框贴图地址；null = 没戴 / 已过期 / 素材缺失。**判定已在服务层做完**
-   *（到期判定只在 frame-service.frameUrlFor 一处，见那里的文件头）。
-   *
-   * 【对外可读性】框是**站点素材**，不是用户的站内信息 —— 与 `role` 不同，
-   * 它不需要按查看者档位收敛（档位不足时 `role` 为 null，而框照样给）。
+   * 头像框贴图地址。**已退役**：本站不再提供头像框，恒为 null（列保留，接口字段不动，
+   * 免得既有第三方读口因为少一个键而炸）。
    */
   frameUrl: string | null;
   bio: string | null;
@@ -92,14 +87,10 @@ export interface PublicProfile {
   /** 档位不足时**为 null** —— 别拿它当「一定有」。渲染前必须挡空。 */
   role: string | null;
   /**
-   * 个人主页身份条底色（`null` = 默认纸白）。
-   *
-   * 【为什么在这里】它是**访客能看见**的展示偏好（主页上半截的底色），不是本人资料；
-   * 页面与 `/api/users/:id` 共用这一份 DTO 就够，不必为它多查一次 users。
-   * 取值已过白名单（`isHeroTone`）：库里是旧值 / 手改成乱码时一律回落 null，
-   * 渲染层拿到的一定是五个合法 id 之一或 null。
+   * 个人主页身份条底色。**已退役**：本站主页不再支持自定义底色，恒为 null
+   * （列保留，接口字段不动）。
    */
-  heroTone: Tone | null;
+  heroTone: string | null;
   showRecentBlogs: boolean;
   showRecentComments: boolean;
   recentBlogs: { id: string; title: string; createdAt: string | null; likesCount: number }[];
@@ -122,7 +113,6 @@ export interface PublicProfile {
  * 【分档口径】`/u/:id` 是**匿名可达**的页面（主页画报的二维码会把站外人引到这里），
  * 所以 profile 里能对游客露什么必须逐项想清楚：
  *   · 一律可见：username / avatarPath / bio / createdAt + 两个开关的当前值（那是页面的主体）
- *     + heroTone（主页身份条底色，访客看得见的外观）
  *   · 仅本人或 core+ 可见：role 徽章、recentBlogs、recentComments
  * 后者三项此前对全互联网开着 —— 而「最后登录时间」还不在本函数里，由 `src/app/u/[id]/page.tsx`
  * 单独查，同样要按查看者收（连同统计行的计数与文章/评论标签区）。
@@ -145,9 +135,6 @@ export async function getPublicProfile(
       role: true,
       showRecentBlogs: true,
       showRecentComments: true,
-      profileHeroTone: true,
-      equippedFrameKey: true,
-      equippedFrameExpiresAt: true,
     },
   });
   if (!user) return null;
@@ -205,11 +192,13 @@ export async function getPublicProfile(
     username: user.username,
     avatarPath: user.avatarPath,
     // 框不跟着 canSeeContent 收敛：它是站点素材，不是这个人的站内信息（见类型上的注释）
-    frameUrl: frameUrlFor(user),
+    // 头像框已退役：恒为 null（列保留，见类型上的注释）
+    frameUrl: null,
     bio: user.bio,
     createdAt: user.createdAt ? user.createdAt.toISOString() : null,
     role: canSeeContent ? user.role : null,
-    heroTone: isHeroTone(user.profileHeroTone) ? user.profileHeroTone : null,
+    // 主页底色定制已退役：恒为 null（列保留，见类型上的注释）
+    heroTone: null,
     showRecentBlogs: user.showRecentBlogs,
     showRecentComments: user.showRecentComments,
     recentBlogs: recentBlogs.map((b) => ({
@@ -240,10 +229,8 @@ export interface ProfilePatch {
   showRecentComments?: boolean;
   /** 专注模式总开关（账号级浏览偏好，见 schema User.focusMode） */
   focusMode?: boolean;
-  /** 专注模式子项：是否屏蔽讨论大区 / 玩具区 / 鱼干练手盘 */
+  /** 专注模式子项：是否屏蔽讨论大区 */
   focusBlockLobby?: boolean;
-  focusBlockGames?: boolean;
-  focusBlockFishTrade?: boolean;
   /**
    * 专注模式要屏蔽的博客栏目 id。
    * `null` = 恢复站长默认集合；数组（含 `[]`）= 用户显式选择。
@@ -279,10 +266,6 @@ export async function updateOwnProfile(userId: string, patch: ProfilePatch): Pro
   }
   if (typeof patch.focusMode === 'boolean') data.focusMode = patch.focusMode;
   if (typeof patch.focusBlockLobby === 'boolean') data.focusBlockLobby = patch.focusBlockLobby;
-  if (typeof patch.focusBlockGames === 'boolean') data.focusBlockGames = patch.focusBlockGames;
-  if (typeof patch.focusBlockFishTrade === 'boolean') {
-    data.focusBlockFishTrade = patch.focusBlockFishTrade;
-  }
   if ('focusHideCategories' in patch) {
     // 严格解析请求体：非法形状必须报错，不能静默回落成「默认集合」——
     // 用户点了保存却没生效是静默失效，比 400 难查得多。
@@ -317,16 +300,14 @@ export async function updateOwnProfile(userId: string, patch: ProfilePatch): Pro
       focusMode: true,
       focusHideCategories: true,
       focusBlockLobby: true,
-      focusBlockGames: true,
-      focusBlockFishTrade: true,
     },
   });
 
   // 专注模式变更 → 踢掉已建立的讨论 SSE 连接：重连时按新值决定是否接收大区推送
   // （chat-bus 按连接建立时的 lobbyBlocked 过滤大区广播）。
   //
-  // 只有**影响大区可见性**的两列（总开关 / 大区子项）需要踢；改玩具区、练手盘或
-  // 博客栏目不动讨论流 —— 无差别踢一次会让所有人保存任何子项都断流重连。
+  // 只有**影响大区可见性**的两列（总开关 / 大区子项）需要踢；改博客栏目不动讨论流
+  // —— 无差别踢一次会让所有人保存任何子项都断流重连。
   if ('focusMode' in data || 'focusBlockLobby' in data) {
     kickUser(userId);
     // 顶栏红点**不再受大区影响**（大区已从红点口径里摘掉，见 chat/unread.ts 文件头），
@@ -349,8 +330,6 @@ export async function updateOwnProfile(userId: string, patch: ProfilePatch): Pro
       showRecentComments: updated.showRecentComments,
       focusMode: updated.focusMode,
       focusBlockLobby: updated.focusBlockLobby,
-      focusBlockGames: updated.focusBlockGames,
-      focusBlockFishTrade: updated.focusBlockFishTrade,
       focusHideCategories: parseFocusHiddenCategories(updated.focusHideCategories),
     },
   };

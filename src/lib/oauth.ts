@@ -1,8 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// oauth.ts — OAuth 2.0 Authorization Code 核心库（raricy 作为 IdP）
+// oauth.ts — OAuth 2.0 Authorization Code 核心库（本站作为 IdP）
 //
 // 协议：RFC 6749 §4.1（Authorization Code Grant）。
-// 范围：v1 仅 `profile` scope，第三方应用只能读取 raricy 用户的 id/username/avatar。
+// 范围：v1 仅 `profile` scope，第三方应用只能读取本站用户的 id/username/avatar。
 //
 // 安全约定：
 //   • 不透明 token（32 字节 base64url），DB 仅存 SHA-256 哈希作为 PK —— 不可逆，

@@ -35,7 +35,6 @@ const IMAGE_ID_RE = /^[A-Za-z0-9]{10}$/;
 const AUDIO_PATH_RE = /^\/api\/audio\/([A-Za-z0-9]{10})\/raw$/;
 const CLIPBOARD_HREF_RE = /^\/clipboard\/[A-Za-z0-9]{8}$/;
 const USER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const FRAME_PATH_RE = /^\/api\/frames\/[A-Za-z0-9_-]{1,32}$/;
 const STICKER_PATH_RE = /^\/api\/stickers\/([^/?#]+)\/([^/?#]+)$/;
 
 /** 内置黄脸只认编译期清单里的地址，URL 里拼不出任意静态文件。 */
@@ -125,10 +124,6 @@ function avatarSource(raw: unknown, userId: string): string | undefined {
   return avatarUrl(userId);
 }
 
-function frameSource(raw: unknown): string | null {
-  return typeof raw === 'string' && FRAME_PATH_RE.test(raw) ? raw : null;
-}
-
 function ClipboardLink({ href, truncated }: { href: string; truncated: boolean }): ReactNode {
   return (
     <a className="chat-rmd-clipboard-link" href={href} rel="noopener noreferrer">
@@ -182,14 +177,12 @@ function UserRef({
   if (!USER_ID_RE.test(id) || username.length === 0 || username.length > 64) {
     return payload.token;
   }
-  const frame = card ? frameSource(card.frame_url) : null;
   const avatar = avatarSource(card?.avatar_url, id);
   return (
     <a className="rich-user-ref" href={`/u/${id}`} title={`访问 ${username} 的主页`}>
       <Avatar
         userId={id}
         src={avatar}
-        frameUrl={frame}
         alt=""
         className="rich-user-ref__avatar"
         loading="lazy"
