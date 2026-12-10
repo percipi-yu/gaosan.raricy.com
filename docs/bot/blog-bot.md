@@ -258,7 +258,7 @@ Content-Type: application/json
 | `category_id` | number \| string | 否 | 栏目数字 ID（§6）；不传 = 未分类 |
 | `visibility` | string | 否 | 对外可见性四档（见下）；**不传 = `core`（仅核心用户及以上）** |
 | `allow_anonymous_comments` | boolean | 否 | 本文允不允许匿名评论（默认 `true`）。**必须是 JSON 布尔值**，传 `"false"` 会被 400 拒 |
-| `dumb_question` | boolean | 否 | 题主自愿挂的「dumb question」徽标（默认 `false`）。**必须是 JSON 布尔值**，传 `"false"` 会被 400 拒。它只影响列表卡片上的一枚标记，**不改变可见性、权限或排序** |
+| `dumb_question` | boolean | 否 | 题主自愿挂的「愚蠢问题」徽标（默认 `false`；列表卡片上是一枚笑脸图标）。**必须是 JSON 布尔值**，传 `"false"` 会被 400 拒。它只影响列表卡片上的一枚标记，**不改变可见性、权限或排序** |
 | `format` | string | 否 | **已废弃（兼容保留）**：仍接受 `markdown` / `reactive` 并校验白名单（未知值 `400`），但**不影响存储** —— 保存前一律按正文编译校验，识别出增强语法就记 `syntax_version`，纯 Markdown 记 `null`。编译失败返回 `400 ReactiveMD 正文无法编译，已拒绝发布`，不会落半份正文 |
 
 > `syntax_version` 与 `renderer_override` 是**只读**字段，不属于写请求的键集；
@@ -387,7 +387,7 @@ Content-Type: application/json
 > 这个键的旧调用方改一次标题，就会把作者刻意关掉的匿名评论**重新打开**。
 >
 > ⚠️ `dumb_question` 同样 **不传 = 不改动**：否则旧调用方改一次标题，就会把题主
-> 自愿挂上的「dumb question」徽标悄悄摘掉。
+> 自愿挂上的「愚蠢问题」徽标悄悄摘掉。
 >
 > ⚠️ `format` 现在的语义是「**不传也无所谓**」：它已废弃，传不传都不影响存储 ——
 > 正文语言由正文自己在保存时识别（含增强语法 → `syntax_version` 记版本）。旧调用方
@@ -485,7 +485,7 @@ GET /api/blogs?page=1       # 列表
     "renderer_override": null,        // 历史字段：原样回显；兼容渲染已退役，不参与渲染选择
     "visibility": "core",             // 对外可见性四档（§7.1）
     "allow_anonymous_comments": true, // 本文允不允许匿名评论（§7.1）
-    "dumb_question": false            // 题主自愿挂的「dumb question」徽标（§7.1）
+    "dumb_question": false            // 题主自愿挂的「愚蠢问题」徽标（§7.1）
 
   }
 }

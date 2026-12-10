@@ -425,11 +425,24 @@ a {
         color: var(--color-accent-amber);
     }
 
-    /* 题主自愿挂的「dumb question」：土黄。与公共档的琥珀同族但更沉 —— 它既不是
-       「对外」也不是「危险」，只是一枚自嘲的标记，所以与可见性徽标并排、同形不同色。 */
+    /* 题主自愿挂的「愚蠢问题」：土黄。与公共档的琥珀同族但更沉 —— 它既不是
+       「对外」也不是「危险」，只是一枚自嘲的标记，所以与可见性徽标并排、同形不同色。
+
+       这一枚只有图标、没有文字（名字在 title / aria-label 里）：横向内边距按图标收窄，
+       图标抬到 1.2em —— 文字徽标是 12px 字 + 2px 上下内边距，两侧并排时等高。 */
     &--dumb {
+        display: inline-flex;
+        align-items: center;
         background: var(--color-accent-ochre-soft);
         color: var(--color-accent-ochre);
+        padding: 2px 6px;
+
+        /* 选择器带上 .lucide：svg 的 1em 兜底规则在 _icons.scss 里，
+           同特异性下谁后加载谁赢，这里不赌顺序。 */
+        svg.lucide {
+            width: 1.2em;
+            height: 1.2em;
+        }
     }
 }
 

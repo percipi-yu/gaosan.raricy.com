@@ -48,7 +48,7 @@ test('个人面板展开后显示统计胶囊与创建入口', async ({ page, is
   expect(pillTexts).toEqual(['+0', '+1']);
   await expect(stats.locator('.blog-likes')).toBeVisible();
   await expect(stats.locator('.blog-comments')).toBeVisible();
-  await expect(page.locator('.blog-personal').getByRole('link', { name: '创建', exact: true })).toBeVisible();
+  await expect(page.locator('.blog-personal').getByRole('link', { name: '提问', exact: true })).toBeVisible();
 });
 
 test('手机端胶囊：加号直达创建，点头像展开面板', async ({ page, isMobile }) => {
@@ -57,13 +57,14 @@ test('手机端胶囊：加号直达创建，点头像展开面板', async ({ pa
   const capsule = page.locator('.blog-personal');
   const plus = page.locator('.blog-personal__create');
   await expect(plus).toHaveAttribute('href', '/blog/upload');
-  await expect(plus).toHaveAccessibleName('创建');
+  await expect(plus).toHaveAccessibleName('提问');
 
   // 点头像（收起态的热区就是这颗头像）展开；用 tap 保留真实触屏路径。
   await page.getByRole('button', { name: '展开我的博客', exact: true }).tap();
   await expect(page.locator('.blog-personal__panel')).toBeVisible();
   await expect(capsule).toHaveClass(/is-settled/);
-  await expect(page.getByRole('link', { name: '创建', exact: true })).toBeVisible();
+  // 侧栏的提问钮与顶栏「提问」同名，必须限定范围再查。
+  await expect(page.locator('.blog-personal').getByRole('link', { name: '提问', exact: true })).toBeVisible();
 
   // 收起后点加号直达创建页，不经过面板。
   await page.getByRole('button', { name: '收起我的博客', exact: true }).click();
@@ -172,14 +173,14 @@ test('四个范围使用同一列表，空状态清掉筛选后保留当前范�
   await expect(page.locator(`#id${DIRECTORY_SEED.likedId}`)).toBeVisible();
   await expect(page.locator('.blog-item')).toHaveCount(1);
   await openPersonal(page);
-  await page.getByRole('link', { name: /^全部文章 / }).click();
+  await page.getByRole('link', { name: /^全部提问 / }).click();
   await expect(page).toHaveURL((url) => !url.searchParams.has('scope'));
   // 旧断言查 `.blog-directory__scope` —— 该类名在 src 里零命中，恒真（R3-187 ②）。
-  // 改为真实可观察状态：范围导航的 aria-current 回到「全部文章」。
+  // 改为真实可观察状态：范围导航的 aria-current 回到「全部提问」。
   await expect(
     page.locator('.blog-personal__range[aria-current="page"]'),
-    '点「全部文章」后范围导航没有回到 all'
-  ).toHaveText(/全部文章/);
+    '点「全部提问」后范围导航没有回到 all'
+  ).toHaveText(/全部提问/);
   if (isMobile) await expect(page.locator('.blog-personal__panel')).toHaveAttribute('inert', '');
 });
 

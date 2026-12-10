@@ -136,7 +136,7 @@ export default function HomeStage({ blogHref, anchor }: Props) {
               <p className="hero-eyebrow">gaosan.raricy.com</p>
               <h1 className="hero-title" id="hero-title">高三：？</h1>
               <p className="hero-description">
-                这是一个专注于为高三同学服务的交流平台
+                这是一个专注于为杭二高三同学服务的交流平台
                 <br />
                 如果你对网站的内容有任何疑问，可以点击“帮助”
               </p>
@@ -182,7 +182,7 @@ export default function HomeStage({ blogHref, anchor }: Props) {
                   <div className="card-body home-text-center">
                     <span className="feature-icon" aria-hidden="true"></span>
                     <h4 className="card-title">工具</h4>
-                    <p className="card-text">常用小工具合集：Base 编码、Hex 查看等，助你更高效。</p>
+                    <p className="card-text">站内工具集合：云剪贴板、图床、音频床、投票箱与收藏夹。</p>
                     <span className="home-btn home-btn--outline-info home-btn--sm">打开工具箱</span>
                   </div>
                 </Link>

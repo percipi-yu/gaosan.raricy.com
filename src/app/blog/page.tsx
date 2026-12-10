@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Smile } from 'lucide-react';
 import { Suspense } from 'react';
 import { cookies } from 'next/headers';
 import type { Metadata } from 'next';
@@ -8,7 +9,7 @@ import Avatar from '@/app/components/Avatar';
 import BlogTimestamps from '@/app/components/BlogTimestamps';
 import { COOKIE_NAME } from '@/lib/blog-sort-pref';
 import { listBlogs, getBlogDirectorySummary, parseSortParam, ALL_SEARCH_FIELDS } from '@/lib/blog-service';
-import { BLOG_SCOPES, parseBlogScope } from '@/lib/blog-directory';
+import { BLOG_SCOPES, parseBlogScope, type BlogScope } from '@/lib/blog-directory';
 // 客户端与服务端共用同一份短标记文案（零依赖模块）—— 不在 JSX 里写死档名。
 import { VISIBILITY_BADGE } from '@/lib/blog-visibility';
 import { prisma } from '@/lib/db';
@@ -51,11 +52,10 @@ export default async function BlogListPage({
   // ⚠️ 精选筛选是**三态**，别把布尔值直接递给 listBlogs：
   //   '1' → true（只看精选） / '0' → false（只看非精选） / 缺省 → undefined（不筛）
   // listBlogs 里 `featured: false` 是**生效的筛选**（与「不筛」的 undefined 不是一回事），
-  // 所以「URL 没带 featured」若算成 false，「全部文章」和栏目目录就只剩非精选 ——
+  // 所以「URL 没带 featured」若算成 false，「全部提问」和栏目目录就只剩非精选 ——
   // 精选文整体消失，只有点侧栏「精选」才看得见（线上发生过的 bug）。
   const featuredFilter = sp.featured === '1' ? true : sp.featured === '0' ? false : undefined;
   const scope = parseBlogScope(sp.scope);
-  const scopeLabel = BLOG_SCOPES.find((item) => item.value === scope)!.label;
   const currentSlug = sp.category ?? null;
   // 回显只认「URL 里显式且合法」的 sort —— 默认 created 与无参等价，不给 URL 补默认值。
   const rawSort = sp.sort === 'created' || sp.sort === 'updated' ? sp.sort : null;
@@ -228,7 +228,7 @@ export default async function BlogListPage({
               <SearchRateLimited />
             ) : (
               <Suspense fallback={<BlogListSkeleton />}>
-                <BlogListSection key={`${scope}:${sp.category}:${sp.featured}:${sp.search}:${effectiveSort}:${sp.page}`} result={result} qs={qs} sort={effectiveSort} scopeLabel={scopeLabel} resetFiltersHref={resetFiltersHref} />
+                <BlogListSection key={`${scope}:${sp.category}:${sp.featured}:${sp.search}:${effectiveSort}:${sp.page}`} result={result} qs={qs} sort={effectiveSort} scope={scope} resetFiltersHref={resetFiltersHref} />
               </Suspense>
             )}
           </main>
@@ -249,16 +249,17 @@ async function BlogListSection({
   result: pending,
   qs,
   sort,
-  scopeLabel,
+  scope,
   resetFiltersHref,
 }: {
   result: ReturnType<typeof listBlogs>;
   qs: (page: number) => string;
   sort: 'created' | 'updated';
-  scopeLabel: string;
+  scope: BlogScope;
   resetFiltersHref: string;
 }) {
   const result = await pending;
+  const scopeLabel = BLOG_SCOPES.find((item) => item.value === scope)!.label;
 
   return (
     <>
@@ -320,13 +321,19 @@ async function BlogListSection({
                       {VISIBILITY_BADGE.public}
                     </span>
                   )}
-                  {/* 题主自愿挂的「dumb question」徽标。位置固定在可见性标记**右侧**：
+                  {/* 题主自愿挂的「愚蠢问题」徽标。位置固定在可见性标记**右侧**：
                       两者都是「这篇帖子自己声明的属性」，并排读作一组；没有任何可见性
                       标记时它单独出现（绝大多数帖子是默认档，那是对的）。
-                      文案按题主要求保留英文小写，别翻译、别加引号。 */}
+                      卡片上只画一枚笑脸、不写字：图标自己撑不起「问一个愚蠢的问题」这层
+                      语义，名字由 aria-label / title 补，别删。 */}
                   {b.dumbQuestion && (
-                    <span className="blog-visibility-tag blog-visibility-tag--dumb">
-                      dumb question
+                    <span
+                      className="blog-visibility-tag blog-visibility-tag--dumb"
+                      role="img"
+                      aria-label="问一个愚蠢的问题"
+                      title="问一个愚蠢的问题"
+                    >
+                      <Smile aria-hidden="true" />
                     </span>
                   )}
                 </div>
@@ -340,7 +347,10 @@ async function BlogListSection({
       {result.blogs.length === 0 && (
         <div className="no-blogs">
           <i className="icon icon-journal-text" aria-hidden="true"></i>
-          <p>「{scopeLabel}」中没有匹配的提问</p>
+          {/* 默认范围不点自己的名字 ——「全部提问」里没有「提问」是句废话。
+              个人范围要写出来：它回答的是「你现在在哪个范围里翻」。
+              ⚠️ tests/e2e/blog-directory.spec.ts 断言的是个人范围那一支。 */}
+          <p>{scope === 'all' ? '没有匹配的提问' : `「${scopeLabel}」中没有匹配的提问`}</p>
           <Link href={resetFiltersHref} className="button-primary">清掉筛选</Link>
         </div>
       )}

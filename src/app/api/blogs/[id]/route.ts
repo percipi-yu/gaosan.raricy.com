@@ -65,7 +65,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       // 本文允不允许匿名评论（作者可关，默认 true）。下发是为了**读-改-写**：
       // 评论接口带 anonymous:true 会被 403 拒，调用方得先知道这里是不是允许。
       allow_anonymous_comments: blog.allowAnonymousComments,
-      // 题主自愿挂的「dumb question」徽标。下发同样是为了读-改-写 —— PUT 是整体覆盖，
+      // 题主自愿挂的「愚蠢问题」徽标。下发同样是为了读-改-写 —— PUT 是整体覆盖，
       // 缺这个键的调用方若不知道现值，就没法原样回写。
       dumb_question: blog.dumbQuestion,
     },

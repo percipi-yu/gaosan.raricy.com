@@ -470,7 +470,7 @@ export default function AdminCategoryEditor({ initialCategories, initialParents 
                   {renderPickRow(
                     form.excludeFromAll,
                     (v) => setForm({ ...form, excludeFromAll: v }),
-                    '从“全部文章”中排除'
+                    '从“全部提问”中排除'
                   )}
                   {renderPickRow(
                     form.adminOnlyPosting,

@@ -42,7 +42,7 @@ export interface BlogFormBlog {
   visibility: BlogVisibility;
   /** 是否允许匿名评论（作者可关，默认允许）。 */
   allowAnonymousComments: boolean;
-  /** 题主自愿挂的「dumb question」徽标（默认不挂）。只影响列表卡片上的标记。 */
+  /** 题主自愿挂的「愚蠢问题」徽标（默认不挂）。只影响列表卡片上的标记。 */
   dumbQuestion?: boolean;
   contentMarkdown: string;
   /** 库里的正文格式（null / 缺省 = 认不出；读口不猜 markdown）。 */
@@ -97,7 +97,7 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
   // 提交仍走隐藏 input（name="category"），readFields 取的是它与渲染值一致的那一个。
   const [categoryValue, setCategoryValue] = useState(String(blog?.categoryId ?? ''));
   const [visibilityValue, setVisibilityValue] = useState<BlogVisibility>(blog?.visibility ?? 'core');
-  // 受控：勾上之后要立刻在下面显示那句「会有一个 dumb question 标签」，所以不能只靠
+  // 受控：勾上之后要立刻在下面显示那句「会带一枚笑脸标记」，所以不能只靠
   // defaultChecked。编辑态从库里读回来，保存时再原样回写（PUT 是整体覆盖）。
   const [dumbQuestion, setDumbQuestion] = useState(blog?.dumbQuestion ?? false);
   const [previewAsVisitor, setPreviewAsVisitor] = useState(true);
@@ -578,7 +578,7 @@ export default function BlogForm({ categories, blog = null, banInfo = null }: Bl
               <span className="form-hint text-muted">担心自己的问题太愚蠢？试试这个👆</span>
               {dumbQuestion && (
                 <span className="form-hint text-muted">
-                  选择后，您的帖子将会有一个“dumb question”的标签
+                  选择后，您的帖子会带一枚笑脸标记
                 </span>
               )}
             </div>

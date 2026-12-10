@@ -404,7 +404,7 @@ model Blog {
   anonIdentityCount      Int     @default(0) @map("anon_identity_count")
 
   /// 题主自选的「愚蠢问题」标记（发起提问时可勾，默认关）。
-  /// 它**只是展示标签**（列表卡片上那枚 dumb question 徽标），不参与可见性 / 权限 /
+  /// 它**只是展示标签**（列表卡片上那枚笑脸徽标），不参与可见性 / 权限 /
   /// 排序的任何判定 —— 勾上不会让帖子更容易被读到，也不会改变谁能评论。
   dumbQuestion  Boolean @default(false) @map("dumb_question")
 

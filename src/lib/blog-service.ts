@@ -187,7 +187,7 @@ export interface ListParams {
 
 const DEFAULT_PER_PAGE = 200;
 
-/** 站内列表与范围计数共享过滤规则；个人范围不受「全部文章」的栏目陈列排除影响。 */
+/** 站内列表与范围计数共享过滤规则；个人范围不受「全部提问」的栏目陈列排除影响。 */
 async function blogListWhere(params: ListParams): Promise<Prisma.BlogWhereInput> {
   const where: Prisma.BlogWhereInput = {
     ignore: false,
@@ -239,7 +239,7 @@ async function blogListWhere(params: ListParams): Promise<Prisma.BlogWhereInput>
       where.categoryId = -1; // 不存在/已停用的栏目 → 空结果
     }
   } else if (!params.personalScope) {
-    // 「全部文章」：排除 exclude_from_all 的栏目**及其子栏目** —— 取启用中的
+    // 「全部提问」：排除 exclude_from_all 的栏目**及其子栏目** —— 取启用中的
     // exclude_from_all 栏目，把「它自己 + 它的启用子栏目」的 id 并成一个集合，
     // 再滤掉 category_id 落在这个集合里的文章。
     //
@@ -409,7 +409,7 @@ export async function listBlogs(params: ListParams) {
         // 站内列表要把「哪几篇已经对外」标出来给作者看。**加这一列不改变任何过滤
         // 语义** —— 本函数仍然不看 visibility（见上面的 docblock 与钉现状的用例）。
         visibility: true,
-        // 题主自愿挂的「dumb question」徽标。与 visibility 同理：只影响卡片上的一枚
+        // 题主自愿挂的「愚蠢问题」徽标。与 visibility 同理：只影响卡片上的一枚
         // 标记，不改变任何过滤语义（本函数仍然不看档位）。
         dumbQuestion: true,
         authorId: true,
@@ -540,7 +540,7 @@ export async function getBlogDetail(id: string, viewer: BlogViewer | null) {
       rendererOverride: true,
       // 评论区要拿它决定「匿名」勾选项给不给（服务端闸门在 comment-service.createComment）
       allowAnonymousComments: true,
-      // 列表卡片上的「dumb question」徽标与对外 API 回声都要它
+      // 列表卡片上的「愚蠢问题」徽标与对外 API 回声都要它
       dumbQuestion: true,
       author: { select: { id: true, username: true } },
       category: { select: { name: true, slug: true, parentId: true, parent: { select: { name: true } } } },
@@ -1521,10 +1521,10 @@ export async function updateBlog(
     hasChanges = true;
   }
 
-  // 「dumb question」标记同样属于**别人能看见的展示**，变更要在同一条通知里说得出来。
+  // 「愚蠢问题」标记同样属于**别人能看见的展示**，变更要在同一条通知里说得出来。
   if (data.dumbQuestion !== undefined && blog.dumbQuestion !== data.dumbQuestion) {
     changesDetail.push(
-      `「dumb question」标记从《${blog.dumbQuestion ? '有' : '无'}》` +
+      `「愚蠢问题」标记从《${blog.dumbQuestion ? '有' : '无'}》` +
         `改为《${data.dumbQuestion ? '有' : '无'}》`
     );
     hasChanges = true;
